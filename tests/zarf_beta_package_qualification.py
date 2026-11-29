@@ -18,8 +18,11 @@ from tests.test_zarf_beta_production_parity import ROOT, stage_beta_tree
 
 
 def zarf(*args, capture=False):
+    command = ["uds", "zarf", *map(str, args)]
+    if args[:2] != ("tools", "kubectl"):
+        command.append("--no-color")
     result = subprocess.run(
-        ["uds", "zarf", *map(str, args), "--no-color"],
+        command,
         check=False, text=True, stdout=subprocess.PIPE if capture else None,
     )
     if result.returncode:
