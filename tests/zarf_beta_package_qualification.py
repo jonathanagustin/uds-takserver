@@ -48,9 +48,11 @@ def verify_cloudtak_opt_out(package, key):
     for deployment in ("takserver-config", "takserver-messaging", "takserver-api", "takserver-plugins"):
         zarf(*kubectl, "-n", "takserver", "rollout", "status", f"deployment/{deployment}",
              "--timeout=600s")
-    if zarf(*kubectl, "get", "namespace", "cloudtak", "--ignore-not-found",
-            "-o", "name", capture=True).strip():
-        raise ValueError("CloudTAK namespace was created despite explicit component exclusion")
+    # A namespace alone does not establish that the optional component ran.
+    for resource in ("deployments", "statefulsets", "packages.uds.dev"):
+        if zarf(*kubectl, "-n", "cloudtak", "get", resource, "--ignore-not-found",
+                "-o", "name", capture=True).strip():
+            raise ValueError(f"CloudTAK {resource} found despite explicit component exclusion")
     print("Verified TAK Server rollout with CloudTAK excluded")
 
 
