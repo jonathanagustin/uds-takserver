@@ -3,6 +3,7 @@
 
 """Create and verify the staged production v1beta1 package on a native runner."""
 
+import argparse
 import os
 from pathlib import Path
 import platform
@@ -34,7 +35,27 @@ def component_inventory(package):
     ]
 
 
+def verify_cloudtak_opt_out(package, key):
+    kubectl = ("tools", "kubectl")
+    if zarf(*kubectl, "get", "namespace", "takserver", "cloudtak",
+            "--ignore-not-found", "-o", "name", capture=True).strip():
+        raise ValueError("Opt-out test requires a fresh Slim Core cluster")
+    zarf("package", "deploy", package, "--key", key, "--verify=always",
+         "--components=-cloudtak", "--confirm")
+    for deployment in ("takserver-config", "takserver-messaging", "takserver-api", "takserver-plugins"):
+        zarf(*kubectl, "-n", "takserver", "rollout", "status", f"deployment/{deployment}",
+             "--timeout=600s")
+    if zarf(*kubectl, "get", "namespace", "cloudtak", "--ignore-not-found",
+            "-o", "name", capture=True).strip():
+        raise ValueError("CloudTAK namespace was created despite explicit component exclusion")
+    print("Verified TAK Server rollout with CloudTAK excluded")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verify-cloudtak-opt-out", action="store_true",
+                        help="Deploy to the current disposable Slim Core cluster and check CloudTAK exclusion")
+    args = parser.parse_args()
     arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[platform.machine()]
     if arch != os.environ["EXPECTED_ARCHITECTURE"]:
         raise ValueError("Runner architecture differs from the qualification matrix")
@@ -77,6 +98,8 @@ def main():
             if (documentation / Path(relative).name).read_bytes() != (ROOT / relative).read_bytes():
                 raise ValueError(f"Package documentation differs from source: {relative}")
         print(f"Verified signed {arch} package with the production component, chart, image and attachment inventory")
+        if args.verify_cloudtak_opt_out:
+            verify_cloudtak_opt_out(package, key)
 
 
 if __name__ == "__main__":
