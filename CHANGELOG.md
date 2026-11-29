@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.4.3](https://github.com/jonathanagustin/uds-takserver/compare/v1.4.2...v1.4.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **ci:** verify and retry UDS CLI downloads ([#952](https://github.com/jonathanagustin/uds-takserver/issues/952)) ([dd4d212](https://github.com/jonathanagustin/uds-takserver/commit/dd4d212159a35312bae6eb185bdc61649540a4bc))
+
+## [1.4.2](https://github.com/jonathanagustin/uds-takserver/compare/v1.4.1...v1.4.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* preserve upgrade diagnostics on macOS ([#943](https://github.com/jonathanagustin/uds-takserver/issues/943)) ([526cbfc](https://github.com/jonathanagustin/uds-takserver/commit/526cbfc263980720f3b60d3ddfdb9d63ee4862ff))
+
+## [1.4.1](https://github.com/jonathanagustin/uds-takserver/compare/v1.4.0...v1.4.1) (2026-11-26)
+
+
+### Bug Fixes
+
+* **cloudtak:** replace the merged trust file when the init container reruns ([#938](https://github.com/jonathanagustin/uds-takserver/issues/938)) ([ffd86e1](https://github.com/jonathanagustin/uds-takserver/commit/ffd86e115ab0084a4258fa6c389203008e79a9e1))
+
 ## [1.4.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.3.0...v1.4.0) (2026-11-24)
 
 
