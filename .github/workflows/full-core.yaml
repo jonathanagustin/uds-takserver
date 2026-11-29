@@ -205,7 +205,7 @@ jobs:
               --verification "$RUNNER_TEMP/qualified-core-verification" \
               --bundle "$definition" --output "$candidate"
             mv -- "$candidate" "$definition"
-            echo "Full Core qualification tree: $(git rev-parse HEAD^{tree})"
+            echo "Full Core qualification tree: $(git rev-parse 'HEAD^{tree}')"
           fi
           uds run test-full-core --set FLAVOR="$TEST_FLAVOR" --no-progress
         shell: bash
