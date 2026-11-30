@@ -72,9 +72,9 @@ def catalog(image, *, catalog=True):
 
 
 class InventoryTests(unittest.TestCase):
-    def test_actual_package_includes_all_eleven_images_and_local_import(self):
+    def test_actual_package_includes_all_twelve_images_and_local_import(self):
         images, sources = S.inventory(ROOT / 'zarf.yaml', 'upstream')
-        self.assertEqual(len(images), 11)
+        self.assertEqual(len(images), 12)
         self.assertEqual(set(sources), {'zarf.yaml', 'common/zarf.yaml', 'common/cloudtak/zarf.yaml'})
         for name in ('takserver-api', 'takserver-config', 'takserver-ignite', 'cloudtak', 'postgis'):
             self.assertTrue(any('/' + name + ':' in image for image in images))
@@ -150,7 +150,7 @@ class InventoryTests(unittest.TestCase):
             parity.stage_beta_tree(dest)
             beta_images, sources = S.inventory(dest / 'zarf.yaml', 'upstream')
             self.assertEqual(beta_images, expected_images)
-            self.assertEqual(len(beta_images), 11)
+            self.assertEqual(len(beta_images), 12)
             self.assertEqual(set(sources), set(expected_sources))
 
     def test_v1beta1_rejects_invalid_images_selectors_and_imports(self):
