@@ -1,7 +1,8 @@
 # Upgrade from 0.6 to 0.7
 
-Migrate PostgreSQL and certificates from 0.6 to 0.7. Verify that existing data
-and client identities survive.
+Use this guide if your deployed TAK Server package is version 0.6 and you are
+moving to 0.7. This migration requires downtime and moves both databases from
+PostgreSQL 15 to 18. The [release notes](../../CHANGELOG.md) cover other versions.
 
 ## What you'll accomplish
 
