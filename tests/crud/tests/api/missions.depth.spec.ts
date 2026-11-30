@@ -248,16 +248,23 @@ test.describe.serial('Mission depth journey @api @crud @missions', () => {
       // Either the copy loop had nothing to copy, because the source mission
       // came from the distributed cache without its internal content set, or
       // the rows were written and the read is stale. The copy's change log is
-      // read from the database, so it tells them apart: an ADD_CONTENT entry
-      // means the rows exist. Recorded here, not endorsed.
-      expect([[], [hash]]).toContainEqual(await copied());
-      const copyChanges = (
-        await body<{ type: string }[]>(await api.get(`/Marti/api/missions/${copyName}/changes`))
-      ).map(c => c.type);
-      const evidence =
-        `mission copy in cluster mode: contents=${JSON.stringify(await copied())} ` +
-        `changes=${JSON.stringify(copyChanges)} ` +
-        `(${copyChanges.includes('ADD_CONTENT') ? 'rows written, read is stale' : 'content rows never written'})`;
+      // read from the database: an ADD_CONTENT entry means the rows exist.
+      // Its absence is weaker evidence. Recorded here, not endorsed.
+      const contents = await copied();
+      expect([[], [hash]]).toContainEqual(contents);
+      // Evidence only. Nothing below may fail the test.
+      let evidence = `mission copy in cluster mode: contents=${JSON.stringify(contents)}`;
+      try {
+        const res = await api.get(`/Marti/api/missions/${copyName}/changes`);
+        const changes = (await body<{ type: string }[]>(res)).map(c => c.type);
+        evidence +=
+          ` changes=${JSON.stringify(changes)} ` +
+          (changes.includes('ADD_CONTENT')
+            ? '(ADD_CONTENT recorded: the content rows were written, so an empty read is stale)'
+            : '(no ADD_CONTENT observed: consistent with the rows never being written, not proof of it)');
+      } catch (error) {
+        evidence += ` changes=inconclusive (${error instanceof Error ? error.message : String(error)})`;
+      }
       test.info().annotations.push({ type: 'cluster-mode', description: evidence });
       console.log(evidence);
       return;
