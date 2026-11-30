@@ -22,7 +22,7 @@ variable "PLATFORM" {
 }
 
 variable "TAK_SRC" {
-  default = "../../../upstream/takserver"
+  default = "upstream/takserver"
 }
 
 variable "UPSTREAM_SHA" {
@@ -39,7 +39,7 @@ group "default" {
 
 target "takserver-federation-hub" {
   dockerfile = "Dockerfile"
-  context    = "."
+  context    = ".github/container-and-chart/fedhub"
   target     = "federation-hub"
   contexts = {
     takserver-src = TAK_SRC

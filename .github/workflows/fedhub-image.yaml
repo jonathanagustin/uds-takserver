@@ -59,8 +59,7 @@ jobs:
           UPSTREAM_SHA="$(git -C "${src}" rev-parse HEAD)" \
           UPSTREAM_TREE="$(git -C "${src}" rev-parse 'HEAD^{tree}')" \
           REPO=fedhub-ci \
-            docker buildx bake -f .github/container-and-chart/fedhub/docker-bake.hcl \
-              --allow "fs.read=${GITHUB_WORKSPACE}" --load
+            docker buildx bake -f .github/container-and-chart/fedhub/docker-bake.hcl --load
 
       - name: Smoke test the image
         shell: bash
