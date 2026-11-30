@@ -72,17 +72,19 @@ export const passwordGrantAvailable = mode === 'password';
 export const NON_COMPLIANT_PASSWORD = 'atakatak';
 
 /**
- * Statuses that count as refusing a request that carries no credentials.
- *
- * 401 and 403 are the server saying so. In certificate mode two more count,
- * because the server is deployed behind an identity provider with its 8446
- * connector limited to enrollment:
- *
- *   302  a redirect to the login page instead of the resource;
- *   405  the connector does not serve that method at all. On the deployed
- *        package every anonymous POST, PUT and DELETE on 8446 answers 405
- *        (202 operations on the first run). The operation is not performed,
- *        which is what these tests assert. Why the server answers 405 there
- *        and not 401 has not been traced in its source.
+ * Statuses that count as refusing a request for lack of credentials: 401 and
+ * 403 from the server, and in certificate mode a 302 to the login page, since
+ * that deployment sits behind an identity provider.
  */
-export const REJECTED_STATUSES: readonly number[] = mode === 'certificate' ? [401, 403, 302, 405] : [401, 403];
+export const REJECTED_STATUSES: readonly number[] = mode === 'certificate' ? [401, 403, 302] : [401, 403];
+
+/**
+ * 405 is not in that list on purpose. On the deployed package the 8446
+ * connector is limited to enrollment and answered 405 to every anonymous POST,
+ * PUT and DELETE on the first run (202 operations). A method the connector
+ * does not serve performs nothing, but it also proves nothing about
+ * authorization: there is no operation there to protect. Those tests are
+ * reported as skipped with this reason, not passed, so the count of real
+ * refusals stays honest.
+ */
+export const NOT_SERVED_STATUS = 405;
