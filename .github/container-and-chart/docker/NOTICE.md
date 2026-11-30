@@ -36,6 +36,12 @@ on the dates below as follows:
   It changes the path of three mission routes that upstream maps to the same
   path as another route, so each of the six routes can be called. Before the
   change a call to any of them failed with an ambiguous handler error.
+- 2026-11-30: `dependency-security-updates.patch` changes
+  `src/gradle.properties`. It raises the version of thirteen libraries the
+  build pins there (Tomcat, Netty, Jackson, Spring Framework, Spring Security,
+  Spring LDAP, Spring Retry, the PostgreSQL driver, Logback, Log4j API,
+  Commons Lang and JSON-java) to a later release that fixes published
+  vulnerabilities. It changes no source code.
 - The image adds `api-readiness.sh`, a Prometheus JMX exporter and its
   configuration, a seed `UserAuthenticationFile.xml`, and
   `publish-cert-configmap.sh`. It does not change other upstream files.

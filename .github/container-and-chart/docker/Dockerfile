@@ -82,6 +82,20 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/mission-route-path
         src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java \
         src/takserver-core/takserver-war/src/main/java/com/bbn/marti/sync/api/MissionApi.java)"
 
+# 5.7-RELEASE-14 pins library versions in src/gradle.properties that have
+# published fixes for vulnerabilities the image scan reports. The patch moves
+# thirteen of those pins to a later release, eleven of them on the same
+# major.minor line (for example Tomcat 10.1.52 to 10.1.62). It changes version
+# numbers in that one file and nothing else. tests/test_dependency_security_patch.py holds the list.
+COPY dependency-security-updates.patch /tmp/dependency-security-updates.patch
+RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/dependency-security-updates.patch \
+    && git -C /src -c apply.whitespace=nowarn apply /tmp/dependency-security-updates.patch \
+    && changed_paths="$(git -C /src diff --name-only)" \
+    && test "$changed_paths" = "$(printf '%s\n' \
+        src/gradle.properties \
+        src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java \
+        src/takserver-core/takserver-war/src/main/java/com/bbn/marti/sync/api/MissionApi.java)"
+
 WORKDIR /src/src
 
 # The committed gradle.properties asks for 768m. bootWar needs more than that,
