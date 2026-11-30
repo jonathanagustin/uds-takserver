@@ -5,6 +5,7 @@
 
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { ApiClient } from '../../src/api/ApiClient.js';
+import { clusterMode } from '../../src/deployment.js';
 import { uniqueId } from '../../src/unique.js';
 
 /**
@@ -135,10 +136,17 @@ test.describe.serial('Mission depth journey @api @crud @missions', () => {
   });
 
   test('SUBSCRIBE a client and read its subscription back', async ({ api }) => {
+    // In cluster mode this waits twice for a client that is not connected.
+    test.setTimeout(120_000);
     const res = await api.put(`${base}/subscription`, undefined, { uid: subscriber });
-    expect(res.status(), await res.text()).toBe(201);
-    const created = await body<{ token: string; clientUid: string }>(res);
-    expect(created.token).toBeTruthy();
+    if (await clusterMode(api)) {
+      // The row is written before the second wait fails; see clusterMode.
+      expect(res.status(), await res.text()).toBe(500);
+    } else {
+      expect(res.status(), await res.text()).toBe(201);
+      const created = await body<{ token: string; clientUid: string }>(res);
+      expect(created.token).toBeTruthy();
+    }
     const read = await body<{ clientUid: string }>(await api.get(`${base}/subscription`, { uid: subscriber }));
     expect(read.clientUid).toBe(subscriber);
     expect((await body<string[]>(await api.get(`${base}/subscriptions`))).sort()).toEqual([creatorUid, subscriber].sort());
@@ -163,7 +171,9 @@ test.describe.serial('Mission depth journey @api @crud @missions', () => {
     expect((await api.delete(`${base}/subscription`, { uid: subscriber })).status()).toBe(200);
     expect(await body<string[]>(await api.get(`${base}/subscriptions`))).toContain(subscriber);
     expect((await api.delete(`${base}/subscription`, { uid: subscriber, disconnectOnly: false })).status()).toBe(200);
-    expect(await body(await api.get(`${base}/subscriptions`))).toEqual([creatorUid]);
+    // Cluster mode answers 200 and keeps a client that is not connected.
+    const left = (await clusterMode(api)) ? [creatorUid, subscriber].sort() : [creatorUid];
+    expect((await body<string[]>(await api.get(`${base}/subscriptions`))).sort()).toEqual(left);
   });
 
   test('INVITE a client, see the invitation from both sides, withdraw it', async ({ api }) => {

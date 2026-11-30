@@ -123,6 +123,21 @@ the test.
 The run prints what each route answered and whether the gateway or TAK Server
 answered, and attaches the full list as `anonymous-responses.json`.
 
+## Cluster mode
+
+The deployed package runs TAK Server in cluster mode and a standalone server
+does not. The suite tells them apart by the server id and expects what each
+does. The differences, read from the 5.7-RELEASE-14 source, are listed in
+`src/deployment.ts`:
+
+- Subscribing a client that is not connected to a mission by name answers 500
+  after about 18 seconds, with the subscription stored. The route by guid
+  answers 201 after the same wait.
+- Unsubscribing such a client answers 200 and removes nothing.
+- A new or changed static subscription can take up to 60 seconds to show in
+  the list.
+- Updating a streaming data feed answers 500.
+
 ## Which operations the journeys call
 
 The surface tests touch every published operation once. The journeys go further, and how far is measured, not estimated: set `TAK_RECORD_REQUESTS` to a file, run the suite without the surface tests, and report against the recorded API.

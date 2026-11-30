@@ -40,7 +40,10 @@ test.describe.serial('Subscription CRUD journey @api @crud @subscription', () =>
   // The API pod hands a subscription to the messaging pods through the
   // cluster. Five seconds was enough on a standalone server and not on the
   // deployed package, where the first read of a new subscription timed out.
-  const PROPAGATION = { timeout: 30_000, intervals: [200, 400, 800, 1600] };
+  // In cluster mode the list is read from a cache filled every
+  // cluster@metricsIntervalSeconds, 60 by default; see clusterMode.
+  const PROPAGATION = { timeout: 90_000, intervals: [200, 400, 800, 1600, 3200] };
+  test.describe.configure({ timeout: 150_000 });
 
   /** All entries in the live list whose subscriptionUid matches this test's uid. */
   const findMine = async (api: ApiClient): Promise<SubInfo | undefined> => {
