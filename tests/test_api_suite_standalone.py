@@ -38,8 +38,11 @@ class StandaloneRigTests(unittest.TestCase):
         # Dockerfile patches the TAK source; a rig that built plain upstream
         # would test a different server.
         self.assertIn('"${root}"/.github/container-and-chart/docker/*.patch', self.script)
-        self.assertIn('git -C "${state}/src" apply --check "${patch}"', self.script)
-        self.assertIn('git -C "${state}/src" apply "${patch}"', self.script)
+        # Inside this repository git skips a patch to paths it thinks are
+        # outside the directory, and says nothing. The ceiling stops that and
+        # the reverse check catches it.
+        for step in ('apply --check "${patch}"', 'apply "${patch}"', 'apply --reverse --check "${patch}"'):
+            self.assertIn(f'GIT_CEILING_DIRECTORIES="${{state}}" git -C "${{state}}/src" {step}', self.script)
         # A changed patch has to be a different bundle, in build and in up.
         self.assertEqual(self.script.count('sha="$(source_id)"'), 2)
         self.assertIn('cat "${patches[@]}" | sha256sum', self.script)
@@ -48,6 +51,17 @@ class StandaloneRigTests(unittest.TestCase):
         present = {p.name for p in (ROOT / ".github/container-and-chart/docker").glob("*.patch")}
         self.assertTrue(applied)
         self.assertEqual(applied, present, "the image build and the rig must apply the same patches")
+
+    def test_the_server_can_enroll_and_is_marked_disposable(self):
+        # Enrollment needs a signing CA, which upstream's example configuration
+        # does not have. The CA subject and the name entries have to agree, or
+        # TAK fails parsing the issuer when it builds a client keystore.
+        self.assertIn('-subj "/O=TAK/OU=standalone/CN=standalone CA"', self.script)
+        self.assertIn('ca-signing.jks', self.script)
+        self.assertIn('<certificateSigning CA=\\"TAKServer\\">', self.script)
+        self.assertIn('grep -q "<certificateSigning CA=\\"TAKServer\\">" "${tak}/CoreConfig.xml"', self.script)
+        self.assertIn("export TAK_SIGNING_CA=1", self.script)
+        self.assertIn("export TAK_API_ALLOW_CONFIG_WRITES=1", self.script)
 
     def test_every_image_it_runs_is_pinned_by_digest(self):
         images = re.findall(r'^(?:java|db)_image="([^"]+)"$', self.script, flags=re.M)

@@ -82,9 +82,13 @@ build() {
   # The same source patches the image build applies, so the server under test
   # is the one the package ships and not plain upstream.
   local patch
+  # The copy sits inside this repository. Without the ceiling git finds the
+  # outer repository, takes the patch paths to be outside this directory, and
+  # skips them without an error. The reverse check proves the change landed.
   for patch in "${patches[@]}"; do
-    git -C "${state}/src" apply --check "${patch}"
-    git -C "${state}/src" apply "${patch}"
+    GIT_CEILING_DIRECTORIES="${state}" git -C "${state}/src" apply --check "${patch}"
+    GIT_CEILING_DIRECTORIES="${state}" git -C "${state}/src" apply "${patch}"
+    GIT_CEILING_DIRECTORIES="${state}" git -C "${state}/src" apply --reverse --check "${patch}"
     echo "standalone: applied $(basename "${patch}")"
   done
   # TAK's build reads its version from `git describe`, so the copy becomes one
@@ -131,7 +135,7 @@ up() {
   (
     cd "${state}/run/pki"
     openssl req -x509 -newkey rsa:3072 -sha256 -nodes -keyout ca.key -out ca.pem -days 2 \
-      -subj "/CN=standalone CA" 2>/dev/null
+      -subj "/O=TAK/OU=standalone/CN=standalone CA" 2>/dev/null
     leaf takserver ca serverAuth,clientAuth DNS:tak-standalone,DNS:localhost
     leaf admin ca clientAuth
     openssl pkcs12 -export -name takserver -inkey takserver.key -in takserver.pem -certfile ca.pem \
@@ -144,6 +148,11 @@ up() {
         -storepass "${store_password}" >/dev/null 2>&1
     done
     cp admin.pem "${files}/admin.pem"
+    # The CA key, so the server can sign enrollment requests.
+    openssl pkcs12 -export -name ca -inkey ca.key -in ca.pem -out ca-signing.p12 -passout "pass:${store_password}"
+    keytool -importkeystore -noprompt -srckeystore ca-signing.p12 -srcstoretype PKCS12 \
+      -srcstorepass "${store_password}" -destkeystore "${files}/ca-signing.jks" -deststoretype JKS \
+      -deststorepass "${store_password}" -destkeypass "${store_password}" >/dev/null 2>&1
   )
 
   # Upstream's example configuration, with the database it should use. The
@@ -152,6 +161,12 @@ up() {
     "${tak}/CoreConfig.example.xml" >"${tak}/CoreConfig.xml"
   grep -q "tak-standalone-db:5432" "${tak}/CoreConfig.xml" \
     || { echo "standalone: the example configuration no longer names tak-database:5432" >&2; exit 1; }
+  # Certificate enrollment, as the package configures it: the example
+  # configuration has no signing CA, so no client could enroll.
+  signing="<certificateSigning CA=\"TAKServer\"><certificateConfig><nameEntries><nameEntry name=\"O\" value=\"TAK\"/><nameEntry name=\"OU\" value=\"standalone\"/></nameEntries></certificateConfig><TAKServerCAConfig keystore=\"JKS\" keystoreFile=\"certs/files/ca-signing.jks\" keystorePass=\"${store_password}\" validityDays=\"30\" signatureAlg=\"SHA256WithRSA\"/></certificateSigning>"
+  sed -i "s#^\\([[:space:]]*\\)<security>#\\1${signing}\\n\\1<security>#" "${tak}/CoreConfig.xml"
+  grep -q "<certificateSigning CA=\"TAKServer\">" "${tak}/CoreConfig.xml" \
+    || { echo "standalone: the example configuration has no <security> element to place the signing CA before" >&2; exit 1; }
   cp "${tak}/TAKIgniteConfig.example.xml" "${tak}/TAKIgniteConfig.xml"
   chmod -R a+rwX "${state}/run"
 
@@ -207,6 +222,10 @@ export TAK_ADMIN_PASSWORD='${admin_password}'
 export TAK_STANDALONE_CERT_URL="https://${address}:8443"
 export TAK_STANDALONE_CLIENT_CERT="${state}/run/pki/admin.pem"
 export TAK_STANDALONE_CLIENT_KEY="${state}/run/pki/admin.key"
+# This server has a signing CA and can be thrown away, so the suite may enroll
+# a certificate and write the security and federation configuration back.
+export TAK_SIGNING_CA=1
+export TAK_API_ALLOW_CONFIG_WRITES=1
 export NO_PROXY="${address},\${NO_PROXY:-}"
 export no_proxy="${address},\${no_proxy:-}"
 ENV
