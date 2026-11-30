@@ -252,6 +252,8 @@ test.describe.serial('Runtime switches round-trip @api @config @switches', () =>
   });
 });
 
+const NODE_ID = /^[0-9a-f]{32}([0-9a-f-]{36})?$/;
+
 test.describe('Read-only administrative endpoints @api @admin-read', () => {
   test('the caller is an administrator with the administrator role', async ({ api }) => {
     expect(await (await api.get('/Marti/api/util/isAdmin')).text()).toBe('true');
@@ -270,10 +272,11 @@ test.describe('Read-only administrative endpoints @api @admin-read', () => {
     expect(typeof info.major).toBe('number');
     expect(typeof info.minor).toBe('number');
     const nodeId = await (await api.get('/Marti/api/node/id')).text();
-    expect(nodeId).toMatch(/^[0-9a-f]{32}$/);
+    // A node in cluster mode appends a UUID to its 32-character id.
+    expect(nodeId).toMatch(NODE_ID);
     const envelope = (await (await api.get('/Marti/api/properties/uids')).json()) as { nodeId: string };
     // In a clustered deployment another node may answer the second request.
-    expect(envelope.nodeId).toMatch(/^[0-9a-f]{32}$/);
+    expect(envelope.nodeId).toMatch(NODE_ID);
   });
 
   test('the configuration views list the inputs the server runs', async ({ api }) => {

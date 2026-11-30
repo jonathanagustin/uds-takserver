@@ -81,7 +81,13 @@ class ApiCrudSuiteTests(unittest.TestCase):
         surface = (CRUD / "tests/api/surface.spec.ts").read_text(encoding="utf-8")
         application = surface.split("every protected operation rejects unauthenticated access", 1)[1].split("test.describe(", 1)[0]
         self.assertIn("anonApi.request", application)
-        self.assertIn("expect(REJECTED_STATUSES", application)
+        # A 405 counts only when the same route answers 405 to an anonymous
+        # write to a path no controller maps, which is asked of the server.
+        self.assertIn("let allowed = REJECTED_STATUSES;", application)
+        self.assertIn("anonApi.request(op.method, UNMAPPED_PATH)", application)
+        self.assertIn("allowed = rejectedWriteStatuses(writeControl);", application)
+        self.assertIn("op.method.toLowerCase() !== 'get'", application)
+        self.assertIn("return controlStatus === 405 ? [...REJECTED_STATUSES, 405] : REJECTED_STATUSES;", config)
         enrollment = surface.split("the enrollment-only 8446 connector answers no API operation", 1)[1].split("test.describe(", 1)[0]
         self.assertIn("enrollmentApi.request", enrollment)
         self.assertIn("expect(ENROLLMENT_CONNECTOR_STATUSES", enrollment)

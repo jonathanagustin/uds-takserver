@@ -86,6 +86,22 @@ export const NON_COMPLIANT_PASSWORD = 'atakatak';
  */
 export const REJECTED_STATUSES: readonly number[] = mode === 'certificate' ? [401, 403, 302] : [401, 403];
 
+/** A path no controller maps, for asking what a route does before routing. */
+export const UNMAPPED_PATH = '/Marti/api/e2e-no-such-route';
+
+/**
+ * Statuses that refuse an anonymous write on the application route, given what
+ * that route answered an anonymous POST to UNMAPPED_PATH. On the deployed
+ * package the web connector answered 405 to every anonymous POST, PUT and
+ * DELETE (200 operations) and redirected every GET to the login page. A 405
+ * for a path no controller maps cannot come from a controller, so when the
+ * control is 405 the refusal happens before routing and 405 is a rejection.
+ * When the control is anything else, 405 is not accepted.
+ */
+export function rejectedWriteStatuses(controlStatus: number): readonly number[] {
+  return controlStatus === 405 ? [...REJECTED_STATUSES, 405] : REJECTED_STATUSES;
+}
+
 /**
  * What the enrollment-only 8446 connector may answer a request with no
  * credentials: a refusal, or 405 for a method it does not serve. On the first

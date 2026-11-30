@@ -6,6 +6,7 @@
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { ApiClient } from '../../src/api/ApiClient.js';
 import { missionRoutesPatched } from '../../src/patches.js';
+import { clusterMode } from '../../src/deployment.js';
 import { uniqueId } from '../../src/unique.js';
 
 /**
@@ -95,7 +96,12 @@ test.describe.serial('Mission depth journey by guid @api @crud @missions', () =>
     expect(await body(await api.get(`${base}/layers`))).toEqual([]);
   });
 
+  const subscribersLeft = async (api: ApiClient) =>
+    (await clusterMode(api)) ? [creatorUid, subscriber].sort() : [creatorUid];
+
   test('subscription and role by guid', async ({ api }) => {
+    // In cluster mode this waits twice for a client that is not connected.
+    test.setTimeout(120_000);
     const created = await api.put(`${base}/subscription`, undefined, { uid: subscriber });
     expect(created.status(), await created.text()).toBe(201);
     expect((await body<{ clientUid: string }>(await api.get(`${base}/subscription`, { uid: subscriber }))).clientUid).toBe(subscriber);
@@ -108,7 +114,8 @@ test.describe.serial('Mission depth journey by guid @api @crud @missions', () =>
     expect((await body<{ type: string }>(await api.get(`${base}/role`))).type).toBe('MISSION_OWNER');
 
     expect((await api.delete(`${base}/subscription`, { uid: subscriber, disconnectOnly: false })).status()).toBe(200);
-    expect(await body(await api.get(`${base}/subscriptions`))).toEqual([creatorUid]);
+    // Cluster mode answers 200 and keeps a client that is not connected.
+    expect((await body<string[]>(await api.get(`${base}/subscriptions`))).sort()).toEqual(await subscribersLeft(api));
   });
 
   test('bulk subscription invites a client that is not yet subscribed', async ({ api }) => {
@@ -121,7 +128,7 @@ test.describe.serial('Mission depth journey by guid @api @crud @missions', () =>
     expect((await api.post(`${base}/subscription`, entry(byGuid), { creatorUid })).status()).toBe(200);
     expect((await api.post(`/Marti/api/missions/${name}/subscription`, entry(byName), { creatorUid })).status()).toBe(200);
     expect((await invitees()).sort()).toEqual([byGuid, byName].sort());
-    expect(await body<string[]>(await api.get(`${base}/subscriptions`))).toEqual([creatorUid]);
+    expect((await body<string[]>(await api.get(`${base}/subscriptions`))).sort()).toEqual(await subscribersLeft(api));
 
     const missing = await api.post(`${base}/subscription`, [{ clientUid: byGuid }], { creatorUid });
     expect(missing.status()).toBe(400);

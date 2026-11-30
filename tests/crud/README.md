@@ -113,8 +113,30 @@ tested depends on the deployment:
 A 405 from the enrollment connector is that connector's contract. It is not
 counted as the API refusing an unauthenticated caller.
 
+On the deployed package the browser route redirects an anonymous GET to the
+login page and answers 405 to an anonymous POST, PUT or DELETE. The suite
+counts that 405 as a refusal only after the route answers 405 to the same
+method on a path no controller maps, which shows the refusal happens before
+the request is routed. On any route where that control is not 405, a 405 fails
+the test.
+
 The run prints what each route answered and whether the gateway or TAK Server
 answered, and attaches the full list as `anonymous-responses.json`.
+
+## Cluster mode
+
+The deployed package runs TAK Server in cluster mode and a standalone server
+does not. The suite tells them apart by the server id and expects what each
+does. The differences, read from the 5.7-RELEASE-14 source, are listed in
+`src/deployment.ts`:
+
+- Subscribing a client that is not connected to a mission by name answers 500
+  after about 18 seconds, with the subscription stored. The route by guid
+  answers 201 after the same wait.
+- Unsubscribing such a client answers 200 and removes nothing.
+- A new or changed static subscription can take up to 60 seconds to show in
+  the list.
+- Updating a streaming data feed answers 500.
 
 ## Which operations the journeys call
 
