@@ -20,6 +20,11 @@ The CloudTAK chart gains an optional `fileStore`, off by default.
 - When `fileStore.external.endpoint` is set, Garage is not deployed and CloudTAK uses that store with credentials from a named Secret.
 - Garage binds `0.0.0.0` by default, not upstream's `[::]`. With `[::]`, Garage `v2.4.1` exits with "Address family not supported by protocol" on a host without IPv6. `fileStore.bindAddress` sets it back for an IPv6-only cluster.
 - The package carries `docker.io/dxflrs/garage:v2.4.1`, which publishes amd64 and arm64, so an air-gapped deploy can enable the store. This follows the Velero node-agent image, which is also carried for a switch that is off by default.
+- The image is referenced by tag, as every image in the package is: the strict scan's reference parser
+  rejects a `tag@digest` reference (`invalid_image_reference`). When this was reviewed on 2026-11-30 the tag
+  resolved to the multi-architecture index `sha256:9c96caa2612d3411acc5b0e6701fb238dbfba33e533a6d7d3d811a4b12d0d020`
+  (amd64 `sha256:0d7c74fc8ca6fef68a5a941c0e7558c8b1e92ba3588fa7505400e1350456c796`,
+  arm64 `sha256:2749e37137dae41459f49955e8082951f4a1ebea4e25d153182039f20a4b5974`).
 - The Package adds one Egress and one Ingress rule on port 3900 between `cloudtak` and `cloudtak-garage`, or one egress rule to the external host.
 - The test bundle enables the store, and `tests/cloudtak-file-store.sh` stores, reads back, and deletes an object from inside the CloudTAK container.
 
