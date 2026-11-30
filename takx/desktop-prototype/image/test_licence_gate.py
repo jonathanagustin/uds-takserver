@@ -109,6 +109,13 @@ class TreeCase(unittest.TestCase):
         self.assertEqual(report['counts'], {'allow': 3, 'review': 0, 'unknown': 0, 'deny': 0})
         self.assertEqual(report['licences_in_use'], ['Apache-2.0', 'GPL-3.0-only'])
 
+    def test_symlinked_directory_blocks_the_build(self):
+        self.clean_tree()
+        os.symlink(os.path.join(self.tree, 'lib'), os.path.join(self.tree, 'linked-lib'))
+        report = self.run_gate()
+        self.assertFalse(report['build_may_proceed'])
+        self.assertEqual(self.flagged(report), {('linked-lib', 'unknown')})
+
     def test_unknown_maven_artifact_fails(self):
         self.clean_tree()
         self.jar('lib/new-2.0.jar', {'x/B.class': b'x'}, 'public Maven artifact g:a:2.0 (https://repo)')
