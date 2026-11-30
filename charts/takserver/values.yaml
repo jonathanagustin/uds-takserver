@@ -264,12 +264,9 @@ coreConfig:
   submission:
     ignoreStaleMessages: false
     validateXml: false
-  subscription:
-    reloadPersistent: false
-  # Database connection pool and batch sizes for the message repository.
+  # Database connection pool and insert batch size for the message repository.
   repository:
     numDbConnections: 100
-    primaryKeyBatchSize: 500
     insertionBatchSize: 500
   # Re-sends emergency alerts until they are cancelled.
   repeater:
@@ -277,7 +274,6 @@ coreConfig:
     periodMillis: 3000
     staleDelayMillis: 15000
   dissemination:
-    smartRetry: false
     enabled: true
   buffer:
     latestSA: true
@@ -315,3 +311,25 @@ coreConfig:
     #     outboundGroups: ["__ANON__"]
     #     maxHops: -1             # default -1, unlimited
     federateCAs: []
+  # Any other CoreConfig section, written as a map. A key that CoreConfig.xsd
+  # lists as an attribute becomes an attribute; a key it lists as a child
+  # element becomes that element, and a list gives one element per item. A
+  # name the schema does not define fails the render, as does a missing
+  # attribute the schema requires.
+  #
+  # The result is in a ConfigMap. Do not put a password here.
+  #
+  #   sections:
+  #     vbm:
+  #       enabled: true
+  #       disableChatSharing: true
+  #     locate:
+  #       enabled: true
+  #       group: Blue
+  #       cot-type: a-f-G
+  #
+  # Sections available here: async, citrap, cookie, docs, email, ferry,
+  # geocache, locate, logging, plugins, profile, vbm, webContent, xmpp. The
+  # chart writes the other sections itself and sets them through the values
+  # above.
+  sections: {}

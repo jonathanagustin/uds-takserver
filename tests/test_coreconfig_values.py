@@ -88,6 +88,8 @@ class CoreConfigValuesTests(unittest.TestCase):
             },
         }
         for path, value in leaves(self.defaults):
+            if path == ("sections",):
+                continue  # covered by the section tests below
             with self.subTest(value=".".join(path)):
                 if isinstance(value, bool):
                     changed = not value
@@ -149,8 +151,8 @@ class CoreConfigValuesTests(unittest.TestCase):
         cases = [
             (("repository", "numDbConnections"), "abc", "coreConfig.repository.numDbConnections must be a whole number"),
             (("repository", "numDbConnections"), "64", "coreConfig.repository.numDbConnections must be a whole number"),
-            (("repository", "primaryKeyBatchSize"), 2.9, "coreConfig.repository.primaryKeyBatchSize must be a whole number"),
-            (("repository", "insertionBatchSize"), 0, "coreConfig.repository.insertionBatchSize must be at least 1"),
+            (("repository", "insertionBatchSize"), 2.9, "coreConfig.repository.insertionBatchSize must be a whole number"),
+            (("repository", "numDbConnections"), 0, "coreConfig.repository.numDbConnections must be at least 1"),
             (("repeater", "periodMillis"), -5, "coreConfig.repeater.periodMillis must be at least 1"),
             (("buffer", "missionUidLimit"), None, "coreConfig.buffer.missionUidLimit must be a whole number"),
             (("certificateSigning", "validityDays"), "30d", "coreConfig.certificateSigning.validityDays must be a whole number"),
@@ -197,6 +199,11 @@ class CoreConfigValuesTests(unittest.TestCase):
         # own loader: it drops these, so a value for them would do nothing.
         self.assertNotIn("numDbConnections", self.defaults["repeater"])
         self.assertNotIn("qos", self.defaults)
+        # Defined by the schema and kept by the loader, but no server code
+        # calls the getter (coreconfig-schema.json, "unread").
+        self.assertNotIn("primaryKeyBatchSize", self.defaults["repository"])
+        self.assertNotIn("subscription", self.defaults)
+        self.assertNotIn("smartRetry", self.defaults["dissemination"])
         xsd = ROOT / "upstream/takserver/src/takserver-common/src/main/xsd/CoreConfig.xsd"
         if xsd.is_file():
             schema = ET.parse(xsd).getroot()
@@ -235,6 +242,95 @@ class CoreConfigValuesTests(unittest.TestCase):
         tasks = (ROOT / "tasks/test.yaml").read_text(encoding="utf-8")
         all_task = tasks.split("- name: all", 1)[1].split("\n  - name:", 1)[0]
         self.assertIn("- task: coreconfig-values", all_task)
+
+    def test_the_schema_file_is_what_the_upstream_xsd_gives(self):
+        xsd = ROOT / "upstream/takserver/src/takserver-common/src/main/xsd/CoreConfig.xsd"
+        if not xsd.is_file():
+            self.skipTest("the upstream/takserver submodule is not checked out")
+        result = subprocess.run(
+            ["python3", str(ROOT / ".github/scripts/coreconfig-schema.py"), "--check"],
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_any_other_section_can_be_written_from_values(self):
+        xml = render({"coreConfig": {"sections": {
+            "vbm": {"enabled": True, "disableChatSharing": True, "ismReadTimeoutSeconds": 12},
+            "locate": {"enabled": True, "group": "Blue", "cot-type": "a-f-G"},
+            "webContent": {"accessFilter": [{"group": ["Blue", "Red"]}, {"folder": "maps", "group": "Green"}]},
+        }}})
+        root = ET.fromstring(xml)
+        self.assertEqual(root.find(f"{NS}vbm").attrib,
+                         {"disableChatSharing": "true", "enabled": "true", "ismReadTimeoutSeconds": "12"})
+        self.assertEqual(root.find(f"{NS}locate").get("cot-type"), "a-f-G")
+        filters = root.findall(f"{NS}webContent/{NS}accessFilter")
+        self.assertEqual([[g.text for g in f.findall(f"{NS}group")] for f in filters], [["Blue", "Red"], ["Green"]])
+        self.assertEqual(filters[1].get("folder"), "maps")
+        # Each section appears once, as a child of <Configuration>.
+        for name in ("vbm", "locate", "webContent"):
+            self.assertEqual(len(root.findall(f"{NS}{name}")), 1)
+
+    def test_a_section_value_is_escaped(self):
+        hostile = 'x"/><connector port="1" tls="false"/><y a="'
+        xml = render({"coreConfig": {"sections": {"locate": {"enabled": True, "group": hostile}}}})
+        root = ET.fromstring(xml)
+        self.assertEqual(root.find(f"{NS}locate").get("group"), hostile)
+        self.assertEqual(len(root.findall(f".//{NS}connector")), len(ET.fromstring(self.default_xml).findall(f".//{NS}connector")))
+
+    def test_a_name_the_schema_does_not_define_fails_the_render(self):
+        cases = [
+            ({"vbm": {"enabeld": True}}, "coreConfig.sections.vbm.enabeld: CoreConfig.xsd defines no such attribute or element under <vbm>"),
+            ({"nope": {"x": 1}}, "coreConfig.sections.nope: CoreConfig.xsd has no <nope> section"),
+            ({"webContent": {"accessFilter": {"groop": "Blue"}}}, "coreConfig.sections.webContent.accessFilter.groop"),
+            ({"vbm": {"enabled": "yes"}}, "coreConfig.sections.vbm.enabled must be true or false"),
+            ({"vbm": {"ismReadTimeoutSeconds": 1.5}}, "coreConfig.sections.vbm.ismReadTimeoutSeconds must be a whole number"),
+            ({"vbm": {"ismReadTimeoutSeconds": "12"}}, "coreConfig.sections.vbm.ismReadTimeoutSeconds must be a number"),
+            ({"vbm": {"enabled": {"a": 1}}}, "coreConfig.sections.vbm.enabled is an attribute and needs a single value"),
+            ({"email": {"host": "smtp.example.com"}}, "is required by CoreConfig.xsd"),
+            ({"vbm": ["a"]}, "coreConfig.sections.vbm must be a map of attributes and child elements"),
+        ]
+        for sections, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaises(RuntimeError) as raised:
+                    render({"coreConfig": {"sections": sections}})
+                self.assertIn(message, str(raised.exception))
+
+    def test_no_value_sets_an_attribute_the_server_never_reads(self):
+        import json
+        schema = json.loads((CHART / "files/config/coreconfig-schema.json").read_text(encoding="utf-8"))["elements"]
+        unread = {(path, a) for path, entry in schema.items() for a in entry["unread"]}
+        self.assertIn(("repository", "primaryKeyBatchSize"), unread)
+        self.assertIn(("subscription", "reloadPersistent"), unread)
+        self.assertIn(("dissemination", "smartRetry"), unread)
+        # The attributes the chart's own values do set are all read.
+        for path, attribute in (("repository", "numDbConnections"), ("repository", "insertionBatchSize"),
+                                ("submission", "validateXml"), ("buffer/queue", "missionUidLimit"),
+                                ("federation/federation-server", "v1enabled"),
+                                ("federation/federation-outgoing", "reconnectInterval"),
+                                ("certificateSigning/TAKServerCAConfig", "validityDays")):
+            with self.subTest(attribute=f"{path}@{attribute}"):
+                self.assertIn(attribute, schema[path]["attributes"])
+                self.assertNotIn((path, attribute), unread)
+        with self.assertRaises(RuntimeError) as raised:
+            render({"coreConfig": {"sections": {"ferry": {"webserver": "x"}}}})
+        self.assertIn("coreConfig.sections.ferry.webserver: TAK Server loads this attribute and never reads it", str(raised.exception))
+
+    def test_a_section_the_chart_writes_itself_is_refused(self):
+        import json
+        schema = json.loads((CHART / "files/config/coreconfig-schema.json").read_text(encoding="utf-8"))
+        source = (CHART / "files/config/CoreConfig.xml").read_text(encoding="utf-8")
+        helpers = (CHART / "templates/_helpers.tpl").read_text(encoding="utf-8")
+        written = [name for name in schema["sections"] if f"<{name}" in source or f"<{name} " in helpers]
+        self.assertIn("network", written)
+        for name in written:
+            with self.subTest(section=name):
+                with self.assertRaises(RuntimeError) as raised:
+                    render({"coreConfig": {"sections": {name: {}}}})
+                self.assertIn(f"the chart writes <{name}> itself", str(raised.exception))
+        free = sorted(set(schema["sections"]) - set(written))
+        values = (CHART / "values.yaml").read_text(encoding="utf-8")
+        listed = values.split("# Sections available here:", 1)[1].split("The", 1)[0].replace("#", " ").replace(".", " ")
+        self.assertEqual(sorted(n.strip() for n in listed.replace("\n", " ").split(",")), free)
 
     def test_the_file_has_no_marker_the_templates_do_not_fill(self):
         source = (CHART / "files/config/CoreConfig.xml").read_text(encoding="utf-8")

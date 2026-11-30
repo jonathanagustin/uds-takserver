@@ -120,20 +120,25 @@ which would deploy a pool of zero connections from a typing mistake.
 {{- end -}}
 
 {{- define "takserver.coreConfig.subscription" -}}
-{{ "\t" }}<subscription reloadPersistent="{{ include "takserver.coreConfig.bool" (dict "path" "subscription.reloadPersistent" "value" .Values.coreConfig.subscription.reloadPersistent) }}">
+{{ "\t" }}<subscription reloadPersistent="false">
 {{- end -}}
 
 {{- define "takserver.coreConfig.repository" -}}
 {{- with .Values.coreConfig.repository -}}
-{{ "\t" }}<repository enable="true" numDbConnections="{{ include "takserver.coreConfig.int" (dict "path" "repository.numDbConnections" "value" .numDbConnections "min" 1) }}" primaryKeyBatchSize="{{ include "takserver.coreConfig.int" (dict "path" "repository.primaryKeyBatchSize" "value" .primaryKeyBatchSize "min" 1) }}" insertionBatchSize="{{ include "takserver.coreConfig.int" (dict "path" "repository.insertionBatchSize" "value" .insertionBatchSize "min" 1) }}">
+{{ "\t" }}<repository enable="true" numDbConnections="{{ include "takserver.coreConfig.int" (dict "path" "repository.numDbConnections" "value" .numDbConnections "min" 1) }}" primaryKeyBatchSize="500" insertionBatchSize="{{ include "takserver.coreConfig.int" (dict "path" "repository.insertionBatchSize" "value" .insertionBatchSize "min" 1) }}">
 {{- end -}}
 {{- end -}}
 
 {{/*
-connectionPoolAutoSize and numDbConnections stay as fixed text. TAK Server
-5.7-RELEASE-14 does not read either attribute on <repeater>: its schema does
-not define them and its loader drops them. They are kept so the rendered file
-is unchanged, and are not values because they would do nothing.
+Some attributes in the file stay as fixed text and are not values, because
+TAK Server 5.7-RELEASE-14 does nothing with them. They are kept so the
+rendered file is unchanged.
+
+  - <repeater> connectionPoolAutoSize and numDbConnections: the schema does
+    not define them, so the loader drops them.
+  - <repository> primaryKeyBatchSize, <subscription> reloadPersistent and
+    <dissemination> smartRetry: the schema defines them and the loader keeps
+    them, but no server code calls their getters.
 */}}
 {{- define "takserver.coreConfig.repeater" -}}
 {{- with .Values.coreConfig.repeater -}}
@@ -143,7 +148,7 @@ is unchanged, and are not values because they would do nothing.
 
 {{- define "takserver.coreConfig.dissemination" -}}
 {{- with .Values.coreConfig.dissemination -}}
-{{ "\t" }}<dissemination smartRetry="{{ include "takserver.coreConfig.bool" (dict "path" "dissemination.smartRetry" "value" .smartRetry) }}" enabled="{{ include "takserver.coreConfig.bool" (dict "path" "dissemination.enabled" "value" .enabled) }}"/>
+{{ "\t" }}<dissemination smartRetry="false" enabled="{{ include "takserver.coreConfig.bool" (dict "path" "dissemination.enabled" "value" .enabled) }}"/>
 {{- end -}}
 {{- end -}}
 
@@ -216,4 +221,91 @@ federateCA. A fingerprint is the CA certificate's SHA-256 in the form
 {{- end }}
 {{- if or .outgoing .federateCAs }}{{ "\n" }}{{ end }}
 {{- end -}}
+{{- end -}}
+
+{{/*
+One CoreConfig element from a values map, for coreConfig.sections.
+
+  .name    element name            .path    its path in coreconfig-schema.json
+  .node    the values for it       .schema  that file, parsed
+  .indent  leading whitespace
+
+In the map, a key the schema lists as an attribute becomes an attribute, a
+key it lists as a child element becomes that element (a list gives one per
+item), and `_text` is the element's text. Any other key fails the render with
+its path: TAK Server drops names its schema does not define, so a typing
+mistake would otherwise install and do nothing. An attribute the schema
+defines but no server code reads fails too. Attribute values are checked
+against the schema's type and XML-escaped.
+*/}}
+{{- define "takserver.coreConfig.element" -}}
+{{- $entry := index .schema.elements .path -}}
+{{- if not $entry }}{{ fail (printf "coreConfig.sections: CoreConfig.xsd has no element %s" .path) }}{{ end -}}
+{{- $where := printf "coreConfig.sections.%s" (replace "/" "." .path) -}}
+{{- if not (kindIs "map" .node) -}}
+{{- if or (kindIs "slice" .node) (not $entry.text) }}{{ fail (printf "%s must be a map of attributes and child elements" $where) }}{{ end -}}
+{{ .indent }}<{{ .name }}>{{ .node | toString | html }}</{{ .name }}>
+{{- else -}}
+{{- $attributes := "" -}}
+{{- $children := list -}}
+{{- $text := "" -}}
+{{- range $key := keys .node | sortAlpha -}}
+{{- $value := index $.node $key -}}
+{{- if eq $key "_text" -}}
+{{- if not $entry.text }}{{ fail (printf "%s._text: this element carries no text" $where) }}{{ end -}}
+{{- $text = $value | toString | html -}}
+{{- else if hasKey $entry.attributes $key -}}
+{{- if has $key $entry.unread }}{{ fail (printf "%s.%s: TAK Server loads this attribute and never reads it, so setting it does nothing" $where $key) }}{{ end -}}
+{{- $type := index $entry.attributes $key -}}
+{{- if or (kindIs "map" $value) (kindIs "slice" $value) (kindIs "invalid" $value) }}{{ fail (printf "%s.%s is an attribute and needs a single value" $where $key) }}{{ end -}}
+{{- if eq $type "boolean" -}}
+{{- if not (kindIs "bool" $value) }}{{ fail (printf "%s.%s must be true or false, got %q" $where $key (toString $value)) }}{{ end -}}
+{{- else if or (eq $type "integer") (eq $type "number") -}}
+{{- if not (or (kindIs "int" $value) (kindIs "int64" $value) (kindIs "float64" $value)) }}{{ fail (printf "%s.%s must be a number, got %q" $where $key (toString $value)) }}{{ end -}}
+{{- if and (eq $type "integer") (ne (float64 $value) (floor (float64 $value))) }}{{ fail (printf "%s.%s must be a whole number, got %v" $where $key $value) }}{{ end -}}
+{{- if eq $type "integer" }}{{ $value = int64 $value }}{{ end -}}
+{{- end -}}
+{{- $attributes = printf "%s %s=\"%s\"" $attributes $key ($value | toString | html) -}}
+{{- else if hasKey $entry.children $key -}}
+{{- $items := $value -}}
+{{- if not (kindIs "slice" $value) }}{{ $items = list $value }}{{ end -}}
+{{- if and (gt (len $items) 1) (not (index $entry.children $key)) }}{{ fail (printf "%s.%s may appear only once" $where $key) }}{{ end -}}
+{{- range $item := $items -}}
+{{- $children = append $children (include "takserver.coreConfig.element" (dict "name" $key "path" (printf "%s/%s" $.path $key) "node" $item "schema" $.schema "indent" (printf "%s\t" $.indent))) -}}
+{{- end -}}
+{{- else -}}
+{{- fail (printf "%s.%s: CoreConfig.xsd defines no such attribute or element under <%s>" $where $key $.name) -}}
+{{- end -}}
+{{- end -}}
+{{- range $name := $entry.required -}}
+{{- if not (hasKey $.node $name) }}{{ fail (printf "%s.%s is required by CoreConfig.xsd" $where $name) }}{{ end -}}
+{{- end -}}
+{{- if and (not $children) (not $text) -}}
+{{ .indent }}<{{ .name }}{{ $attributes }}/>
+{{- else if not $children -}}
+{{ .indent }}<{{ .name }}{{ $attributes }}>{{ $text }}</{{ .name }}>
+{{- else -}}
+{{ .indent }}<{{ .name }}{{ $attributes }}>{{ $text }}
+{{ join "\n" $children }}
+{{ .indent }}</{{ .name }}>
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The sections of CoreConfig this chart does not otherwise write, from
+coreConfig.sections. A section the chart already writes is refused here: its
+content is tied to the package's Services, keystores, database and message
+bus, and has its own values.
+*/}}
+{{- define "takserver.coreConfig.sections" -}}
+{{- $schema := .Files.Get "files/config/coreconfig-schema.json" | fromJson -}}
+{{- $managed := list "network" "auth" "submission" "subscription" "repository" "repeater" "filter" "buffer" "dissemination" "certificateSigning" "security" "federation" "cluster" -}}
+{{- $rendered := list -}}
+{{- range $name := keys .Values.coreConfig.sections | sortAlpha -}}
+{{- if has $name $managed }}{{ fail (printf "coreConfig.sections.%s: the chart writes <%s> itself; use its own values" $name $name) }}{{ end -}}
+{{- if not (has $name $schema.sections) }}{{ fail (printf "coreConfig.sections.%s: CoreConfig.xsd has no <%s> section" $name $name) }}{{ end -}}
+{{- $rendered = append $rendered (include "takserver.coreConfig.element" (dict "name" $name "path" $name "node" (index $.Values.coreConfig.sections $name) "schema" $schema "indent" "\t")) -}}
+{{- end -}}
+{{- if $rendered }}{{ join "\n" $rendered }}{{ "\n" }}{{ end -}}
 {{- end -}}

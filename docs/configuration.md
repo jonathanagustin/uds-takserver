@@ -125,12 +125,11 @@ The config chart writes `CoreConfig.xml`. Its `coreConfig` values set the TAK Se
 | --- | --- | --- |
 | `coreConfig.submission.ignoreStaleMessages` | `false` | Drop messages that arrive already stale |
 | `coreConfig.submission.validateXml` | `false` | Validate each message against the Cursor on Target schema |
-| `coreConfig.subscription.reloadPersistent` | `false` | Reload persistent subscriptions at startup |
 | `coreConfig.repository.numDbConnections` | `100` | Database connections for the message repository |
-| `coreConfig.repository.primaryKeyBatchSize`, `insertionBatchSize` | `500` | Batch sizes for database writes |
+| `coreConfig.repository.insertionBatchSize` | `500` | Batch size for database inserts |
 | `coreConfig.repeater.enabled` | `true` | Re-send emergency alerts until they are cancelled |
 | `coreConfig.repeater.periodMillis`, `staleDelayMillis` | `3000`, `15000` | Repeater timing |
-| `coreConfig.dissemination.smartRetry`, `enabled` | `false`, `true` | Message dissemination |
+| `coreConfig.dissemination.enabled` | `true` | Message dissemination |
 | `coreConfig.buffer.latestSA` | `true` | Send a connecting client the latest position of every other client |
 | `coreConfig.buffer.missionUidLimit`, `missionContentLimit` | `2048` | Mission queue limits |
 | `coreConfig.certificateSigning.validityDays` | `30` | Lifetime of certificates signed at enrollment |
@@ -140,6 +139,22 @@ The config chart writes `CoreConfig.xml`. Its `coreConfig` values set the TAK Se
 | `coreConfig.federation.v1Enabled`, `v2Enabled` | `true` | Which federation protocols the server listens for |
 | `coreConfig.federation.outgoing` | `[]` | Connections this server opens to another TAK Server or a Federation Hub |
 | `coreConfig.federation.federateCAs` | `[]` | Groups exchanged with federates whose certificate a given CA issued |
+
+`coreConfig.sections` writes any CoreConfig section the chart does not already write: `async`, `citrap`, `cookie`, `docs`, `email`, `ferry`, `geocache`, `locate`, `logging`, `plugins`, `profile`, `vbm`, `webContent` and `xmpp`. Each is a map. A key that `CoreConfig.xsd` lists as an attribute becomes an attribute; a key it lists as a child element becomes that element, and a list gives one element per item.
+
+```yaml title="values.yaml"
+coreConfig:
+  sections:
+    vbm:
+      enabled: true
+      disableChatSharing: true
+    webContent:
+      accessFilter:
+        - folder: maps
+          group: ["Blue", "Red"]
+```
+
+The names come from `charts/takserver/files/config/coreconfig-schema.json`, which `.github/scripts/coreconfig-schema.py` generates from the `CoreConfig.xsd` in the `upstream/takserver` submodule: 27 sections, 187 element paths. The script also scans the server source and marks each attribute whose getter is never called. A name the schema does not define fails the render with its path, as do an attribute the server never reads, a value of the wrong type and a missing attribute the schema requires. Run the script again when the submodule moves; a test fails if the file is stale.
 
 In a bundle, set them on the `uds-takserver-config` chart:
 
@@ -163,8 +178,13 @@ overrides:
 - **Outgoing connections also need trust and a route.** The peer's CA must be in the federation truststore, and the namespace's network policy must allow egress to the peer (`additionalNetworkAllow`).
 - **Listener ports are fixed.** Federation listens on 9000 (v1) and 9001 (v2); the Services and network policies name those ports.
 - **A change takes effect when the TAK pods next start.** Updating the ConfigMap does not restart them; restart the `takserver-config`, `takserver-messaging`, `takserver-api` and `takserver-plugins` deployments.
-- **Not values yet:** inputs and connectors, and the TLS block.
-- **Not values because TAK Server ignores them:** the file's rate-limiting (`qos`) block and the repeater's `numDbConnections` and `connectionPoolAutoSize` attributes. TAK Server 5.7 loads the file without validating it and drops what its schema does not define, so those parts of the file have no effect. Every value in the table above was checked by loading the rendered file with TAK Server's own loader and confirming the setting was read.
+- **Not values yet:** the rest of the sections the chart writes itself. In `network`, `auth`, `security`, `repository` and `cluster`, only what the table above lists can be set: more inputs and connectors, LDAP, and the TLS block cannot. `coreConfig.sections` refuses those sections because their content is tied to the package's Services, keystores, database and message bus.
+- **`coreConfig.sections` ends up in a ConfigMap.** Do not put a password there, such as the mail server's.
+- **Not values because TAK Server ignores them.** TAK Server 5.7 loads the file without validating it, so two kinds of text in it have no effect, and neither is offered as a value:
+  - Names its schema does not define, which the loader drops: the file's rate-limiting (`qos`) block and the repeater's `numDbConnections` and `connectionPoolAutoSize`.
+  - Attributes the schema defines and the loader keeps, but whose getter no server code calls: `repository.primaryKeyBatchSize`, `subscription.reloadPersistent` and `dissemination.smartRetry`. The schema file records 32 such attributes across all sections, and `coreConfig.sections` refuses them.
+
+  Every value in the table above was checked both ways: the rendered file was loaded with TAK Server's own loader and the setting read back, and the server source calls its getter.
 - **Tested on a deployment.** The test bundle sets a non-default mission queue limit and a disabled outgoing connection, and `uds run test:coreconfig-values` checks both in the deployed file and reads the outgoing connection back from the server's API.
 - **Bad values fail the render.** A number that is not whole or is out of range, or a switch that is not `true` or `false`, stops Helm with the value's path.
 

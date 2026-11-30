@@ -109,5 +109,5 @@
 	     starts. The takserver-oidc admission module adds that init container
 	     when the pod is created. -->
 	<cluster enabled="true" cacheConfig="false" kubernetes="true" natsClusterID="takserver" natsURL="nats://takserver-nats:4222"/>
-
+<!-- TAK_SECTIONS -->
 </Configuration>
