@@ -26,6 +26,10 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${here}/../../.." && pwd)"
 state="${STANDALONE_DIR:-${root}/tests/.playwright/standalone}"
 submodule="${root}/upstream/takserver"
+patches=()
+for candidate in "${root}"/.github/container-and-chart/docker/*.patch; do
+  [[ -f "${candidate}" ]] && patches+=("${candidate}")
+done
 
 # Temurin 17: TAK Server 5.7 does not compile on a newer JDK, and upstream's
 # own Dockerfile runs on this image.
@@ -53,10 +57,21 @@ if [[ -n "${NODE_EXTRA_CA_CERTS:-}" && -r "${NODE_EXTRA_CA_CERTS}" ]]; then
   passthrough+=(-v "${NODE_EXTRA_CA_CERTS}:${NODE_EXTRA_CA_CERTS}:ro" -e NODE_EXTRA_CA_CERTS -e "SSL_CERT_FILE=${NODE_EXTRA_CA_CERTS}")
 fi
 
+# The submodule commit, plus a digest of the image build's source patches when
+# there are any, so a changed patch is a different bundle.
+source_id() {
+  local sha
+  sha="$(git -C "${submodule}" rev-parse HEAD)"
+  if ((${#patches[@]} > 0)); then
+    sha="${sha}-$(cat "${patches[@]}" | sha256sum | cut -c1-12)"
+  fi
+  printf '%s\n' "${sha}"
+}
+
 build() {
   local version sha
   version="$(release)"
-  sha="$(git -C "${submodule}" rev-parse HEAD)"
+  sha="$(source_id)"
   if [[ -s "${state}/bundle/${sha}.zip" ]]; then
     echo "standalone: bundle for ${sha} is already built"
     return
@@ -64,6 +79,14 @@ build() {
   rm -rf "${state}/src" "${state}/bundle"
   mkdir -p "${state}/src" "${state}/bundle" "${GRADLE_HOME_DIR:=${state}/gradle}"
   git -C "${submodule}" archive HEAD | tar -x -C "${state}/src"
+  # The same source patches the image build applies, so the server under test
+  # is the one the package ships and not plain upstream.
+  local patch
+  for patch in "${patches[@]}"; do
+    git -C "${state}/src" apply --check "${patch}"
+    git -C "${state}/src" apply "${patch}"
+    echo "standalone: applied $(basename "${patch}")"
+  done
   # TAK's build reads its version from `git describe`, so the copy becomes one
   # commit tagged with the release, as the image Dockerfile does.
   # DISABLE_ESLINT_PLUGIN: see ../../../.github/container-and-chart/docker/Dockerfile.
@@ -94,7 +117,7 @@ leaf() { # name ca extended-key-usage [subject-alt-name]
 
 up() {
   local sha bundle tak files address
-  sha="$(git -C "${submodule}" rev-parse HEAD)"
+  sha="$(source_id)"
   bundle="${state}/bundle/${sha}.zip"
   [[ -s "${bundle}" ]] || { echo "standalone: run \`server.sh build\` first" >&2; exit 1; }
   down

@@ -33,6 +33,22 @@ class StandaloneRigTests(unittest.TestCase):
         # The bundle is keyed by the submodule commit, so a bump rebuilds it.
         self.assertIn('"${state}/bundle/${sha}.zip"', self.script)
 
+    def test_it_applies_the_image_builds_source_patches(self):
+        # The server under test has to be the one the package ships. The image
+        # Dockerfile patches the TAK source; a rig that built plain upstream
+        # would test a different server.
+        self.assertIn('"${root}"/.github/container-and-chart/docker/*.patch', self.script)
+        self.assertIn('git -C "${state}/src" apply --check "${patch}"', self.script)
+        self.assertIn('git -C "${state}/src" apply "${patch}"', self.script)
+        # A changed patch has to be a different bundle, in build and in up.
+        self.assertEqual(self.script.count('sha="$(source_id)"'), 2)
+        self.assertIn('cat "${patches[@]}" | sha256sum', self.script)
+        dockerfile = (ROOT / ".github/container-and-chart/docker/Dockerfile").read_text(encoding="utf-8")
+        applied = set(re.findall(r"COPY (\S+\.patch) ", dockerfile))
+        present = {p.name for p in (ROOT / ".github/container-and-chart/docker").glob("*.patch")}
+        self.assertTrue(applied)
+        self.assertEqual(applied, present, "the image build and the rig must apply the same patches")
+
     def test_every_image_it_runs_is_pinned_by_digest(self):
         images = re.findall(r'^(?:java|db)_image="([^"]+)"$', self.script, flags=re.M)
         self.assertEqual(len(images), 2)
