@@ -5,7 +5,7 @@
 
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { operations, readOperations, fillPath, info, openapiVersion, type Operation } from '../../src/openapi.js';
-import { config, ENROLLMENT_CONNECTOR_STATUSES, REJECTED_STATUSES } from '../../src/config.js';
+import { config, ENROLLMENT_CONNECTOR_STATUSES, REJECTED_STATUSES, UNMAPPED_PATH, rejectedWriteStatuses } from '../../src/config.js';
 import { writeFileSync } from 'node:fs';
 import type { APIResponse, TestInfo } from '@playwright/test';
 
@@ -126,12 +126,20 @@ test.describe('API surface (OpenAPI-driven) @api @surface', () => {
   });
 
   test.describe('every protected operation rejects unauthenticated access @security', () => {
+    let writeControl: number | undefined;
     for (const op of ALL) {
       test(`${op.method.toUpperCase()} ${op.path}`, async ({ anonApi }) => {
         test.skip(!config.anonymousBaseURL, 'set TAK_SSO_URL to the application route to test it without credentials');
         const res = await anonApi.request(op.method, fillPath(op.path));
         recordAnonymous('application', op.method, op.path, res);
-        expect(REJECTED_STATUSES, `expected a rejection without credentials, got ${res.status()}`).toContain(res.status());
+        let allowed = REJECTED_STATUSES;
+        if (res.status() === 405 && op.method.toLowerCase() !== 'get') {
+          // Ask the route what it does with an anonymous write to a path no
+          // controller maps. See rejectedWriteStatuses.
+          writeControl ??= (await anonApi.request(op.method, UNMAPPED_PATH)).status();
+          allowed = rejectedWriteStatuses(writeControl);
+        }
+        expect(allowed, `expected a rejection without credentials, got ${res.status()}`).toContain(res.status());
       });
     }
 

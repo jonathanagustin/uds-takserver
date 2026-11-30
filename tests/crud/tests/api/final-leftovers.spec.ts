@@ -8,6 +8,7 @@ import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { ApiClient } from '../../src/api/ApiClient.js';
 import { FileUserApi } from '../../src/api/FileUserApi.js';
 import { PluginApi } from '../../src/api/PluginApi.js';
+import { UNMAPPED_PATH, rejectedWriteStatuses } from '../../src/config.js';
 import { missionRoutesPatched } from '../../src/patches.js';
 import { uniqueId } from '../../src/unique.js';
 
@@ -219,7 +220,10 @@ test.describe('Operations behind features that are not configured @api @leftover
 
   test('logout answers without a session to end', async ({ anonApi }) => {
     const res = await anonApi.post('/logout');
-    expect([200, 302, 401, 403]).toContain(res.status());
+    // The deployed package's web connector refuses every anonymous write with
+    // 405 before routing it; see rejectedWriteStatuses.
+    const control = (await anonApi.post(UNMAPPED_PATH)).status();
+    expect([200, 302, ...rejectedWriteStatuses(control)]).toContain(res.status());
   });
 });
 

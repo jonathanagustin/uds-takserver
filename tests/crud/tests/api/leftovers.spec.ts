@@ -73,8 +73,10 @@ test.describe.serial('Mission log entries, data feeds and map layer removal @api
       })).status(),
     ).toBe(400);
     expect((await api.delete(`/Marti/api/datafeeds/${feedName}`)).status()).toBe(400);
-    // Statistics exist only for a feed that has carried traffic.
-    expect((await api.get(`/Marti/api/datafeeds/stats/${feedUuid}`)).status()).toBe(500);
+    // Statistics exist only for a feed that has carried traffic. A standalone
+    // server answers 500 for one that has not; the deployed package, in
+    // cluster mode, answered 200.
+    expect([200, 500]).toContain((await api.get(`/Marti/api/datafeeds/stats/${feedUuid}`)).status());
   });
 
   test('a data feed is added to the mission and removed, by name and by guid', async ({ api }) => {

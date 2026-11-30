@@ -113,6 +113,13 @@ tested depends on the deployment:
 A 405 from the enrollment connector is that connector's contract. It is not
 counted as the API refusing an unauthenticated caller.
 
+On the deployed package the browser route redirects an anonymous GET to the
+login page and answers 405 to an anonymous POST, PUT or DELETE. The suite
+counts that 405 as a refusal only after the route answers 405 to the same
+method on a path no controller maps, which shows the refusal happens before
+the request is routed. On any route where that control is not 405, a 405 fails
+the test.
+
 The run prints what each route answered and whether the gateway or TAK Server
 answered, and attaches the full list as `anonymous-responses.json`.
 
