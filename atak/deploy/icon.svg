@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" role="img" aria-label="Phone showing a map position">
+  <rect width="200" height="200" rx="32" fill="#3b5d3a"/>
+  <rect x="58" y="26" width="84" height="148" rx="14" fill="#fff"/>
+  <rect x="66" y="42" width="68" height="108" rx="4" fill="#dfe8dc"/>
+  <path d="M66 96l22-14 20 18 26-20" stroke="#3b5d3a" stroke-width="5" fill="none" stroke-linejoin="round"/>
+  <path d="M100 58a17 17 0 0 0-17 17c0 13 17 30 17 30s17-17 17-30a17 17 0 0 0-17-17" fill="#c8452e"/>
+  <circle cx="100" cy="75" r="6" fill="#fff"/>
+  <circle cx="100" cy="162" r="5" fill="#3b5d3a"/>
+</svg>
