@@ -64,8 +64,9 @@ jobs:
             exit 1
           fi
           expected="$(python3 tooling/.github/scripts/source-bundle.py --print-assets --version "${tag#v}")"
-          present="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
-          # Skip only when every file of the bundle is on the release. A push
+          present="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[] | select(.size > 0) | .name')"
+          # Skip only when every file of the bundle is on the release and is not
+          # empty. A push
           # to main that made no release finds the latest release complete. A
           # partial upload is rebuilt. A manual run always rebuilds.
           build=false
