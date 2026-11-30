@@ -33,14 +33,22 @@ mkdir -p "${work}/out" "${work}/legacy"
 chmod 0777 "${work}/out"
 ca_pass="interop-$(openssl rand -hex 8)"
 
+candidate_mount=()
+if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
+  candidate_mount=(-v "${root}/.github/container-and-chart/docker/publish-cert-configmap.sh:/candidate-publish-cert-configmap.sh:ro")
+fi
+
 echo "== config image: ${config_image}"
-docker run --rm --entrypoint bash -v "${work}/out:/out" -e "CAPASS=${ca_pass}" -e "PASS=leaf-${ca_pass}" \
+docker run --rm --entrypoint bash "${candidate_mount[@]}" -v "${work}/out:/out" -e "CAPASS=${ca_pass}" -e "PASS=leaf-${ca_pass}" \
   -e STATE=XX -e CITY=XX -e ORGANIZATIONAL_UNIT=UDS "${config_image}" -c '
     set -euo pipefail
     openssl version
     cp -r /opt/tak/certs /tmp/certs
     cd /tmp/certs
     ./makeRootCa.sh --ca-name interop-ca >/dev/null 2>&1
+    if [[ -f /candidate-publish-cert-configmap.sh ]]; then
+      cp /candidate-publish-cert-configmap.sh ./publish-cert-configmap.sh
+    fi
     PUBLISH_CERT_SOURCE_ONLY=1 . ./publish-cert-configmap.sh
     normalize_generated_private_keys files
     openssl asn1parse -in files/ca-do-not-share.key | grep -E "PBES2|hmacWithSHA256|aes-256-cbc" | sed "s/.*:/normalized key uses /"
