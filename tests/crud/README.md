@@ -115,3 +115,16 @@ counted as the API refusing an unauthenticated caller.
 
 The run prints what each route answered and whether the gateway or TAK Server
 answered, and attaches the full list as `anonymous-responses.json`.
+
+## Which operations the journeys call
+
+The surface tests touch every published operation once. The journeys go further, and how far is measured, not estimated: set `TAK_RECORD_REQUESTS` to a file, run the suite without the surface tests, and report against the recorded API.
+
+```bash
+TAK_RECORD_REQUESTS=/tmp/requests.txt pnpm exec playwright test \
+  --config playwright.crud.config.ts --project=api --grep-invert "@surface"
+python3 crud/scripts/report-api-coverage.py crud/openapi/5.7-release-14.json /tmp/requests.txt
+```
+
+On a standalone 5.7-RELEASE-14 server the journeys call 293 of 393 operations. The report lists the rest by path. `--min PERCENT` makes it fail below a floor.
+

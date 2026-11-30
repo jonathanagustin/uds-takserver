@@ -93,6 +93,19 @@ export class ApiClient {
     multipart: Record<string, string | { name: string; mimeType: string; buffer: Buffer }>,
   ): Promise<APIResponse> => (record('post', path), this.ctx.post(path, { multipart }));
 
+  /** POST a raw body, as the file upload endpoints take it. */
+  postRaw = (
+    path: string,
+    body: Buffer,
+    contentType: string,
+    params?: Record<string, string | number | boolean>,
+  ): Promise<APIResponse> =>
+    (record('post', path), this.ctx.post(path, { data: body, params, headers: { 'Content-Type': contentType } }));
+
+  /** PUT a bare string, for the endpoints that read the body as text and not JSON. */
+  putText = (path: string, body: string): Promise<APIResponse> =>
+    (record('put', path), this.ctx.put(path, { data: Buffer.from(body), headers: { 'Content-Type': 'application/json' } }));
+
   /** Dispatch by HTTP method — used by the spec-driven surface tests. */
   request = (method: HttpMethod, path: string, data?: unknown): Promise<APIResponse> => {
     switch (method) {
