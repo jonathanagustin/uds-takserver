@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import time
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 import uuid
 
 
@@ -433,8 +434,14 @@ def create_options(state_path, extra):
         except csv.Error as error:
             raise ValueError('invalid registry override CSV') from error
         require(len(entries) == 1 and bool(entries[0]), 'empty registry override CSV')
-        sources = [item.split('=', 1)[0].lower() for item in entries[0]]
-        require(all(not source.startswith('ghcr.io') and not 'ghcr.io'.startswith(source) for source in sources),
+        sources = [item.split('=', 1)[0].strip() for item in entries[0]]
+        hosts = []
+        for source in sources:
+            parsed = urlsplit('//' + source)
+            host = (parsed.hostname or '').lower()
+            require(host, 'invalid registry override source')
+            hosts.append(host)
+        require(all(host != 'ghcr.io' and not host.endswith('.ghcr.io') for host in hosts),
                 'additional options cannot override the validated candidate source')
     return shlex.join([*tokens, '--registry-override', 'ghcr.io=' + state['registry']])
 
