@@ -30,6 +30,8 @@ fi
 work="$(mktemp -d)"
 forward=""
 namespace=""
+# Called by the EXIT trap.
+# shellcheck disable=SC2329
 cleanup() {
   [[ -n "${forward}" ]] && kill "${forward}" 2>/dev/null || true
   [[ -n "${namespace}" ]] && kubectl delete namespace "${namespace}" --wait=false >/dev/null 2>&1 || true
@@ -105,6 +107,8 @@ for values in "$@"; do
     done
     kill "${forward}" 2>/dev/null || true
     forward=""
+    # Expand the process path inside the container.
+    # shellcheck disable=SC2016
     heaps="$(kubectl -n "${namespace}" exec deploy/federation-hub -c federation-hub -- bash -c \
       'for p in /proc/[0-9]*; do tr "\0" " " <"$p/cmdline" 2>/dev/null; echo; done' | grep '^java ' || true)"
 
