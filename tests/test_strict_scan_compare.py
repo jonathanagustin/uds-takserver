@@ -381,10 +381,9 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(sum(command[0] == 'grype' for command, _ in calls), 3)
             self.assertEqual(sum(command[0] == 'uds-pk' for command, _ in calls), 1)
 
-    def test_declarations_cannot_replace_existing_or_unrelated_baselines(self):
+    def test_duplicate_and_unrelated_declarations_fail(self):
         repository = 'registry.example/new/image'
-        for declarations in ([repository, repository], ['registry.example/team/image', repository],
-                             ['registry.example/other/image']):
+        for declarations in ([repository, repository], ['registry.example/other/image']):
             with self.subTest(declarations=declarations), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 db, scans, baseline, calls, run = self.fixture(root)
@@ -393,6 +392,16 @@ class ComparisonTests(unittest.TestCase):
                         [IMAGE, repository + ':1'], {}, baseline, scans, db, 'amd64', run,
                         new_repositories=declarations, report_directory=root)
                 self.assertEqual(calls, [])
+
+    def test_declared_repository_returns_to_comparison_when_baseline_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db, scans, baseline, _, run = self.fixture(root)
+            _, receipt = S.compare_inventory(
+                [IMAGE], {}, baseline, scans, db, 'amd64', run,
+                new_repositories=['registry.example/team/image'], report_directory=root)
+            self.assertEqual(len(receipt['comparisons']), 1)
+            self.assertNotIn('new_images', receipt)
 
     def test_missing_new_image_scan_fails(self):
         with tempfile.TemporaryDirectory() as directory:
