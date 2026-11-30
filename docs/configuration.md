@@ -140,6 +140,24 @@ The config chart writes `CoreConfig.xml`. Its `coreConfig` values set the TAK Se
 | `coreConfig.federation.outgoing` | `[]` | Connections this server opens to another TAK Server or a Federation Hub |
 | `coreConfig.federation.federateCAs` | `[]` | Groups exchanged with federates whose certificate a given CA issued |
 
+`coreConfig.network.inputs` adds streaming inputs on the messaging pods, beside the built-in 8089:
+
+```yaml
+coreConfig:
+  network:
+    inputs:
+      - name: sensors
+        port: 8189
+        groups: ["Sensors"]
+        allowFrom:
+          - remoteNamespace: sensors
+            remoteSelector:
+              app: feeder
+```
+
+- Each input is written to `CoreConfig.xml`, published in the cluster on the `takserver-inputs` Service, and opened only to the peers under `allowFrom`. With no `allowFrom`, nothing can reach it. Nothing is published on a gateway.
+- `protocol` is `tls` (default), `cottls`, `prototls` or `ssl`, the four transports TAK Server treats as TLS. `auth` is `x509` (default), `ldap` or `file`. Plaintext transports and anonymous authentication fail the render, as does a port the package already uses.
+
 `coreConfig.sections` writes any CoreConfig section the chart does not already write: `async`, `citrap`, `cookie`, `docs`, `email`, `ferry`, `geocache`, `locate`, `logging`, `plugins`, `profile`, `vbm`, `webContent` and `xmpp`. Each is a map. A key that `CoreConfig.xsd` lists as an attribute becomes an attribute; a key it lists as a child element becomes that element, and a list gives one element per item.
 
 ```yaml
@@ -178,7 +196,7 @@ overrides:
 - **Outgoing connections also need trust and a route.** The peer's CA must be in the federation truststore, and the namespace's network policy must allow egress to the peer (`additionalNetworkAllow`).
 - **Listener ports are fixed.** Federation listens on 9000 (v1) and 9001 (v2); the Services and network policies name those ports.
 - **A change takes effect when the TAK pods next start.** Updating the ConfigMap does not restart them; restart the `takserver-config`, `takserver-messaging`, `takserver-api` and `takserver-plugins` deployments.
-- **Not values yet:** the rest of the sections the chart writes itself. In `network`, `auth`, `security`, `repository` and `cluster`, only what the table above lists can be set: more inputs and connectors, LDAP, and the TLS block cannot. `coreConfig.sections` refuses those sections because their content is tied to the package's Services, keystores, database and message bus.
+- **Not values yet:** the rest of the sections the chart writes itself. In `network`, `auth`, `security`, `repository` and `cluster`, only what this page lists can be set: more connectors, LDAP, and the TLS block cannot. `coreConfig.sections` refuses those sections because their content is tied to the package's Services, keystores, database and message bus.
 - **`coreConfig.sections` ends up in a ConfigMap.** Do not put a password there, such as the mail server's.
 - **Not values because TAK Server ignores them.** TAK Server 5.7 loads the file without validating it, so two kinds of text in it have no effect, and neither is offered as a value:
   - Names its schema does not define, which the loader drops: the file's rate-limiting (`qos`) block and the repeater's `numDbConnections` and `connectionPoolAutoSize`.
