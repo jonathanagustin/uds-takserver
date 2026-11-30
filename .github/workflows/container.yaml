@@ -127,7 +127,7 @@ jobs:
       actions: read
       id-token: write
       attestations: write
-    if: needs.plan.outputs.build == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.plan.outputs.build == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -184,10 +184,7 @@ jobs:
           ORAS: ${{ runner.temp }}/oras/oras
         run: |
           set -euo pipefail
-          if ! ./.github/scripts/gradle-store.sh install "${RUNNER_TEMP}/oras"; then
-            echo "::warning::oras was not installed; the Gradle dependency store is skipped"
-            exit 0
-          fi
+          ./.github/scripts/gradle-store.sh install "${RUNNER_TEMP}/oras"
           test ! -d .cache/gradle-user-home/caches
           ./.github/scripts/gradle-store.sh pull .cache/gradle-user-home
           test -d .cache/gradle-user-home/caches/modules-2
