@@ -126,12 +126,9 @@ TAK_RECORD_REQUESTS=/tmp/requests.txt pnpm exec playwright test \
 python3 crud/scripts/report-api-coverage.py crud/openapi/5.7-release-14.json /tmp/requests.txt
 ```
 
-On the standalone server the journeys call 390 of 393 operations. The three left out are deliberate:
+On the standalone server the journeys call all 393 operations. The report lists by path anything that is not called. `--min PERCENT` makes it fail below a floor.
 
-- `PUT /Marti/api/authentication/config` writes the LDAP configuration.
-- `PUT /Marti/api/groups/active` and `PUT /Marti/api/groups/activebits` change the groups of the identity the suite itself runs as.
-
-The report lists whatever is not called by path. `--min PERCENT` makes it fail below a floor.
+A deployed package runs fewer of them: enrollment, the configuration writes and the journeys that sign in as a throwaway user need the settings below.
 
 ## What depends on the server under test
 
@@ -139,4 +136,5 @@ The report lists whatever is not called by path. `--min PERCENT` makes it fail b
 | --- | --- | --- |
 | `mission-route-paths.patch` in `.github/container-and-chart/docker/` | the checkout | The three mission routes upstream declares twice are expected to work. Without the patch they are expected to answer 500. `TAK_MISSION_ROUTES_PATCHED=0` or `1` overrides it for a server built from another tree. Pass `--renames crud/openapi/patches/mission-route-paths.json` to the coverage report for a patched server. |
 | `TAK_SIGNING_CA=1` | the standalone rig | The certificate enrollment journey runs. |
-| `TAK_API_ALLOW_CONFIG_WRITES=1` | the standalone rig | The security, federation and messaging configuration are written back unchanged. Never set this for a deployment you want to keep. |
+| `TAK_API_ALLOW_CONFIG_WRITES=1` | the standalone rig | The security, federation and messaging configuration are written back unchanged, and an empty directory configuration is written. Never set this for a deployment you want to keep. |
+| a password login | the deployment | The active-groups journey signs in as a throwaway user, so it never changes the groups of the identity the suite runs as. |
