@@ -350,7 +350,8 @@ class CoreConfigValuesTests(unittest.TestCase):
             ["helm", "template", "t", str(CHART), "-f", "-"],
             input=yaml.safe_dump({"coreConfig": {"network": {"inputs": [
                 {"name": "sensors", "port": 8189, "groups": ["Sensors", "Blue"],
-                 "allowFrom": [{"remoteNamespace": "sensors", "remoteSelector": {"app": "feeder"}}]},
+                 "allowFrom": [{"remoteNamespace": "sensors", "remoteSelector": {"app": "feeder"},
+                                "remoteServiceAccount": "feeder"}]},
                 {"name": "proto", "port": 8190, "protocol": "prototls", "auth": "ldap", "archive": False},
             ]}}}),
             capture_output=True, text=True, timeout=120, check=True,
@@ -373,7 +374,8 @@ class CoreConfigValuesTests(unittest.TestCase):
         # Only the input that names a peer is opened, and only to that peer.
         self.assertEqual(rules, [{
             "direction": "Ingress", "selector": {"app": "takserver-messaging"},
-            "remoteNamespace": "sensors", "remoteSelector": {"app": "feeder"}, "port": 8189,
+            "remoteNamespace": "sensors", "remoteSelector": {"app": "feeder"},
+            "remoteServiceAccount": "feeder", "port": 8189,
             "description": "Ingress 8189 to TAK messaging for input sensors",
         }])
 
@@ -423,6 +425,20 @@ class CoreConfigValuesTests(unittest.TestCase):
         accepted = re.search(r'has \$protocol \(list ([^)]*)\)', helpers).group(1)
         self.assertEqual(sorted(re.findall(r'"(\w+)"', accepted)), tls)
 
+    def test_a_rule_that_selects_pods_has_to_name_their_service_account(self):
+        # The mesh checks identity, not labels. Without a ServiceAccount the
+        # AuthorizationPolicy would admit every pod in the namespace.
+        for peer in ({"remoteNamespace": "sensors"},
+                     {"remoteNamespace": "sensors", "remoteSelector": {"app": "feeder"}},
+                     {"remoteSelector": {"app": "feeder"}}):
+            with self.subTest(peer=peer):
+                with self.assertRaises(RuntimeError) as raised:
+                    render({"coreConfig": {"network": {"inputs": [{"name": "s", "port": 8189, "allowFrom": [peer]}]}}})
+                self.assertIn("allowFrom entries that select pods need remoteServiceAccount", str(raised.exception))
+        # An address range has no ServiceAccount to name.
+        render({"coreConfig": {"network": {"inputs": [
+            {"name": "s", "port": 8189, "allowFrom": [{"remoteCidr": "10.0.0.0/24"}]}]}}})
+
     def test_the_install_test_exercises_the_inputs_the_bundle_adds(self):
         bundle = yaml.safe_load((ROOT / "bundle/uds-bundle.yaml").read_text(encoding="utf-8"))
         overrides = [
@@ -432,7 +448,8 @@ class CoreConfigValuesTests(unittest.TestCase):
         inputs = next(v["value"] for v in overrides if v["path"] == "coreConfig.network.inputs")
         self.assertEqual(inputs, [
             {"name": "ci-input", "port": 8189, "allowFrom": [
-                {"remoteNamespace": "takserver-input-test", "remoteSelector": {"app": "input-client"}}]},
+                {"remoteNamespace": "takserver-input-test", "remoteSelector": {"app": "input-client"},
+                 "remoteServiceAccount": "input-client"}]},
             {"name": "ci-closed", "port": 8190},
         ])
         script = (ROOT / "tests/coreconfig-inputs.sh").read_text(encoding="utf-8")

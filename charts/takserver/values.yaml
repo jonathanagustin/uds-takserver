@@ -276,6 +276,7 @@ coreConfig:
     #       - remoteNamespace: sensors
     #         remoteSelector:
     #           app: feeder
+    #         remoteServiceAccount: feeder   # required when pods are selected
     #
     # Plaintext transports and anonymous authentication are refused.
     inputs: []

@@ -4,7 +4,8 @@
 
 # bundle/uds-bundle.yaml adds two inputs under coreConfig.network.inputs:
 #
-#   ci-input   8189  allowFrom: pods labeled app=input-client in takserver-input-test
+#   ci-input   8189  allowFrom: pods labeled app=input-client, running as
+#                    ServiceAccount input-client, in takserver-input-test
 #   ci-closed  8190  no allowFrom
 #
 # This checks who can reach them on the running cluster:
@@ -14,6 +15,7 @@
 #   2. a labeled pod in the allowed namespace completes a TLS handshake on 8189
 #      with the admin certificate;
 #   3. a pod in the same namespace without the label cannot connect to 8189;
+#   3b. a labeled pod running as another ServiceAccount cannot connect either;
 #   4. the labeled pod cannot connect to 8190, and no NetworkPolicy in the
 #      takserver namespace names that port.
 #
@@ -162,7 +164,7 @@ k create secret generic input-client-cert -n "${ns}" \
   --from-file=admin.key="${TAK_CLIENT_KEY:-${cert_dir}/admin.key}" >/dev/null
 
 client_pod() {
-  local name="$1" labels="$2"
+  local name="$1" labels="$2" account="$3"
   cat <<YAML
 apiVersion: v1
 kind: Pod
@@ -171,6 +173,7 @@ metadata:
   namespace: ${ns}
   labels: ${labels}
 spec:
+  serviceAccountName: ${account}
   automountServiceAccountToken: false
   restartPolicy: Never
   imagePullSecrets: ${pull_yaml:-[]}
@@ -205,9 +208,14 @@ spec:
         secretName: input-client-cert
 YAML
 }
-client_pod labeled '{app: input-client}' | k apply -f - >/dev/null
-client_pod unlabeled '{app: other-client}' | k apply -f - >/dev/null
-if ! k wait pod/labeled pod/unlabeled -n "${ns}" --for=condition=Ready --timeout=180s >/dev/null; then
+# Three clients. Only the first has both the label the NetworkPolicy selects
+# and the ServiceAccount the AuthorizationPolicy names.
+k create serviceaccount input-client -n "${ns}" >/dev/null
+k create serviceaccount other-client -n "${ns}" >/dev/null
+client_pod labeled '{app: input-client}' input-client | k apply -f - >/dev/null
+client_pod unlabeled '{app: other-client}' input-client | k apply -f - >/dev/null
+client_pod other-identity '{app: input-client}' other-client | k apply -f - >/dev/null
+if ! k wait pod/labeled pod/unlabeled pod/other-identity -n "${ns}" --for=condition=Ready --timeout=180s >/dev/null; then
   k describe pod -n "${ns}" | tail -40 >&2
   fail "the client pods did not start in ${ns}"
   finish
@@ -242,6 +250,13 @@ if completed "${took}"; then
   fail "a pod without the label completed a TLS handshake on ${open_port}"
 else
   pass "a pod in the same namespace without the label cannot connect to ${open_port}"
+fi
+
+took="$(handshake other-identity "${open_port}")"
+if completed "${took}"; then
+  fail "a labeled pod running as another ServiceAccount completed a TLS handshake on ${open_port}"
+else
+  pass "a labeled pod running as another ServiceAccount cannot connect to ${open_port}"
 fi
 
 took="$(handshake labeled "${closed_port}")"
