@@ -83,7 +83,11 @@ COPY --chmod=0644 sso-fetch.mjs /home/etl/api/sso-fetch.mjs
 # from the same directory and @tak-ps/node-tak from node_modules here.
 COPY --chmod=0644 tak-error-guard.mjs uds-tak-error-guard.mjs /home/etl/api/
 
-ENV HOME=/tmp
+# The hardened Alpine base lacks the release marker node-gyp-build uses
+# to detect musl. Select the musl native prebuilds explicitly.
+ENV HOME=/tmp LIBC=musl
 WORKDIR /home/etl/api
 USER 101:101
+# Check the profiler with the final Node runtime and UID on each architecture.
+RUN node -e 'require("@datadog/pprof")'
 CMD ["/home/etl/uds/start.sh"]
