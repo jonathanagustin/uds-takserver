@@ -98,6 +98,15 @@ class ApiCrudSuiteTests(unittest.TestCase):
         self.assertIn('-e TAK_SSO_URL="https://takserver.uds.dev/"', block)
         self.assertIn("-e TAK_HTTPS_URL=", block)
 
+    def test_the_task_tells_the_suite_whether_the_image_has_the_route_patch(self):
+        # The container mounts tests/ only, so the suite's own check for the
+        # patch file would always say no.
+        tasks = (ROOT / "tasks/test.yaml").read_text(encoding="utf-8")
+        block = tasks.split("- name: api-crud", 1)[1].split("\n  - name:", 1)[0]
+        self.assertIn("if [ -f .github/container-and-chart/docker/mission-route-paths.patch ]; then", block)
+        self.assertIn('-e TAK_MISSION_ROUTES_PATCHED="${routes_patched}"', block)
+        self.assertIn('-v "$(pwd)/tests:/app"', block)
+
     def test_no_spec_reaches_into_the_server_with_a_shell(self):
         # One helper may run a program, and only local openssl, to make key
         # material Node cannot make itself.
