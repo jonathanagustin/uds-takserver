@@ -11,6 +11,7 @@ on:
     paths:
       - .github/container-and-chart/fedhub/**
       - charts/federation-hub/**
+      - .github/container-and-chart/docker/maven-central-mirror.init.gradle
       - .github/workflows/fedhub-image.yaml
   workflow_dispatch:
 
