@@ -8,7 +8,7 @@ The flavor is `upstream`. `uds run create-dev-package` passes `--flavor upstream
 
 [![Demo clip: the Package custom resource reaches Ready after the deploy](../docs-site/public/demo/demo-clip-package-ready.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-package-ready.mp4)
 
-![kubectl get packages shows the TAK Package as Ready](../docs-site/public/demo/screens/packages-ready.webp)
+To check the package phase in your cluster, follow [the post-install check](getting-started.md#deploy-a-release).
 
 ## Values
 
@@ -190,7 +190,14 @@ The webhook covers only namespace `takserver`. It matches the four TAK pods by t
 The watcher runs the reconciles. It runs as its own ServiceAccount, `pepr-<uuid>-watcher`, and only that account can read Secrets, including the TAK CA key in `takserver-ca-key`. The admission pods run as `pepr-<uuid>` and can read no Secret. `pepr/scripts/rbac-scope.ts` writes both sets of Roles. The watcher's memory limit is 512Mi, because it caches every object it watches and was killed for running out of memory at 256Mi. `values/pepr-values.yaml` sets both. The unit tests are `pepr/capabilities/*.test.ts`.
 
 
-![Annotations on a TAK pod that record what the Pepr admission policies changed](../docs-site/public/demo/screens/pepr-mutations.webp)
+To see which admission policies changed a messaging pod, list its annotations:
+
+```bash
+uds zarf tools kubectl get pods -n takserver -l app=takserver-messaging \
+  -o custom-columns='NAME:.metadata.name,ANNOTATIONS:.metadata.annotations'
+```
+
+Look for `uds-core.pepr.dev/mutated` in the output.
 
 ## Single sign-on
 
