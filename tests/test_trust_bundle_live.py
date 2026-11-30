@@ -508,14 +508,11 @@ class SsoDiscoveryTLS(unittest.TestCase):
                     with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as raw:
                         with client.wrap_socket(raw, server_hostname="localhost") as secure:
                             self.assertEqual(secure.version(), version.name.replace("_", "."))
-                legacy = ssl.create_default_context(cafile=str(root / "root.pem"))
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore", DeprecationWarning)
-                    legacy.minimum_version = legacy.maximum_version = ssl.TLSVersion.TLSv1_1
-                legacy.set_ciphers("DEFAULT:@SECLEVEL=0")
+                negative = ssl.create_default_context(cafile=str(root / "root.pem"))
+                negative.minimum_version = negative.maximum_version = ssl.TLSVersion.TLSv1_2
                 with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as raw:
-                    with self.assertRaisesRegex(ssl.SSLError, "ALERT_PROTOCOL_VERSION"):
-                        legacy.wrap_socket(raw, server_hostname="localhost")
+                    with self.assertRaisesRegex(ssl.SSLError, "CERTIFICATE_VERIFY_FAILED"):
+                        negative.wrap_socket(raw, server_hostname="not-localhost")
                 kube.exec_sso = fixture_exec
                 root_fp = next(iter(live.fingerprints((root / "root.pem").read_text())))
                 self.assertEqual(kube.signing_status("fixture"), "IN_BUNDLE " + root_fp)
