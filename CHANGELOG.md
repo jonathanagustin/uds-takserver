@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.6.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.5.0...v1.6.0) (2026-11-30)
+
+
+### Features
+
+* **release:** attach source archives to each release ([#1000](https://github.com/jonathanagustin/uds-takserver/issues/1000)) ([fbdf921](https://github.com/jonathanagustin/uds-takserver/commit/fbdf921353b1c179533f7711965ea4f2944fad66))
+
+## [1.5.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.4.7...v1.5.0) (2026-11-30)
+
+
+### Features
+
+* **portal:** give the TAK Server and ATAK viewer tiles an icon ([#989](https://github.com/jonathanagustin/uds-takserver/issues/989)) ([f25cc1f](https://github.com/jonathanagustin/uds-takserver/commit/f25cc1f33f6c260320f1b92c1b6f8e1ecb596a6d))
+
 ## [1.4.7](https://github.com/jonathanagustin/uds-takserver/compare/v1.4.6...v1.4.7) (2026-11-30)
 
 
