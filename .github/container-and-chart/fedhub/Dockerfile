@@ -11,7 +11,8 @@
 # The builder runs upstream's own packaging task,
 # :takserver-package:federation-hub:constructFedhubDockerZip, and the runtime
 # stage takes the jars and default configuration from what that task produced.
-# The image is not published and no package deploys it yet.
+# The fedhub-image workflow publishes the image from main. No Zarf package
+# deploys it yet; charts/federation-hub installs it.
 #
 # Both stages use the Temurin 17 image the TAK Server images use, pinned by
 # the same digest. dhi.io needs a registry login to pull.
@@ -22,7 +23,8 @@ FROM ${BUILDER_IMAGE} AS builder
 
 USER 0
 
-# :takserver-protobuf:applyGrpcPatch shells out to `patch`.
+# :takserver-protobuf:applyGrpcPatch shells out to `patch`. python3 runs the
+# third-party notice script below; neither is in the runtime image.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         bash \
@@ -32,6 +34,7 @@ RUN apt-get update \
         findutils \
         git \
         patch \
+        python3 \
         unzip \
     && rm -rf /var/lib/apt/lists/*
 
@@ -83,6 +86,16 @@ RUN --mount=type=cache,id=tak-gradle,target=/gradle,sharing=locked \
     && test -s /fedhub-root/jars/federation-hub-manager.jar \
     && mkdir -p /licenses-root \
     && cp /src/LICENSE.md /src/LICENSE.txt /src/THIRDPARTY.md /src/INTENT.md /licenses-root/
+
+# Upstream's THIRDPARTY.md does not cover what the archives bundle: most
+# libraries are missing from it or listed at another version. The script reads
+# the archives themselves, writes the list, and copies out each library's own
+# license and notice files. It stops the build for a library with no license
+# it can account for.
+COPY third-party-notice.py third-party-licenses.tsv /opt/third-party/
+RUN python3 /opt/third-party/third-party-notice.py /fedhub-root/jars \
+        /opt/third-party/third-party-licenses.tsv /licenses-root/third-party \
+    && test -s /licenses-root/third-party/THIRD-PARTY.md
 
 FROM ${RUNTIME_IMAGE} AS federation-hub
 
