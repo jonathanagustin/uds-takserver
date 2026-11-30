@@ -59,7 +59,12 @@ test.describe('API surface (OpenAPI-driven) @api @surface', () => {
     test.skip(config.mode !== 'certificate', 'only the 8443 connector requires a client certificate');
     const bare = await playwright.request.newContext({ baseURL: config.baseURL, ignoreHTTPSErrors: true });
     try {
-      await expect(bare.get('/Marti/api/version')).rejects.toThrow(/certificate|handshake|ECONNRESET|socket/i);
+      // Only the alerts a server sends for a missing client certificate. This
+      // context does not verify the server, so no chain or host name error can
+      // be mistaken for one.
+      await expect(bare.get('/Marti/api/version')).rejects.toThrow(
+        /alert certificate required|alert handshake failure|alert bad certificate/i,
+      );
     } finally {
       await bare.dispose();
     }

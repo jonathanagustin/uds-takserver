@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+import { readFileSync } from 'node:fs';
 import https from 'node:https';
+import type { TLSSocket } from 'node:tls';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -15,33 +17,75 @@ import { expect, test } from '@playwright/test';
  * opened the API would have gone unnoticed.
  */
 
-function requestWithoutClientCertificate(url: string) {
-  return new Promise<{ status?: number; error?: string }>(resolve => {
-    const request = https.get(url, { rejectUnauthorized: false }, response => {
+/**
+ * The CA that signed the hub's server certificate. Both requests below verify
+ * the server against it, so a wrong CA or a wrong host name fails the test
+ * instead of passing as "the hub refused the client".
+ */
+const caPath = process.env.FEDHUB_CA_CERT;
+
+/** TLS alerts a server sends when it requires a client certificate and got none. */
+const CLIENT_CERTIFICATE_REFUSED = [
+  'ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED',
+  'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE',
+  'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE',
+];
+
+interface Outcome {
+  status?: number;
+  /** Node's error code, for example ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED. */
+  code?: string;
+  /** True once the server's certificate chain and host name verified. */
+  serverVerified: boolean;
+}
+
+function get(url: string, clientCertificate?: { cert: Buffer; key: Buffer }): Promise<Outcome> {
+  return new Promise<Outcome>(resolve => {
+    let serverVerified = false;
+    const request = https.get(url, { ca: readFileSync(caPath!), ...clientCertificate }, response => {
       response.resume();
-      resolve({ status: response.statusCode });
+      resolve({ status: response.statusCode, serverVerified });
     });
-    request.on('error', error => resolve({ error: String(error) }));
+    request.on('socket', socket => {
+      socket.on('secureConnect', () => {
+        serverVerified = (socket as TLSSocket).authorized;
+      });
+    });
+    request.on('error', (error: NodeJS.ErrnoException) => resolve({ code: error.code ?? String(error), serverVerified }));
     request.setTimeout(10_000, () => {
       request.destroy();
-      resolve({ error: 'timeout' });
+      resolve({ code: 'timeout', serverVerified });
     });
   });
 }
 
 test.describe('Federation Hub API authorization', () => {
-  test('an authorized certificate reaches the API', async ({ request }) => {
-    // Positive control. Without it, a hub that is merely down would make every negative
-    // assertion below pass and read as a clean security result.
-    const response = await request.get('/api/isAdmin');
-    expect(response.status()).toBe(200);
+  test.beforeAll(() => {
+    expect(caPath, 'set FEDHUB_CA_CERT to the CA that signed the hub certificate').toBeTruthy();
+  });
+
+  test('an authorized certificate reaches the API', async ({ baseURL }) => {
+    // Positive control. Without it, a hub that is merely down, or a CA or host
+    // name that does not verify, would make the refusal below pass and read as
+    // a clean security result.
+    const result = await get(`${baseURL}/api/isAdmin`, {
+      cert: readFileSync(process.env.FEDHUB_CLIENT_CERT!),
+      key: readFileSync(process.env.FEDHUB_CLIENT_KEY!),
+    });
+
+    expect(result.code, 'the server certificate must verify against FEDHUB_CA_CERT').toBeUndefined();
+    expect(result.serverVerified).toBe(true);
+    expect(result.status).toBe(200);
   });
 
   test('the API refuses a connection that presents no client certificate', async ({ baseURL }) => {
-    const result = await requestWithoutClientCertificate(`${baseURL}/api/getBrokerConfig`);
+    // Same CA and same verification as the control; only the client certificate
+    // is missing. A chain or host name error has a different code and fails here.
+    const result = await get(`${baseURL}/api/getBrokerConfig`);
 
     expect(result.status, 'the API must not answer an anonymous caller').toBeUndefined();
-    expect(result.error).toMatch(/certificate|required|SSL|socket|TLS|ECONNRESET|alert/i);
+    expect(result.serverVerified, 'the server certificate must verify before the refusal counts').toBe(true);
+    expect(CLIENT_CERTIFICATE_REFUSED).toContain(result.code);
   });
 
   test('the OAuth login routes are denied on the mutual-TLS listener', async ({ request }) => {

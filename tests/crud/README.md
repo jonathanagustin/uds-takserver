@@ -74,10 +74,14 @@ Tests of the password grant, password policy and file users skip in certificate
 mode. The enrollment endpoints under `/Marti/api/tls` skip there too: the server
 serves them on 8446 only.
 
-Federation Hub, with the certificate named in the hub's `authorized_users.yml`:
+Federation Hub, with the certificate named in the hub's `authorized_users.yml`
+and the CA that signed the hub's server certificate. The authorization tests
+verify the hub against that CA, so the host name in `FEDHUB_BASE_URL` must be
+one the hub certificate names:
 
 ```bash
 FEDHUB_BASE_URL=https://localhost:9100 \
+FEDHUB_CA_CERT=ca.pem \
 FEDHUB_CLIENT_CERT=admin.pem FEDHUB_CLIENT_KEY=admin.key \
 pnpm exec playwright test --config playwright.crud.config.ts --project=fedhub
 ```
