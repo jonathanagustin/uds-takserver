@@ -507,6 +507,25 @@ class CoreConfigValuesTests(unittest.TestCase):
         source = (CHART / "files/config/CoreConfig.xml").read_text(encoding="utf-8")
         self.assertEqual(source.count('<auth default="file" x509groups="true" x509tokenAuth="true" x509checkRevocation="true">'), 1)
         self.assertEqual(source.count('<tls context="TLSv1.3"'), 1)
+    def test_the_install_test_exercises_the_inputs_the_bundle_adds(self):
+        bundle = yaml.safe_load((ROOT / "bundle/uds-bundle.yaml").read_text(encoding="utf-8"))
+        overrides = [
+            v for package in bundle["packages"] for chart in (package.get("overrides") or {}).values()
+            for release in chart.values() for v in release.get("values", [])
+        ]
+        inputs = next(v["value"] for v in overrides if v["path"] == "coreConfig.network.inputs")
+        self.assertEqual(inputs, [
+            {"name": "ci-input", "port": 8189, "allowFrom": [
+                {"remoteNamespace": "takserver-input-test", "remoteSelector": {"app": "input-client"}}]},
+            {"name": "ci-closed", "port": 8190},
+        ])
+        script = (ROOT / "tests/coreconfig-inputs.sh").read_text(encoding="utf-8")
+        for text in ('ns="takserver-input-test"', 'open_port="8189"', 'closed_port="8190"',
+                     "'{app: input-client}'", "for name in ci-input ci-closed; do"):
+            self.assertIn(text, script)
+        tasks = (ROOT / "tasks/test.yaml").read_text(encoding="utf-8")
+        self.assertIn("- task: coreconfig-inputs", tasks.split("- name: health-check")[0])
+        self.assertIn("cmd: ./tests/coreconfig-inputs.sh", tasks)
 
     def test_the_file_has_no_marker_the_templates_do_not_fill(self):
         source = (CHART / "files/config/CoreConfig.xml").read_text(encoding="utf-8")

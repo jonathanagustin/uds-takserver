@@ -155,7 +155,13 @@ coreConfig:
               app: feeder
 ```
 
-- Each input is written to `CoreConfig.xml`, published in the cluster on the `takserver-inputs` Service, and opened only to the peers under `allowFrom`. With no `allowFrom`, nothing can reach it. Nothing is published on a gateway.
+- Each input is written to `CoreConfig.xml` and published in the cluster on the `takserver-inputs` Service. Nothing is published on a gateway.
+- Each `allowFrom` entry becomes a UDS network rule for that port, and it admits everything it selects:
+    - `remoteNamespace` with `remoteSelector` admits the pods with those labels in that namespace.
+    - `remoteNamespace` alone admits every pod in that namespace.
+    - `remoteCidr` admits every address in the range.
+- With no `allowFrom`, no rule is written for the port and nothing outside the pod can reach it.
+- The network rule decides who can connect. The input still requires a client certificate the server trusts.
 - `protocol` is `tls` (default), `cottls`, `prototls` or `ssl`, the four transports TAK Server treats as TLS. `auth` is `x509` (default), `ldap` or `file`. Plaintext transports and anonymous authentication fail the render, as does a port the package already uses.
 
 `coreConfig.network.connectors` adds web connectors on the API pods the same way: each is written to `CoreConfig.xml`, published in the cluster on the `takserver-connectors` Service, and opened only to its `allowFrom` peers. A connector is always TLS; `tls` is not a setting. `clientAuth`, `enableAdminUI`, `enableWebtak`, `enableNonAdminUI` and `useFederationTruststore` are optional switches.
@@ -218,7 +224,7 @@ overrides:
   - Attributes the schema defines and the loader keeps, but whose getter no server code calls: `repository.primaryKeyBatchSize`, `subscription.reloadPersistent` and `dissemination.smartRetry`. The schema file records 32 such attributes across all sections, and `coreConfig.sections` refuses them.
 
   Every value in the table above was checked both ways: the rendered file was loaded with TAK Server's own loader and the setting read back, and the server source calls its getter.
-- **Tested on a deployment.** The test bundle sets a non-default mission queue limit and a disabled outgoing connection, and `uds run test:coreconfig-values` checks both in the deployed file and reads the outgoing connection back from the server's API.
+- **Tested on a deployment.** The test bundle sets a non-default mission queue limit and a disabled outgoing connection, and `uds run test:coreconfig-values` checks both in the deployed file and reads the outgoing connection back from the server's API. `uds run test:coreconfig-inputs` adds two inputs and checks that a labeled pod in the allowed namespace completes a TLS handshake, that an unlabeled pod beside it cannot connect, and that an input with no `allowFrom` is unreachable.
 - **Bad values fail the render.** A number that is not whole or is out of range, or a switch that is not `true` or `false`, stops Helm with the value's path.
 
 ## Portal tiles and classification banners
