@@ -287,6 +287,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Log in to dhi.io
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DHI_USERNAME }}
+          password: ${{ secrets.DHI_TOKEN }}
+
       - name: Build the CloudTAK image if its inputs changed
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -679,6 +687,16 @@ jobs:
         # A normal install test takes about 20 minutes. This fires before the
         # job limit so the log and dump steps below still run.
         timeout-minutes: 40
+
+      # The install cluster is created for this job and discarded after it,
+      # so the suite's writes cannot reach a deployment anyone keeps.
+      - name: TAK Server API suite on the disposable cluster
+        if: steps.install-execution.outcome == 'success' && matrix.arch == 'amd64'
+        env:
+          RUN_TAK_API_MUTATION_E2E: "1"
+        run: uds run test:api-crud --no-progress
+        shell: bash
+        timeout-minutes: 20
 
       - name: Install and test without node internet egress
         id: airgap-execution

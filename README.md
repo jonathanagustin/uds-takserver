@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/0643628a-e255-4ca2-8f91-9e6eb42a719b
 
 <!-- github-only:end -->
 
-TAK Server on Defense Unicorns’ [Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/) brings applications, identity, networking, security, and operations together in one integrated environment. [TAK Server](https://github.com/TAK-Product-Center/Server) provides the services that connect Team Awareness Kit (TAK) clients and exchange data. Deploying it on a shared platform also requires identity integration, client certificates, gateways, network rules, databases, and an upgrade process. Adding [CloudTAK](https://github.com/dfpc-coe/CloudTAK) introduces a browser application and its own database. Those pieces need to work together and stay aligned as the deployment changes.
+TAK Server on [Defense Unicorns’](https://defenseunicorns.com/) [Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/) brings applications, identity, networking, security, and operations together in one integrated environment. [TAK Server](https://github.com/TAK-Product-Center/Server) provides the services that connect Team Awareness Kit (TAK) clients and exchange data. Deploying it on a shared platform also requires identity integration, client certificates, gateways, network rules, databases, and an upgrade process. Adding [CloudTAK](https://github.com/dfpc-coe/CloudTAK) introduces a browser application and its own database. Those pieces need to work together and stay aligned as the deployment changes.
 
 This package connects TAK Server and CloudTAK to [UDS Core](https://docs.defenseunicorns.com/core/)'s Keycloak sign-in, gateways, and default-deny networking. It supplies deployment charts and configuration, uses TAK's certificate tooling at install time, and includes database backup and recovery workflows. Operators get a defined integration to deploy, test, and maintain alongside their other UDS applications.
 
@@ -338,10 +338,12 @@ The first six also have package values (`global.domain`, `tak.imageTag`, `dns.in
 | [CloudTAK](docs/cloudtak.md) | The browser map client: image, sign-in, TAK connection, rules, and limits |
 | [TAKX desktop setup](docs/how-to/connect-takx-desktop.md) | Dedicated client provisioning and a manual compatibility checklist; interoperability is not yet verified |
 | [ATAK test device](docs/atak-device.md) | ATAK-CIV in a KubeVirt VM, its certificate, and its test location |
+| [Federation Hub](docs/federation-hub.md) | The hub image, its chart, how a federation policy works, and what is not done |
 | [Building the images](docs/building.md) | Image builds, platforms, pins, input-keyed tags, and the build cache |
 | [Data](docs/data.md) | PostgreSQL, backup and restore, and how to find TAK logs |
 | [Values profiles](docs/profiles.md) | The `small` and `production` values overlays and how to apply them |
 | [CI workflows](docs/ci.md) | Each GitHub Actions workflow, what starts it, and what it checks |
+| [API test suite](docs/api-testing.md) | The Playwright suite for the TAK Server API: what it covers, how to run it, and the server behavior it pins |
 | [Benchmarks](docs/benchmarks.md) | The load benchmark, its configs, and the record it writes |
 | [Policy exemptions](docs/justifications.md) | Every UDS policy exemption, why it exists, and the package requirements not met yet |
 | [Decisions](adr/) | Architecture decision records, from certificates at deploy time to the ATAK device |
