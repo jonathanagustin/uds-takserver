@@ -77,7 +77,10 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/cacheconfig-listen
 COPY mission-route-paths.patch /tmp/mission-route-paths.patch
 RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/mission-route-paths.patch \
     && git -C /src -c apply.whitespace=nowarn apply /tmp/mission-route-paths.patch \
-    && test "$(git -C /src diff --name-only | sort | tr '\n' ' ')" = "src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java src/takserver-core/takserver-war/src/main/java/com/bbn/marti/sync/api/MissionApi.java "
+    && changed_paths="$(git -C /src diff --name-only)" \
+    && test "$changed_paths" = "$(printf '%s\n' \
+        src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java \
+        src/takserver-core/takserver-war/src/main/java/com/bbn/marti/sync/api/MissionApi.java)"
 
 WORKDIR /src/src
 
