@@ -78,6 +78,13 @@ licenses apply to you. In particular:
 - Each TAK Server image and the CloudTAK image carries the upstream license
   files under `/licenses/`, and `/licenses/NOTICE.md`, which says the image is a
   modified build, lists this project's changes, and gives their date.
+- Each release has source archives attached: one for this repository and one
+  each for the TAK Server, CloudTAK, and ATAK-CIV source at the commits the
+  release was built from, named `takserver-<version>-source-<component>.tar.gz`.
+  `takserver-<version>-source-manifest.json` lists each commit and checksum.
+  The ATAK-CIV archive holds pointer files in place of that repository's Git
+  Large File Storage (LFS) objects, which include its third-party distribution
+  files. Releases before this was added can have the archives added on request.
 
 Check each license's full text for your own situation.
 
