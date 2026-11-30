@@ -3,5 +3,6 @@
 !UserAuthenticationFile.xml
 !publish-cert-configmap.sh
 !cacheconfig-listener.patch
+!mission-route-paths.patch
 !jmx-exporter.yaml
 !api-readiness.sh
