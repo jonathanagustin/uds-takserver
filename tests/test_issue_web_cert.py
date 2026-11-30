@@ -206,14 +206,17 @@ class WebCertificateTests(unittest.TestCase):
 
     def certificate(self, api):
         store, pem = self.directory / 'issued.p12', self.directory / 'issued.pem'
-        with open(store, "wb", opener=lambda path, flags: os.open(path, flags, 0o600)) as archive:
-            archive.write(base64.b64decode(api.secret[KEY]))
-        pem.write_text(run(['keytool', '-exportcert', '-rfc', '-alias', 'takserver-web',
-                            '-keystore', str(store), '-storepass', CAPASS]).stdout)
-        run(['openssl', 'verify', '-CAfile', str(self.ca), '-purpose', 'sslserver',
-             '-verify_hostname', FQDN, str(pem)])
-        run(['openssl', 'x509', '-in', str(pem), '-noout', '-checkend', '2592000'])
-        return store, pem
+        try:
+            with open(store, "wb", opener=lambda path, flags: os.open(path, flags, 0o600)) as archive:
+                archive.write(base64.b64decode(api.secret[KEY]))
+            pem.write_text(run(['keytool', '-exportcert', '-rfc', '-alias', 'takserver-web',
+                                '-keystore', str(store), '-storepass', CAPASS]).stdout)
+            run(['openssl', 'verify', '-CAfile', str(self.ca), '-purpose', 'sslserver',
+                 '-verify_hostname', FQDN, str(pem)])
+            run(['openssl', 'x509', '-in', str(pem), '-noout', '-checkend', '2592000'])
+            return store, pem
+        finally:
+            store.unlink(missing_ok=True)
 
     def test_current_keystore_is_preserved_in_both_locations(self):
         for location in ('ConfigMap', 'Secret'):
