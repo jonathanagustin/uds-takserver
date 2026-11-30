@@ -25,24 +25,28 @@ Record only from a server built from this repository's submodule.
 
 ## Running
 
-Against the deployed package, with the admin client certificate:
+Use a disposable deployment. These tests create and delete records and change
+server-wide settings. If the run is interrupted, cleanup may leave test records
+or changed settings behind.
+
+Against a disposable UDS deployment, with the admin client certificate:
 
 ```bash
-uds run test:api-crud
+RUN_TAK_API_MUTATION_E2E=1 uds run test:api-crud
 ```
 
-Against any server, from `tests/`:
+Against a disposable server, from `tests/`:
 
 ```bash
 # Admin client certificate on the 8443 connector. TAK_HTTPS_URL is optional
 # and enables the per-operation checks for requests with no credentials.
-TAK_CERT_URL=https://takserver-api.uds.dev \
+RUN_TAK_API_MUTATION_E2E=1 TAK_CERT_URL=https://takserver-api.uds.dev \
 TAK_HTTPS_URL=https://takserver.uds.dev \
 TAK_CLIENT_CERT=admin.pem TAK_CLIENT_KEY=admin.key \
 pnpm test:crud
 
 # File-auth admin password on the 8446 connector of a standalone server.
-TAK_BASE_URL=https://localhost:8446 TAK_ADMIN_PASSWORD='...' pnpm test:crud
+RUN_TAK_API_MUTATION_E2E=1 TAK_BASE_URL=https://localhost:8446 TAK_ADMIN_PASSWORD='...' pnpm test:crud
 ```
 
 Tests of the password grant, password policy and file users skip in certificate

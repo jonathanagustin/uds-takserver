@@ -969,7 +969,10 @@ tasks:
           darwin: bash
         cmd: |
           set -euo pipefail
-          # Not part of `all`: these tests write to the server they run against.
+          if [ "${RUN_TAK_API_MUTATION_E2E:-}" != 1 ]; then
+            echo "Set RUN_TAK_API_MUTATION_E2E=1 only for a disposable TAK Server deployment." >&2
+            exit 1
+          fi
           port=443
           if [ -f /tmp/tak-gateway-port ]; then
             port="$(cat /tmp/tak-gateway-port)"
