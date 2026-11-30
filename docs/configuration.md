@@ -142,7 +142,7 @@ The config chart writes `CoreConfig.xml`. Its `coreConfig` values set the TAK Se
 
 `coreConfig.sections` writes any CoreConfig section the chart does not already write: `async`, `citrap`, `cookie`, `docs`, `email`, `ferry`, `geocache`, `locate`, `logging`, `plugins`, `profile`, `vbm`, `webContent` and `xmpp`. Each is a map. A key that `CoreConfig.xsd` lists as an attribute becomes an attribute; a key it lists as a child element becomes that element, and a list gives one element per item.
 
-```yaml title="values.yaml"
+```yaml
 coreConfig:
   sections:
     vbm:

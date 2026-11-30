@@ -279,7 +279,7 @@ class CoreConfigValuesTests(unittest.TestCase):
 
     def test_a_name_the_schema_does_not_define_fails_the_render(self):
         cases = [
-            ({"vbm": {"enabeld": True}}, "coreConfig.sections.vbm.enabeld: CoreConfig.xsd defines no such attribute or element under <vbm>"),
+            ({"vbm": {"notAnAttribute": True}}, "coreConfig.sections.vbm.notAnAttribute: CoreConfig.xsd defines no such attribute or element under <vbm>"),
             ({"nope": {"x": 1}}, "coreConfig.sections.nope: CoreConfig.xsd has no <nope> section"),
             ({"webContent": {"accessFilter": {"groop": "Blue"}}}, "coreConfig.sections.webContent.accessFilter.groop"),
             ({"vbm": {"enabled": "yes"}}, "coreConfig.sections.vbm.enabled must be true or false"),
