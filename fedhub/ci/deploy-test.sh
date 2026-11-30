@@ -93,10 +93,17 @@ config = json.loads(sys.argv[1])
 assert config.get("v2Enabled") is True and config.get("v1Enabled") is False, config
 print("PASS the hub reports v2 on and v1 off, the chart's defaults")
 PY
-if curl -s --noproxy '*' --max-time 8 --cacert "${work}/ca.pem" -o /dev/null https://localhost:19100/api/getBrokerConfig; then
+if curl -sS --noproxy '*' --max-time 8 --cacert "${work}/ca.pem" -o /dev/null \
+  https://localhost:19100/api/getBrokerConfig 2>"${work}/anon.err"; then
   echo "the admin API answered a client with no certificate" >&2
   exit 1
 fi
+if ! grep -qiE 'certificate required|handshake failure|bad certificate' "${work}/anon.err"; then
+  echo "unexpected error without a client certificate: $(cat "${work}/anon.err")" >&2
+  exit 1
+fi
+curl --fail -sS --noproxy '*' --max-time 5 --cacert "${work}/ca.pem" --cert "${work}/admin.pem" \
+  --key "${work}/admin.key" -o /dev/null https://localhost:19100/api/getBrokerConfig
 echo "PASS the admin API refuses a client with no certificate"
 
 if [[ "${core}" == true ]]; then
