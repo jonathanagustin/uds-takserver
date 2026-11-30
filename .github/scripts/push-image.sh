@@ -5,11 +5,12 @@
 set -euo pipefail
 
 image="${1:?image reference is required}"
+runtime="${2:-docker}"
 errors="$(mktemp)"
 trap 'rm -f -- "${errors}"' EXIT
 
 for attempt in 1 2 3; do
-  if docker push "${image}" 2>"${errors}"; then
+  if "${runtime}" push "${image}" 2>"${errors}"; then
     cat "${errors}" >&2
     exit 0
   else
