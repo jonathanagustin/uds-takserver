@@ -243,6 +243,18 @@ class CoreConfigValuesTests(unittest.TestCase):
         all_task = tasks.split("- name: all", 1)[1].split("\n  - name:", 1)[0]
         self.assertIn("- task: coreconfig-values", all_task)
 
+    def test_every_bundle_that_runs_the_install_tests_sets_the_same_values(self):
+        # test:all runs on the slim and the full bundle. A bundle without the
+        # values fails the readback on the cluster, twenty minutes in.
+        def core_config(path):
+            bundle = yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
+            overrides = next(p for p in bundle["packages"] if p["name"] == "takserver")["overrides"]
+            return [v for v in overrides["takserver"]["uds-takserver-config"]["values"]
+                    if v["path"].startswith("coreConfig.")]
+        slim = core_config("bundle/uds-bundle.yaml")
+        self.assertTrue(slim)
+        self.assertEqual(core_config("bundle/full/uds-bundle.yaml"), slim)
+
     def test_the_schema_file_is_what_the_upstream_xsd_gives(self):
         xsd = ROOT / "upstream/takserver/src/takserver-common/src/main/xsd/CoreConfig.xsd"
         if not xsd.is_file():
