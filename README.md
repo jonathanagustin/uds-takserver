@@ -368,3 +368,5 @@ Contributors follow the [Contributor Covenant 2.1](CODE_OF_CONDUCT.md). Report c
 Copyright © 2026 uds-takserver authors.
 
 [GPL-3.0-only](LICENSE). TAK Server, which the TAK images are built from, is also GPL-3.0. CloudTAK, which the `cloudtak` image is built from, is AGPL-3.0. ATAK-CIV, used only for the test device, is GPL-3.0.
+
+TAK Server on UDS is an independent packaging project. It is not affiliated with or endorsed by the TAK Product Center, the CloudTAK publisher, or Defense Unicorns. Product names identify the software and platform this project integrates. Trademarks belong to their owners. See [Licensing and export information](docs/licensing.md).
