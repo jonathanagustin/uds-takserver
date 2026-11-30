@@ -539,7 +539,7 @@ def compare_inventory(images, mappings, baseline, directory, db_directory, archi
                               'current_scan': scan, 'report': report})
             sections.append(f'### New image: `{canonical}`\n\n'
                             f'Grype reported {scan["vulnerability_count"]} findings. '
-                            f'See `{report}` in the scan receipt artifact for details.')
+                            f'See `{report}` in the new-image-scan-reports artifact for details.')
             continue
         markdown = run(['uds-pk', 'compare-scans', str(outputs[0][0]), str(outputs[1][0]),
                         '--allow-different-images'], timeout=90, limit=16 * 1024 * 1024).decode()
