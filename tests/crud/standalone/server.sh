@@ -148,7 +148,9 @@ up() {
 
   # Upstream's example configuration, with the database it should use. The
   # Ignite configuration is staged so no process races to create it.
+  # Give the QoS test a rule that applies even with no streaming clients.
   sed -e "s#tak-database:5432#tak-standalone-db:5432#" -e "s#password=\"\"#password=\"${db_password}\"#" \
+    -e 's#^\([[:space:]]*\)</filter>$#<qos><dosRateLimiter enabled="false"><dosLimitRule clientThresholdCount="0" messageLimitPerInterval="10000"/></dosRateLimiter></qos></filter>#' \
     "${tak}/CoreConfig.example.xml" >"${tak}/CoreConfig.xml"
   grep -q "tak-standalone-db:5432" "${tak}/CoreConfig.xml" \
     || { echo "standalone: the example configuration no longer names tak-database:5432" >&2; exit 1; }
