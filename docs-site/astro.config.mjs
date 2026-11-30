@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 
 const versions = JSON.parse(readFileSync(new URL('./src/generated/versions.json', import.meta.url), 'utf8'));
 
-// Follow UDS's learning/concepts/tasks/reference order, scoped to one package.
+// Group docs by the reader’s task while keeping versioned page URLs stable.
 // Version topics and page slugs remain independent of this navigation grouping.
 const sidebarTemplate = [
   {
@@ -20,14 +20,6 @@ const sidebarTemplate = [
     items: [
       { label: 'Home', slug: 'index' },
       { label: 'Install and deploy', slug: 'getting-started' },
-    ],
-  },
-  {
-    label: 'Concepts',
-    items: [
-      { label: 'Networking', slug: 'networking' },
-      { label: 'Single sign-on', slug: 'sso' },
-      { label: 'Policy exemptions', slug: 'justifications' },
     ],
   },
   {
@@ -43,6 +35,14 @@ const sidebarTemplate = [
       { label: 'ATAK test device', slug: 'atak-device' },
       { label: 'Data', slug: 'data' },
       { label: 'Values profiles', slug: 'profiles' },
+    ],
+  },
+  {
+    label: 'How it works',
+    items: [
+      { label: 'Networking', slug: 'networking' },
+      { label: 'Single sign-on', slug: 'sso' },
+      { label: 'Policy exemptions', slug: 'justifications' },
     ],
   },
   {
