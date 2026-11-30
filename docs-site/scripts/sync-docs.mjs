@@ -374,6 +374,10 @@ async function writePage(page, byPath, videos, headings) {
   const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
   const local = titleLinkLabels(dropGithubOnly(dropFirstHeading(body)), page.src, headings);
   let content = rewriteLinks(local, page.src, byPath);
+  if (page.src === 'README.md' && page.slug === 'getting-started') {
+    // Released READMEs linked this terminal still to the full demo below.
+    content = content.replace(/^\[!\[[^\]\r\n]*\]\([^()\r\n]*\/demo-clip-airgap\.jpg\)\]\(#operate-and-trust\)\r?\n(?:\r?\n)?/m, '');
+  }
   content = embedDemoVideos(content, videos, assetBase);
   const steps = unreleased && page.src.startsWith('docs/how-to/') ? howToSteps(content) : null;
   const markdown = `${frontmatter(page, body)}${steps ?? content}`;

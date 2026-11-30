@@ -133,8 +133,6 @@ uds zarf package deploy "oci://ghcr.io/jonathanagustin/uds-takserver/takserver:$
 
 Pass `--architecture amd64` or `--architecture arm64` when the cluster architecture differs from the machine you deploy from.
 
-[![Demo clip: the package is one file, TAK images come from the in-cluster Zarf registry, and the SBOMs are inside the package](../docs-site/public/demo/demo-clip-airgap.jpg)](#operate-and-trust)
-
 ![TAK pods with image references rewritten to the in-cluster Zarf registry](../docs-site/public/demo/screens/zarf-registry-images.webp)
 
 ### Quick start
