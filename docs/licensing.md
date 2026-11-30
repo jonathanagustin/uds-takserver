@@ -59,9 +59,11 @@ licenses apply to you. In particular:
   `.github/container-and-chart/`. The TAK image build applies one patch to the
   TAK Server source, `cacheconfig-listener.patch`.
 - CloudTAK is under the AGPL-3.0, which also covers offering a modified version
-  to users over a network. This package replaces CloudTAK's start script and
-  adds sign-in, bootstrap, and basemap scripts next to it. It does not patch
-  CloudTAK's application code. Those files are in this repository.
+  to users over a network. This package replaces CloudTAK's start script, adds
+  sign-in, bootstrap, and basemap scripts next to it, and patches one
+  dependency library in the built image, `@tak-ps/node-tak`, with
+  `patch-node-tak.mjs`. It does not edit CloudTAK's own application source
+  files. All of these files are in this repository.
 - The package does not include TAK client applications other than the optional
   ATAK-CIV test device, which is built from the public source and signed with the
   debug keystore that ships in that repository.
