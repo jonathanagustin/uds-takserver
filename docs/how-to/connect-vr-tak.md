@@ -79,6 +79,8 @@ Not tested: the VR-TAK user interface, map rendering, the Import Manager's own f
 
 5. Open Settings, then Connections. The connection is named `TAK Server`. Select it to connect. Press Refresh if it is not listed.
 
+## Create a connection manually
+
 If the import does not create the connection, use Create Connection in the same tab with the same material. Unzip the package and enter:
 
 | Field | Value |

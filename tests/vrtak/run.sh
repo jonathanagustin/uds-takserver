@@ -33,7 +33,7 @@ name=tak-standalone # a name in the standalone server's certificate
 [[ -f "${state}/env.sh" ]] || { echo "vrtak: run tests/crud/standalone/server.sh up first" >&2; exit 1; }
 # shellcheck disable=SC1091 # written by server.sh up
 . "${state}/env.sh"
-address="${TAK_STANDALONE_ADDRESS}"
+address="${TAK_STANDALONE_ADDRESS:?standalone fixture did not set the server address}"
 pki="${state}/run/pki"
 
 # VR-TAK connects to the name in the data package, so the name has to resolve.
