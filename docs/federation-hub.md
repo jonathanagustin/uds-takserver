@@ -19,18 +19,18 @@ The Federation Hub is the part of TAK Server that joins separate TAK Servers tog
 
 ## Deploy the package
 
-Create the package from a checkout, then deploy it to a cluster with UDS Core:
+Create the package from a checkout, deploy it to a cluster with UDS Core, then create the two Secrets the hub reads:
 
 ```bash title="Create and deploy the Federation Hub package"
 uds zarf package create fedhub --confirm
 uds zarf package deploy zarf-package-federation-hub-*.tar.zst --confirm
 ```
 
-- **Create the two Secrets first**, in the `federation-hub` namespace. They are described under [Deploy the chart](#deploy-the-chart).
+- **Deploy first, then create the Secrets**, in the `federation-hub` namespace. Zarf puts its image pull secret only in a namespace it creates, so a namespace made beforehand cannot pull the image. The pod waits for the Secrets and starts when they exist. They are described under [Deploy the chart](#deploy-the-chart).
 - **`DOMAIN`** sets the gateway domain, as in the `takserver` package.
 - **Any chart value** can be set under `chartOverrides.federation-hub` in a values file passed with `--values`.
 
-[`fedhub/ci/deploy-test.sh`](../fedhub/ci/deploy-test.sh) deploys the package with throwaway certificates and checks the hub's admin API. CI runs it on a k3d cluster after `zarf init`.
+[`fedhub/ci/deploy-test.sh`](../fedhub/ci/deploy-test.sh) deploys the package with throwaway certificates in that order and checks the hub's admin API. CI runs it on a k3d cluster after `zarf init`.
 
 ## Deploy the chart
 

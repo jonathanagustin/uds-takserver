@@ -5,7 +5,8 @@
 # Deploys the Federation Hub Zarf package with throwaway certificates and
 # checks the hub it started:
 #
-#   1. the package deploys and the Deployment becomes Ready;
+#   1. the package deploys, and once the two Secrets exist the Deployment
+#      becomes Ready;
 #   2. the hub's admin API, read with the admin certificate and verified
 #      against the hub CA, returns its broker configuration;
 #   3. the same call with no certificate is refused;
@@ -54,13 +55,6 @@ password="deploy-test-$(openssl rand -hex 8)"
   cp ca.pem admin.pem files/
 )
 
-echo "== the two Secrets the chart reads"
-k create namespace "${namespace}" --dry-run=client -o yaml | k apply -f - >/dev/null
-k -n "${namespace}" create secret generic federation-hub-certs --from-file="${work}/files" \
-  --dry-run=client -o yaml | k apply -f - >/dev/null
-k -n "${namespace}" create secret generic federation-hub-keystore --from-literal="password=${password}" \
-  --dry-run=client -o yaml | k apply -f - >/dev/null
-
 core=true
 k get crd packages.uds.dev >/dev/null 2>&1 || core=false
 extra=()
@@ -69,9 +63,16 @@ if [[ "${core}" == false ]]; then
   extra+=(--set-values chartOverrides.federation-hub.udsPackage.enabled=false)
 fi
 
+# The order an operator follows: the package first, so Zarf creates the
+# namespace with its image pull secret, then the two Secrets.
 echo "== deploy"
 uds zarf package deploy "${package}" --confirm "${extra[@]}"
-k -n "${namespace}" rollout status deploy/federation-hub --timeout=420s
+k -n "${namespace}" get secret private-registry -o name
+
+echo "== the two Secrets the chart reads"
+k -n "${namespace}" create secret generic federation-hub-certs --from-file="${work}/files"
+k -n "${namespace}" create secret generic federation-hub-keystore --from-literal="password=${password}"
+k -n "${namespace}" rollout status deploy/federation-hub --timeout=600s
 
 echo "== the admin API"
 k -n "${namespace}" port-forward svc/federation-hub 19100:9100 >/dev/null 2>&1 &

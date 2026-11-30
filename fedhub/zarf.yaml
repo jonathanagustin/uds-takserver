@@ -10,8 +10,11 @@
 #   uds zarf package create fedhub --confirm
 #   uds zarf package deploy zarf-package-federation-hub-*.tar.zst --confirm
 #
-# Create the two Secrets the chart reads before deploying; the page above
-# lists their keys.
+# Deploy the package, then create the two Secrets the chart reads in the
+# federation-hub namespace; the page above lists their keys. Zarf puts its
+# image pull secret only in a namespace it creates, so a namespace made
+# beforehand could not pull the image. The pod waits for the Secrets and
+# starts when they exist, which is why the chart is not waited on here.
 kind: ZarfPackageConfig
 metadata:
   name: federation-hub
@@ -37,6 +40,7 @@ components:
         localPath: ../charts/federation-hub
         version: 0.1.0
         namespace: federation-hub
+        noWait: true
         values:
           - sourcePath: .global.domain
             targetPath: .domain
@@ -46,9 +50,3 @@ components:
     # Zarf parses image references before it applies variables.
     images:
       - ghcr.io/jonathanagustin/uds-takserver/takserver-federation-hub:5.7-RELEASE-14
-    # The Deployment is Ready only once all four hub processes listen.
-    healthChecks:
-      - apiVersion: apps/v1
-        kind: Deployment
-        name: federation-hub
-        namespace: federation-hub
