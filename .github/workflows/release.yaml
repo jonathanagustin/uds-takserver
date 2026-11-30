@@ -329,7 +329,8 @@ jobs:
           set -euo pipefail
           python3 .github/test-infra/release-binding.py prepare \
             --digest "${INDEX_DIGEST}" --metadata "${RUNNER_TEMP}/release-binding-metadata.json" \
-            --index "${RUNNER_TEMP}/release-binding-index.json" > "${RUNNER_TEMP}/release-binding-predicate.json"
+            --index "${RUNNER_TEMP}/release-binding-index.json" \
+            --predicate-output "${RUNNER_TEMP}/release-binding-predicate.json"
 
       - name: Attest application release binding
         id: binding
