@@ -117,6 +117,54 @@ The overlay turns the chart's nginx ingress off. Instead, the UDS Package in `ch
 
 Named overlays are in [Profiles](profiles.md). The package default stays `values/common-values.yaml`.
 
+## TAK Server settings
+
+The config chart writes `CoreConfig.xml`. Its `coreConfig` values set the TAK Server settings below. Each default is what the package has always deployed, so an install that sets none of them gets the same file as before.
+
+| Value | Default | Sets |
+| --- | --- | --- |
+| `coreConfig.submission.ignoreStaleMessages` | `false` | Drop messages that arrive already stale |
+| `coreConfig.submission.validateXml` | `false` | Validate each message against the Cursor on Target schema |
+| `coreConfig.subscription.reloadPersistent` | `false` | Reload persistent subscriptions at startup |
+| `coreConfig.repository.numDbConnections` | `100` | Database connections for the message repository |
+| `coreConfig.repository.primaryKeyBatchSize`, `insertionBatchSize` | `500` | Batch sizes for database writes |
+| `coreConfig.repeater.enabled` | `true` | Re-send emergency alerts until they are cancelled |
+| `coreConfig.repeater.numDbConnections`, `periodMillis`, `staleDelayMillis` | `400`, `3000`, `15000` | Repeater pool size and timing |
+| `coreConfig.dissemination.smartRetry`, `enabled` | `false`, `true` | Message dissemination |
+| `coreConfig.buffer.latestSA` | `true` | Send a connecting client the latest position of every other client |
+| `coreConfig.buffer.missionUidLimit`, `missionContentLimit` | `2048` | Mission queue limits |
+| `coreConfig.certificateSigning.validityDays` | `30` | Lifetime of certificates signed at enrollment |
+| `coreConfig.certificateSigning.nameEntries` | `O=TAK`, `OU=UDS` | Subject entries on enrolled certificates. Keep them equal to the CA subject |
+| `coreConfig.federation.enabled` | `true` | Federation |
+| `coreConfig.federation.allowFederatedDelete`, `allowMissionFederation` | `false`, `true` | What federates may do |
+| `coreConfig.federation.v1Enabled`, `v2Enabled` | `true` | Which federation protocols the server listens for |
+| `coreConfig.federation.outgoing` | `[]` | Connections this server opens to another TAK Server or a Federation Hub |
+| `coreConfig.federation.federateCAs` | `[]` | Groups exchanged with federates whose certificate a given CA issued |
+
+In a bundle, set them on the `uds-takserver-config` chart:
+
+```yaml title="uds-bundle.yaml"
+overrides:
+  takserver:
+    uds-takserver-config:
+      values:
+        - path: coreConfig.federation.outgoing
+          value:
+            - name: hub
+              address: hub.example.com
+              port: 9102
+        - path: coreConfig.federation.federateCAs
+          value:
+            - fingerprint: "AB:CD:..."   # openssl x509 -noout -fingerprint -sha256 -in hub-ca.pem
+              inboundGroups: ["__ANON__"]
+              outboundGroups: ["__ANON__"]
+```
+
+- **Outgoing connections also need trust and a route.** The peer's CA must be in the federation truststore, and the namespace's network policy must allow egress to the peer (`additionalNetworkAllow`).
+- **Listener ports are fixed.** Federation listens on 9000 (v1) and 9001 (v2); the Services and network policies name those ports.
+- **A change takes effect when the TAK pods next start.** Updating the ConfigMap does not restart them; restart the `takserver-config`, `takserver-messaging`, `takserver-api` and `takserver-plugins` deployments.
+- **Not values yet:** inputs and connectors, the TLS block, and rate limiting. The `qos` block in the file uses element names the 5.7 schema does not define, so it is not exposed as a value.
+
 ## Portal tiles and classification banners
 
 The browser expose entries use `uds.dev/title` for their Portal titles, and each

@@ -73,3 +73,111 @@ which Helm treats as true, so compare the text.
 {{- end -}}
 {{- $phase -}}
 {{- end -}}
+
+{{/*
+CoreConfig sections rendered from .Values.coreConfig. prereqs.yaml puts each
+one where files/config/CoreConfig.xml has the matching TAK_* marker. With the
+default values every section renders the text the file used to carry, so the
+ConfigMap is unchanged for an install that sets none of them.
+
+Every value goes through `html`, which escapes the five characters XML
+reserves, so a value cannot close its attribute or add an element.
+*/}}
+{{- define "takserver.coreConfig.submission" -}}
+{{- with .Values.coreConfig.submission -}}
+{{ "\t" }}<submission ignoreStaleMessages="{{ .ignoreStaleMessages | toString | html }}" validateXml="{{ .validateXml | toString | html }}"/>
+{{- end -}}
+{{- end -}}
+
+{{- define "takserver.coreConfig.subscription" -}}
+{{ "\t" }}<subscription reloadPersistent="{{ .Values.coreConfig.subscription.reloadPersistent | toString | html }}">
+{{- end -}}
+
+{{- define "takserver.coreConfig.repository" -}}
+{{- with .Values.coreConfig.repository -}}
+{{ "\t" }}<repository enable="true" numDbConnections="{{ int .numDbConnections }}" primaryKeyBatchSize="{{ int .primaryKeyBatchSize }}" insertionBatchSize="{{ int .insertionBatchSize }}">
+{{- end -}}
+{{- end -}}
+
+{{- define "takserver.coreConfig.repeater" -}}
+{{- with .Values.coreConfig.repeater -}}
+{{ "\t" }}<repeater connectionPoolAutoSize="false" enable="{{ .enabled | toString | html }}" numDbConnections="{{ int .numDbConnections }}" periodMillis="{{ int .periodMillis }}" staleDelayMillis="{{ int .staleDelayMillis }}">
+{{- end -}}
+{{- end -}}
+
+{{- define "takserver.coreConfig.dissemination" -}}
+{{- with .Values.coreConfig.dissemination -}}
+{{ "\t" }}<dissemination smartRetry="{{ .smartRetry | toString | html }}" enabled="{{ .enabled | toString | html }}"/>
+{{- end -}}
+{{- end -}}
+
+{{- define "takserver.coreConfig.buffer" -}}
+{{- with .Values.coreConfig.buffer -}}
+{{ "\t\t" }}<latestSA enable="{{ .latestSA | toString | html }}" />
+{{ "\t\t" }}<queue missionUidLimit="{{ int .missionUidLimit }}" missionContentLimit="{{ int .missionContentLimit }}" />
+{{- end -}}
+{{- end -}}
+
+{{/*
+Subject name entries the server stamps on certificates it signs at
+enrollment. They must match the CA subject (certs.organization and
+certs.organizationalUnit), so they default to the values this chart has
+always written.
+*/}}
+{{- define "takserver.coreConfig.nameEntries" -}}
+{{- range $index, $entry := .Values.coreConfig.certificateSigning.nameEntries -}}
+{{- if $index }}{{ "\n" }}{{ end -}}
+{{ "\t\t\t\t" }}<nameEntry name="{{ $entry.name | toString | html }}" value="{{ $entry.value | toString | html }}"/>
+{{- end -}}
+{{- end -}}
+
+{{- define "takserver.coreConfig.validityDays" -}}
+{{ "\t\t\t" }}validityDays="{{ int .Values.coreConfig.certificateSigning.validityDays }}"
+{{- end -}}
+
+{{- define "takserver.coreConfig.federation" -}}
+{{- with .Values.coreConfig.federation -}}
+{{ "\t" }}<federation allowFederatedDelete="{{ .allowFederatedDelete | toString | html }}" allowMissionFederation="{{ .allowMissionFederation | toString | html }}" enableFederation="{{ .enabled | toString | html }}">
+{{- end -}}
+{{- end -}}
+
+{{/*
+The listener ports stay 9000 and 9001: the Services and network policies name
+them. Only whether each protocol is served is a value.
+*/}}
+{{- define "takserver.coreConfig.federationServer" -}}
+{{- with .Values.coreConfig.federation -}}
+{{ "\t" }}  <federation-server port="9000" v1enabled="{{ .v1Enabled | toString | html }}" v2port="9001" v2enabled="{{ .v2Enabled | toString | html }}">
+{{- end -}}
+{{- end -}}
+
+{{/*
+Outgoing connections and trusted federate CAs. CoreConfig.xsd orders the
+children of <federation> as federation-server, federation-outgoing,
+fileFilter, federateCA, so an empty fileFilter is written before the first
+federateCA. A fingerprint is the CA certificate's SHA-256 in the form
+`openssl x509 -fingerprint -sha256` prints.
+*/}}
+{{- define "takserver.coreConfig.federationPeers" -}}
+{{- with .Values.coreConfig.federation -}}
+{{- range .outgoing }}
+{{- if not (and .name .address .port) }}{{ fail "coreConfig.federation.outgoing entries need name, address and port" }}{{ end }}
+{{ "\t" }}  <federation-outgoing displayName="{{ .name | toString | html }}" address="{{ .address | toString | html }}" port="{{ int .port }}" enabled="{{ if hasKey . "enabled" }}{{ .enabled | toString | html }}{{ else }}true{{ end }}" protocolVersion="{{ int (default 2 .protocolVersion) }}" reconnectInterval="{{ int (default 30 .reconnectInterval) }}"/>
+{{- end }}
+{{- if .federateCAs }}
+{{ "\t" }}  <fileFilter/>
+{{- end }}
+{{- range .federateCAs }}
+{{- if not (regexMatch "^([0-9A-F]{2}:){31}[0-9A-F]{2}$" (toString .fingerprint)) }}{{ fail "coreConfig.federation.federateCAs fingerprint must be an upper-case, colon-separated SHA-256" }}{{ end }}
+{{ "\t" }}  <federateCA fingerprint="{{ .fingerprint }}" maxHops="{{ int (default -1 .maxHops) }}">
+{{- range .inboundGroups }}
+{{ "\t" }}    <inboundGroup>{{ . | toString | html }}</inboundGroup>
+{{- end }}
+{{- range .outboundGroups }}
+{{ "\t" }}    <outboundGroup>{{ . | toString | html }}</outboundGroup>
+{{- end }}
+{{ "\t" }}  </federateCA>
+{{- end }}
+{{- if or .outgoing .federateCAs }}{{ "\n" }}{{ end }}
+{{- end -}}
+{{- end -}}
