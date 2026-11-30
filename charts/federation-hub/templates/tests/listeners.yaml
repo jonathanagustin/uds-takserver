@@ -11,7 +11,9 @@ metadata:
   name: federation-hub-test-listeners
   annotations:
     helm.sh/hook: test
-    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    # Kept after it succeeds so `helm test --logs` can read it. Helm deletes a
+    # hook-succeeded pod before it fetches the logs, which fails the command.
+    helm.sh/hook-delete-policy: before-hook-creation
 spec:
   restartPolicy: Never
   automountServiceAccountToken: false

@@ -146,6 +146,9 @@ class FedhubChartTests(unittest.TestCase):
             )
             pod = yaml.safe_load(result.stdout)
             self.assertEqual(pod["metadata"]["annotations"]["helm.sh/hook"], "test")
+            # hook-succeeded would delete the pod before `helm test --logs`
+            # reads it; the first CI run of the matrix failed on exactly that.
+            self.assertEqual(pod["metadata"]["annotations"]["helm.sh/hook-delete-policy"], "before-hook-creation")
             return {e["name"]: e["value"].split() for e in pod["spec"]["containers"][0]["env"] if "value" in e}
 
         default = env({})
