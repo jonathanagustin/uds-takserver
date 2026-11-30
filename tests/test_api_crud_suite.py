@@ -74,6 +74,24 @@ class ApiCrudSuiteTests(unittest.TestCase):
         self.assertIn("steps.install-execution.outcome == 'success'", step)
         self.assertIn('RUN_TAK_API_MUTATION_E2E: "1"', step)
 
+    def test_a_405_from_the_enrollment_connector_is_not_an_authorization_pass(self):
+        config = (CRUD / "src/config.ts").read_text(encoding="utf-8")
+        rejected = config.split("export const REJECTED_STATUSES", 1)[1].split(";", 1)[0]
+        self.assertNotIn("405", rejected)
+        surface = (CRUD / "tests/api/surface.spec.ts").read_text(encoding="utf-8")
+        application = surface.split("every protected operation rejects unauthenticated access", 1)[1].split("test.describe(", 1)[0]
+        self.assertIn("anonApi.request", application)
+        self.assertIn("expect(REJECTED_STATUSES", application)
+        enrollment = surface.split("the enrollment-only 8446 connector answers no API operation", 1)[1].split("test.describe(", 1)[0]
+        self.assertIn("enrollmentApi.request", enrollment)
+        self.assertIn("expect(ENROLLMENT_CONNECTOR_STATUSES", enrollment)
+
+    def test_the_task_points_the_unauthenticated_tests_at_the_application_route(self):
+        tasks = (ROOT / "tasks/test.yaml").read_text(encoding="utf-8")
+        block = tasks.split("- name: api-crud", 1)[1].split("\n  - name:", 1)[0]
+        self.assertIn('-e TAK_SSO_URL="https://takserver.uds.dev/"', block)
+        self.assertIn("-e TAK_HTTPS_URL=", block)
+
     def test_no_spec_reaches_into_the_server_with_a_shell(self):
         for path in CRUD.rglob("*.ts"):
             text = path.read_text(encoding="utf-8")

@@ -14,8 +14,10 @@ import { config, type TakConfig } from '../config.js';
 interface Fixtures {
   /** Authenticated Marti API client (admin client certificate or bearer token). */
   api: ApiClient;
-  /** Client with no credentials, for auth-enforcement checks. */
+  /** Client with no credentials on the application API, for auth-enforcement checks. */
   anonApi: ApiClient;
+  /** Client with no credentials on the enrollment-only 8446 connector of a deployed package. */
+  enrollmentApi: ApiClient;
   creds: TakConfig;
 }
 
@@ -27,6 +29,11 @@ export const test = base.extend<Fixtures>({
   },
   anonApi: async ({}, use) => {
     const client = await ApiClient.createAnonymous();
+    await use(client);
+    await client.dispose();
+  },
+  enrollmentApi: async ({}, use) => {
+    const client = await ApiClient.createAnonymous(config.enrollmentBaseURL);
     await use(client);
     await client.dispose();
   },

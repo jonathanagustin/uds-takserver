@@ -26,12 +26,19 @@ export interface TakConfig {
   /** Base URL every authenticated API request goes to. */
   baseURL: string;
   /**
-   * Base URL for requests that carry no credentials. In certificate mode the
-   * 8443 connector refuses a client with no certificate during the TLS
-   * handshake, so per-operation rejection is tested on the 8446 connector
-   * (TAK_HTTPS_URL) when one is given, and skipped when it is not.
+   * Base URL of the application API for requests that carry no credentials.
+   * In password mode that is the same connector the suite signs in on. In
+   * certificate mode it is TAK_SSO_URL, the browser route through the tenant
+   * gateway: the 8443 connector cannot be used, because it refuses a client
+   * with no certificate during the TLS handshake. Unset skips those tests.
    */
   anonymousBaseURL?: string;
+  /**
+   * The 8446 connector on the deployed package (TAK_HTTPS_URL), which is
+   * limited to enrollment. It has its own contract tests; what it answers is
+   * not evidence about the application API's authorization.
+   */
+  enrollmentBaseURL?: string;
   /** Admin client certificate, PEM. Certificate mode only. */
   clientCertificate?: { certPath: string; keyPath: string; passphrase?: string };
   /** File-auth admin. Password mode only. */
@@ -52,8 +59,9 @@ export const config: TakConfig = {
       : (process.env.TAK_BASE_URL ?? 'https://localhost:8446'),
   anonymousBaseURL:
     mode === 'certificate'
-      ? process.env.TAK_HTTPS_URL || undefined
+      ? process.env.TAK_SSO_URL || undefined
       : (process.env.TAK_BASE_URL ?? 'https://localhost:8446'),
+  enrollmentBaseURL: mode === 'certificate' ? process.env.TAK_HTTPS_URL || undefined : undefined,
   clientCertificate:
     mode === 'certificate'
       ? { certPath: certPath!, keyPath: keyPath!, passphrase: process.env.TAK_CLIENT_KEY_PASSPHRASE || undefined }
@@ -79,12 +87,10 @@ export const NON_COMPLIANT_PASSWORD = 'atakatak';
 export const REJECTED_STATUSES: readonly number[] = mode === 'certificate' ? [401, 403, 302] : [401, 403];
 
 /**
- * 405 is not in that list on purpose. On the deployed package the 8446
- * connector is limited to enrollment and answered 405 to every anonymous POST,
- * PUT and DELETE on the first run (202 operations). A method the connector
- * does not serve performs nothing, but it also proves nothing about
- * authorization: there is no operation there to protect. Those tests are
- * reported as skipped with this reason, not passed, so the count of real
- * refusals stays honest.
+ * What the enrollment-only 8446 connector may answer a request with no
+ * credentials: a refusal, or 405 for a method it does not serve. On the first
+ * run against the deployed package it answered 405 to every anonymous POST,
+ * PUT and DELETE (202 operations). This is the contract of that connector and
+ * nothing more; it is asserted only against that connector.
  */
-export const NOT_SERVED_STATUS = 405;
+export const ENROLLMENT_CONNECTOR_STATUSES: readonly number[] = [401, 403, 302, 405];

@@ -60,9 +60,9 @@ export class ApiClient {
    * Client with no credentials, for auth-enforcement tests. Redirects are not
    * followed, so a redirect to a login page is seen as the refusal it is.
    */
-  static async createAnonymous(): Promise<ApiClient> {
+  static async createAnonymous(baseURL: string = config.anonymousBaseURL ?? config.baseURL): Promise<ApiClient> {
     const ctx = await request.newContext({
-      baseURL: config.anonymousBaseURL ?? config.baseURL,
+      baseURL,
       ignoreHTTPSErrors: true,
       maxRedirects: 0,
     });

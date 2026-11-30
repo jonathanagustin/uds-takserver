@@ -5,9 +5,9 @@
 
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { operations, readOperations, fillPath, info, openapiVersion, type Operation } from '../../src/openapi.js';
-import { config, NOT_SERVED_STATUS, REJECTED_STATUSES } from '../../src/config.js';
+import { config, ENROLLMENT_CONNECTOR_STATUSES, REJECTED_STATUSES } from '../../src/config.js';
 import { writeFileSync } from 'node:fs';
-import type { APIResponse } from '@playwright/test';
+import type { APIResponse, TestInfo } from '@playwright/test';
 
 /**
  * EXHAUSTIVE, spec-driven coverage of the whole REST surface. The cases are
@@ -52,6 +52,8 @@ const KNOWN_5XX = new Set<string>([
 const healthChecked = (op: Operation): boolean => op.pathParams.length === 0 && !KNOWN_5XX.has(op.path);
 
 interface AnonymousResponse {
+  /** application: the API the authenticated tests use. enrollment: the 8446 connector of a deployed package. */
+  route: 'application' | 'enrollment';
   method: string;
   path: string;
   status: number;
@@ -68,13 +70,12 @@ const anonymousResponses: AnonymousResponse[] = [];
  * Note who answered a request that carried no credentials. Envoy, which the
  * Istio gateways run, stamps `server: istio-envoy` (or `envoy`) on responses
  * it generates itself; a response passed through from TAK Server carries no
- * such header. The 8446 route is TLS passthrough, so on the deployed package
- * every answer is expected to be TAK Server's own. This records it so that is
- * read from the run and not assumed.
+ * such header. This records it per route so the run shows it.
  */
-function recordAnonymous(method: string, path: string, res: APIResponse): void {
+function recordAnonymous(route: AnonymousResponse['route'], method: string, path: string, res: APIResponse): void {
   const server = res.headers()['server'] ?? '';
   anonymousResponses.push({
+    route,
     method: method.toUpperCase(),
     path,
     status: res.status(),
@@ -82,6 +83,25 @@ function recordAnonymous(method: string, path: string, res: APIResponse): void {
     answeredBy: /envoy/i.test(server) ? 'gateway' : 'tak-server',
     server,
   });
+}
+
+/**
+ * One line per (route, status, answered by) combination, and the full list as
+ * a file, so a run on a deployment shows what each route answers and whether
+ * the gateway in front of the server or TAK Server itself answered.
+ */
+async function reportAnonymous(testInfo: TestInfo): Promise<void> {
+  if (anonymousResponses.length === 0) return;
+  const counts = new Map<string, number>();
+  for (const r of anonymousResponses) {
+    const key = `${r.route}: ${r.status} from ${r.answeredBy} (${r.methodClass})`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const lines = [...counts.entries()].sort().map(([key, n]) => `  ${String(n).padStart(4)}  ${key}`);
+  console.log(`Responses to requests with no credentials:\n${lines.join('\n')}`);
+  const file = testInfo.outputPath('anonymous-responses.json');
+  writeFileSync(file, JSON.stringify(anonymousResponses, null, 1));
+  await testInfo.attach('anonymous-responses', { path: file, contentType: 'application/json' });
 }
 
 test.describe('API surface (OpenAPI-driven) @api @surface', () => {
@@ -108,33 +128,29 @@ test.describe('API surface (OpenAPI-driven) @api @surface', () => {
   test.describe('every protected operation rejects unauthenticated access @security', () => {
     for (const op of ALL) {
       test(`${op.method.toUpperCase()} ${op.path}`, async ({ anonApi }) => {
-        test.skip(!config.anonymousBaseURL, 'set TAK_HTTPS_URL to test rejection per operation on the 8446 connector');
+        test.skip(!config.anonymousBaseURL, 'set TAK_SSO_URL to the application route to test it without credentials');
         const res = await anonApi.request(op.method, fillPath(op.path));
-        recordAnonymous(op.method, op.path, res);
-        test.skip(
-          config.mode === 'certificate' && res.status() === NOT_SERVED_STATUS,
-          'this connector does not serve the method (405), so there is no operation here to authorize',
-        );
+        recordAnonymous('application', op.method, op.path, res);
         expect(REJECTED_STATUSES, `expected a rejection without credentials, got ${res.status()}`).toContain(res.status());
       });
     }
 
-    // One line per (status, answered by) pair, and the full list as a file,
-    // so a run on a deployment shows which refusals came from the gateway in
-    // front of the server and which from TAK Server itself.
-    test.afterAll(async ({}, testInfo) => {
-      if (anonymousResponses.length === 0) return;
-      const counts = new Map<string, number>();
-      for (const r of anonymousResponses) {
-        const key = `${r.status} from ${r.answeredBy} (${r.methodClass})`;
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
-      const lines = [...counts.entries()].sort().map(([key, n]) => `  ${String(n).padStart(4)}  ${key}`);
-      console.log(`Responses to requests with no credentials:\n${lines.join('\n')}`);
-      const file = testInfo.outputPath('anonymous-responses.json');
-      writeFileSync(file, JSON.stringify(anonymousResponses, null, 1));
-      await testInfo.attach('anonymous-responses', { path: file, contentType: 'application/json' });
-    });
+    test.afterAll(async ({}, testInfo) => reportAnonymous(testInfo));
+  });
+
+  // The deployed package limits its 8446 connector to enrollment. What it
+  // answers says what that connector serves; it is not a test of the API's
+  // authorization, which the block above runs against the application route.
+  test.describe('the enrollment-only 8446 connector answers no API operation without credentials @security', () => {
+    test.skip(!config.enrollmentBaseURL, 'only a deployed package has an enrollment-only connector (TAK_HTTPS_URL)');
+    for (const op of ALL) {
+      test(`${op.method.toUpperCase()} ${op.path}`, async ({ enrollmentApi }) => {
+        const res = await enrollmentApi.request(op.method, fillPath(op.path));
+        recordAnonymous('enrollment', op.method, op.path, res);
+        expect(ENROLLMENT_CONNECTOR_STATUSES, `the enrollment connector answered ${res.status()}`).toContain(res.status());
+      });
+    }
+    test.afterAll(async ({}, testInfo) => reportAnonymous(testInfo));
   });
 
   /**
@@ -149,9 +165,9 @@ test.describe('API surface (OpenAPI-driven) @api @surface', () => {
   test.describe('routes the published document leaves out reject unauthenticated access @security', () => {
     for (const path of UNPUBLISHED_HEADS) {
       test(`HEAD ${path}`, async ({ anonApi }) => {
-        test.skip(!config.anonymousBaseURL, 'set TAK_HTTPS_URL to test rejection per operation on the 8446 connector');
+        test.skip(!config.anonymousBaseURL, 'set TAK_SSO_URL to the application route to test it without credentials');
         const res = await anonApi.head(fillPath(path));
-        recordAnonymous('head', path, res);
+        recordAnonymous('application', 'head', path, res);
         expect(REJECTED_STATUSES, `expected a rejection without credentials, got ${res.status()}`).toContain(res.status());
       });
     }

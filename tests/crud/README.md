@@ -57,11 +57,14 @@ creates and discards.
 Against a standalone server, from `tests/`:
 
 ```bash
-# Admin client certificate on the 8443 connector. TAK_HTTPS_URL is optional
-# and enables the per-operation checks for requests with no credentials.
+# Admin client certificate on the 8443 connector. The two optional URLs add
+# the tests that send no credentials: TAK_SSO_URL is the application route
+# through the tenant gateway, and TAK_HTTPS_URL is the enrollment-only 8446
+# connector, which has its own contract tests.
 RUN_TAK_API_MUTATION_E2E=1 \
 TAK_CERT_URL=https://takserver-api.uds.dev \
-TAK_HTTPS_URL=https://takserver.uds.dev \
+TAK_SSO_URL=https://takserver.uds.dev \
+TAK_HTTPS_URL=https://takserver.uds.dev:8446 \
 TAK_CLIENT_CERT=admin.pem TAK_CLIENT_KEY=admin.key \
 pnpm test:crud
 
@@ -95,3 +98,20 @@ On a standalone server and hub built from `upstream/takserver` at
 `5.7-RELEASE-14`: 806 passed and 4 skipped with a password, 771 passed and 39
 skipped with the admin certificate, and 15 passed against the Federation Hub.
 The suite has not yet been run against the deployed UDS package.
+
+## Requests with no credentials
+
+Every protected operation must refuse a request that carries no credentials:
+401 or 403, or a redirect to login behind an identity provider. Where that is
+tested depends on the deployment:
+
+| Deployment | Application API without credentials | Also tested |
+| --- | --- | --- |
+| Standalone server | The 8446 connector the suite signs in on | |
+| Deployed package | `TAK_SSO_URL`, the browser route through the tenant gateway | The 8443 connector refuses a client with no certificate in the TLS handshake. The 8446 connector is limited to enrollment and may answer 405 for a method it does not serve |
+
+A 405 from the enrollment connector is that connector's contract. It is not
+counted as the API refusing an unauthenticated caller.
+
+The run prints what each route answered and whether the gateway or TAK Server
+answered, and attaches the full list as `anonymous-responses.json`.

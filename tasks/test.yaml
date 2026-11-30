@@ -991,6 +991,7 @@ tasks:
             -e TAK_VERSION="${tak_version}" \
             -e RUN_TAK_API_MUTATION_E2E=1 \
             -e TAK_HTTPS_URL="https://takserver.uds.dev:${port}/" \
+            -e TAK_SSO_URL="https://takserver.uds.dev/" \
             -e TAK_CERT_URL="https://takserver-api.uds.dev:${port}/" \
             -e TAK_CLIENT_CERT=/certs/admin.pem \
             -e TAK_CLIENT_KEY=/certs/admin.key \
