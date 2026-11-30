@@ -19,7 +19,15 @@ const sidebarTemplate = [
     label: 'Getting started',
     items: [
       { label: 'Home', slug: 'index' },
-      { label: 'Install and deploy', slug: 'getting-started' },
+      { label: 'Choose a path', slug: 'getting-started' },
+      { label: 'Tutorial: local test cluster', slug: 'tutorial' },
+    ],
+  },
+  {
+    label: 'Use cases',
+    items: [
+      { label: 'Overview', slug: 'use-cases' },
+      { autogenerate: { directory: 'use-cases' } },
     ],
   },
   {
@@ -40,8 +48,12 @@ const sidebarTemplate = [
   {
     label: 'How it works',
     items: [
+      { label: 'Architecture', slug: 'architecture' },
       { label: 'Networking', slug: 'networking' },
       { label: 'Single sign-on', slug: 'sso' },
+      { label: 'Certificates', slug: 'certificates' },
+      { label: 'Startup order', slug: 'startup-order' },
+      { label: 'Memory sizing', slug: 'memory-sizing' },
       { label: 'Policy exemptions', slug: 'justifications' },
     ],
   },
@@ -54,6 +66,7 @@ const sidebarTemplate = [
       { label: 'Benchmarks', slug: 'benchmarks' },
       { label: 'Contributing', slug: 'contributing' },
       { label: 'Reporting a vulnerability', slug: 'security' },
+      { label: 'Licensing and export', slug: 'licensing' },
       { label: 'Changelog', slug: 'changelog' },
       { label: 'Architecture decisions', items: [{ autogenerate: { directory: 'adr' } }] },
     ],

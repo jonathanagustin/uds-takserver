@@ -1,8 +1,54 @@
 # Single sign-on
 
-TAK Server 5.7 handles single sign-on (SSO) for users of Team Awareness Kit (TAK) through its own OpenID Connect (OIDC) authorization-code flow, so people sign in to the TAK web user interface (UI) with their Unified Defense Stack (UDS) Keycloak account. The Package registers one Keycloak client. An init container fills the client secret into `CoreConfig.xml` on every start. Authservice is not in front of TAK.
+This page explains how people sign in to the TAK Server web interface with their
+Unified Defense Stack (UDS) Keycloak account, how Keycloak groups become Team
+Awareness Kit (TAK) roles and groups, and what TAK Server does and does not check
+about a token. Read it to understand the design, to plan group names, or to
+diagnose a failed sign-in. It is an explanation and does not teach a procedure.
 
-The Keycloak client:
+- To give a person access, follow [Give people access](how-to/manage-access.md).
+- For the sign-in hosts and ports, see [Hosts and ports](reference.md#hosts-and-ports).
+- For CloudTAK's sign-in, which builds on this one, see [CloudTAK](cloudtak.md#sign-in).
+
+## How sign-in works
+
+TAK Server 5.7 handles single sign-on (SSO) through its own OpenID Connect (OIDC)
+authorization-code flow. The Package registers one Keycloak client. An init
+container fills the client secret into `CoreConfig.xml` on every start.
+Authservice is not in front of TAK.
+
+```mermaid
+%%{init: {"htmlLabels": false}}%%
+sequenceDiagram
+  participant B as Browser
+  participant G as Tenant gateway
+  participant T as TAK Server, port 8447
+  participant K as Keycloak
+  B->>G: Open takserver.domain
+  G->>T: Forward over TLS
+  T-->>B: Not signed in, go to /login/auth
+  B->>K: Sign in on the UDS login page
+  K-->>B: Return to /login/redirect with a code
+  B->>T: Present the code
+  T->>K: Exchange the code for tokens
+  T-->>B: Set the access-token cookie
+  Note over T: Groups in the token become TAK roles and groups
+```
+
+1. The browser opens `https://takserver.<domain>/` on the tenant gateway. With no
+   session, TAK sends it to `/login/auth`, which redirects to Keycloak.
+2. The person signs in on the UDS login page. Keycloak lets them in only if they
+   belong to `/UDS Core/Admin`.
+3. Keycloak returns the browser to `/login/redirect` with a code. TAK exchanges
+   the code for tokens and sets its own access-token cookie.
+4. TAK reads the `groups` claim. `/UDS Core/Admin` grants `ROLE_ADMIN`, and
+   groups under `/TAK/` become TAK groups. See [Groups](#groups).
+
+Clients that connect with a certificate do not use this flow. Ports 8443 and
+8089 require a client certificate, and enrollment on 8446 exchanges a token from
+this sign-in for a certificate.
+
+## The Keycloak client
 
 | Field | Value |
 | --- | --- |

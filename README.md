@@ -144,7 +144,7 @@ The host needs a POSIX shell and a running container engine; see
 
 ### Deploy a release
 
-[Deploy a signed release on an existing UDS Core cluster](docs/getting-started.md#deploy-a-release).
+[Deploy a signed release on an existing UDS Core cluster](docs/how-to/deploy-a-release.md).
 
 ### Quick start
 
@@ -231,7 +231,7 @@ https://github.com/user-attachments/assets/2773b517-9793-45b9-811b-147ce0671d69
 
 ## Verify a release
 
-[Verify the package signature and build provenance](docs/getting-started.md#verify-a-release).
+[Verify the package signature and build provenance](docs/how-to/verify-a-release.md).
 
 ## Architecture
 

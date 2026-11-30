@@ -2,6 +2,16 @@
 
 This page describes how traffic from Team Awareness Kit (TAK) clients reaches TAK Server, which flows the package allows, how the mesh is set up, and how names resolve inside the cluster.
 
+Read it to understand why traffic takes each path, or to check which flow a rule
+allows. It explains the design and includes the rule tables. You do not need to
+read it in order, and each section stands on its own.
+
+- For the hostnames and ports alone, see [Hosts and ports](reference.md#hosts-and-ports).
+- To check probes and Portal tiles on a running cluster, follow
+  [Check uptime probes and Portal tiles](how-to/check-uptime-and-portal.md).
+- For how browsers, devices, and gateways fit together, start with
+  [Architecture](architecture.md).
+
 The Unified Defense Stack (UDS) operator turns the Package `network` block into NetworkPolicy and Istio resources. The rules are in `charts/takserver/templates/uds-package.yaml`. This package ships its own Istio objects only for the DestinationRule described in [Tenant gateway to 8447](#tenant-gateway-to-8447) and for the [standard TAK ports](#standard-tak-ports).
 
 ## Exposure

@@ -95,7 +95,7 @@ test('Getting started serves the demo videos without preloading them', async ({ 
 });
 
 test('architecture diagrams render their labels', async ({ page }) => {
-  await page.goto('getting-started/#architecture', { waitUntil: 'domcontentloaded' });
+  await page.goto('architecture/', { waitUntil: 'domcontentloaded' });
   const diagrams = page.locator('pre.mermaid svg');
   await expect(diagrams).toHaveCount(2, { timeout: 15_000 });
   await expect(diagrams.first()).toContainText('Browser');

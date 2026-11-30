@@ -8,7 +8,7 @@ test('the documentation groups keep the active reference visible and unrelated p
   const sidebar = page.locator('.sidebar-content');
   const labels = await sidebar.locator('ul.top-level > li > details > summary').allTextContents();
   expect(labels.map((label) => label.trim())).toEqual([
-    'Getting started', 'How-to guides', 'Reference', 'How it works', 'Project',
+    'Getting started', 'Use cases', 'How-to guides', 'Reference', 'How it works', 'Project',
   ]);
   const reference = sidebar.locator('details').filter({
     has: page.locator('summary').filter({ hasText: /^Reference$/ }),
@@ -40,7 +40,7 @@ test('explanations and installation retain their routes and expand their own nav
     has: page.locator('summary').filter({ hasText: /^Getting started$/ }),
   });
   await expect.poll(() => gettingStarted.evaluate((element) => element.hasAttribute('open'))).toBe(true);
-  await expect(gettingStarted.getByRole('link', { name: 'Install and deploy', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(gettingStarted.getByRole('link', { name: 'Choose a path', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('the search bar supports the keyboard shortcut and returns focus on Escape', async ({ page }) => {
