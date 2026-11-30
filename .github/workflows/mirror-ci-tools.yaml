@@ -55,6 +55,7 @@ jobs:
       # The runner image ships oras. The pinned download is for an image
       # that does not.
       - name: Find oras
+        shell: bash
         run: |
           set -euo pipefail
           if ! command -v oras >/dev/null; then
@@ -63,11 +64,13 @@ jobs:
           fi
 
       - name: Copy the missing files
+        shell: bash
         run: .github/scripts/ci-tool.sh push
 
       # Proves the copies are readable the way jobs read them: with no login,
       # by digest, and without asking the release.
       - name: Read every file back from the registry
+        shell: bash
         run: |
           set -euo pipefail
           docker logout ghcr.io
