@@ -165,6 +165,7 @@ overrides:
 - **A change takes effect when the TAK pods next start.** Updating the ConfigMap does not restart them; restart the `takserver-config`, `takserver-messaging`, `takserver-api` and `takserver-plugins` deployments.
 - **Not values yet:** inputs and connectors, and the TLS block.
 - **Not values because TAK Server ignores them:** the file's rate-limiting (`qos`) block and the repeater's `numDbConnections` and `connectionPoolAutoSize` attributes. TAK Server 5.7 loads the file without validating it and drops what its schema does not define, so those parts of the file have no effect. Every value in the table above was checked by loading the rendered file with TAK Server's own loader and confirming the setting was read.
+- **Tested on a deployment.** The test bundle sets a non-default mission queue limit and a disabled outgoing connection, and `uds run test:coreconfig-values` checks both in the deployed file and reads the outgoing connection back from the server's API.
 - **Bad values fail the render.** A number that is not whole or is out of range, or a switch that is not `true` or `false`, stops Helm with the value's path.
 
 ## Portal tiles and classification banners

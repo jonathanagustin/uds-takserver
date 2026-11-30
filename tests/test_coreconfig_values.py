@@ -207,6 +207,35 @@ class CoreConfigValuesTests(unittest.TestCase):
                 with self.subTest(value=f"repeater.{key}"):
                     self.assertIn({"enabled": "enable"}.get(key, key), declared)
 
+    def test_the_install_test_reads_back_what_the_test_bundle_sets(self):
+        # The bundle sets non-default values; coreconfig-values.sh greps the
+        # deployed file for the exact text they render to. Render the same
+        # values here so the two cannot drift apart.
+        bundle = yaml.safe_load((ROOT / "bundle/uds-bundle.yaml").read_text(encoding="utf-8"))
+        overrides = next(p for p in bundle["packages"] if p["name"] == "takserver")["overrides"]
+        values = {}
+        for item in overrides["takserver"]["uds-takserver-config"]["values"]:
+            if not item["path"].startswith("coreConfig."):
+                continue
+            node = values
+            *parents, leaf = item["path"].split(".")
+            for key in parents:
+                node = node.setdefault(key, {})
+            node[leaf] = item["value"]
+        self.assertIn("coreConfig", values, "the test bundle sets no coreConfig value")
+        xml = render(values)
+        script = (ROOT / "tests/coreconfig-values.sh").read_text(encoding="utf-8")
+        import re
+        expected = re.findall(r"^(?:outgoing|queue)='(.+)'$", script, flags=re.M)
+        self.assertEqual(len(expected), 2)
+        for text in expected:
+            with self.subTest(text=text[:40]):
+                self.assertIn(text, xml)
+                self.assertNotIn(text, self.default_xml, "the readback must look for a non-default value")
+        tasks = (ROOT / "tasks/test.yaml").read_text(encoding="utf-8")
+        all_task = tasks.split("- name: all", 1)[1].split("\n  - name:", 1)[0]
+        self.assertIn("- task: coreconfig-values", all_task)
+
     def test_the_file_has_no_marker_the_templates_do_not_fill(self):
         source = (CHART / "files/config/CoreConfig.xml").read_text(encoding="utf-8")
         templates = (CHART / "templates/prereqs.yaml").read_text(encoding="utf-8")
