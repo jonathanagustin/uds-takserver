@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: source-bundle-${{ inputs.tag || 'latest' }}
+  group: source-bundle
   cancel-in-progress: false
 
 jobs:
@@ -53,15 +53,20 @@ jobs:
             echo "Not a release tag: ${tag}" >&2
             exit 1
           fi
-          manifest="takserver-${tag#v}-source-manifest.json"
-          names="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
-          # A push to main that made no release finds the latest release
-          # already has its bundle. A manual run always rebuilds.
-          if [[ -z "${INPUT_TAG:-}" ]] && grep -qxF "${manifest}" <<< "${names}"; then
-            echo "build=false" >> "${GITHUB_OUTPUT}"
-          else
-            echo "build=true" >> "${GITHUB_OUTPUT}"
+          prefix="takserver-${tag#v}-source"
+          names="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[] | select(.size > 0) | .name')"
+          build=false
+          # Older runs may have uploaded a manifest before all of its archives.
+          for asset in manifest.json uds-takserver.tar.gz takserver.tar.gz cloudtak.tar.gz atak-civ.tar.gz; do
+            if ! grep -qxF "${prefix}-${asset}" <<< "${names}"; then
+              build=true
+              break
+            fi
+          done
+          if [[ -n "${INPUT_TAG:-}" ]]; then
+            build=true
           fi
+          echo "build=${build}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
 
       # The script comes from the default branch, so a release made before the
@@ -108,5 +113,7 @@ jobs:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release upload "${RELEASE_TAG}" "${RUNNER_TEMP}"/source/* \
+          gh release upload "${RELEASE_TAG}" "${RUNNER_TEMP}"/source/*.tar.gz \
+            --clobber --repo "${GITHUB_REPOSITORY}"
+          gh release upload "${RELEASE_TAG}" "${RUNNER_TEMP}"/source/*-manifest.json \
             --clobber --repo "${GITHUB_REPOSITORY}"
