@@ -4,6 +4,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { missionRoutesPatched } from './patches.js';
 import { snapshotPath, takVersion } from './version.js';
 
 /**
@@ -32,6 +33,22 @@ export interface Operation {
 }
 
 const spec = JSON.parse(readFileSync(snapshotPath(), 'utf8'));
+
+// The recorded document is upstream's. When the server was built with the
+// image's mission-route-paths.patch, three operations live at other paths, so
+// the document is adjusted the same way before anything reads it.
+if (missionRoutesPatched) {
+  const { renames } = JSON.parse(
+    readFileSync(new URL('../openapi/patches/mission-route-paths.json', import.meta.url), 'utf8'),
+  ) as { renames: { method: string; from: string; to: string }[] };
+  for (const { method, from, to } of renames) {
+    const operation = spec.paths?.[from]?.[method];
+    if (!operation) continue;
+    delete spec.paths[from][method];
+    if (Object.keys(spec.paths[from]).length === 0) delete spec.paths[from];
+    (spec.paths[to] ??= {})[method] = operation;
+  }
+}
 
 const METHODS: HttpMethod[] = ['get', 'post', 'put', 'delete', 'patch'];
 

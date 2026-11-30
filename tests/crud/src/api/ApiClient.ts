@@ -93,14 +93,19 @@ export class ApiClient {
     multipart: Record<string, string | { name: string; mimeType: string; buffer: Buffer }>,
   ): Promise<APIResponse> => (record('post', path), this.ctx.post(path, { multipart }));
 
+  /** GET with a JSON body, which one search endpoint reads its points from. */
+  getWithBody = (path: string, data: unknown): Promise<APIResponse> =>
+    (record('get', path), this.ctx.get(path, { data: data as any }));
+
   /** POST a raw body, as the file upload endpoints take it. */
   postRaw = (
     path: string,
     body: Buffer,
     contentType: string,
     params?: Record<string, string | number | boolean>,
+    headers: Record<string, string> = {},
   ): Promise<APIResponse> =>
-    (record('post', path), this.ctx.post(path, { data: body, params, headers: { 'Content-Type': contentType } }));
+    (record('post', path), this.ctx.post(path, { data: body, params, headers: { 'Content-Type': contentType, ...headers } }));
 
   /** PUT a raw body. */
   putRaw = (

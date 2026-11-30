@@ -5,7 +5,10 @@
 
 Run the suite with TAK_RECORD_REQUESTS=<file>, then:
 
-    report-api-coverage.py <openapi.json> <file> [--min PERCENT]
+    report-api-coverage.py <openapi.json> <file> [--min PERCENT] [--renames FILE]
+
+--renames takes openapi/patches/mission-route-paths.json when the server was
+built with that source patch.
 
 A request counts for an operation when its method matches and its path matches
 the operation's template, with each {parameter} standing for one path segment.
@@ -23,10 +26,19 @@ METHODS = ("get", "post", "put", "delete", "patch", "head")
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     minimum = None
+    renames_file = None
+    if "--renames" in sys.argv:
+        renames_file = sys.argv[sys.argv.index("--renames") + 1]
+        args.remove(renames_file)
     if "--min" in sys.argv:
         minimum = float(sys.argv[sys.argv.index("--min") + 1])
         args.remove(sys.argv[sys.argv.index("--min") + 1])
     spec = json.load(open(args[0], encoding="utf-8"))
+    if "--renames" in sys.argv:
+        for rename in json.load(open(renames_file, encoding="utf-8"))["renames"]:
+            operation = spec["paths"].get(rename["from"], {}).pop(rename["method"], None)
+            if operation is not None:
+                spec["paths"].setdefault(rename["to"], {})[rename["method"]] = operation
     operations = {}
     for path, item in spec["paths"].items():
         for method in METHODS:

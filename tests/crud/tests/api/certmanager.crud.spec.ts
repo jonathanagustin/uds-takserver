@@ -134,16 +134,27 @@ test.describe.serial('CertManager inventory & lifecycle journey @api @feature @c
     // as a known 5xx). makeClientKeyStore on the same image still returns 200.
     const res = await new CertManagerApi(api).getTlsConfig();
 
+    if (process.env.TAK_SIGNING_CA === '1') {
+      expect(res.status(), await res.text()).toBe(200);
+      expect(await res.text()).toContain('<nameEntry ');
+      return;
+    }
     expect(res.status(), await res.text()).toBe(500);
     expect(await res.text()).toContain('resource unavailable or not allowed');
   });
 
-  test('ENROLLMENT: a server with no signing CA refuses a client keystore', async ({ api }) => {
+  test('ENROLLMENT: a client keystore is issued only by a server with a signing CA', async ({ api }) => {
     test.skip(config.mode === 'certificate', '/Marti/api/tls is served on the 8446 connector only; 8443 answers 403');
     // The call every ATAK device makes to get onto the server. This server has no
     // usable signing CA, so the same call returns 500 with an empty message and
     // code 6 rather than a PKCS#12.
     const res = await new CertManagerApi(api).makeClientKeyStore(`e2e-enroll-${Date.now()}`);
+    if (process.env.TAK_SIGNING_CA === '1') {
+      // With a signing CA the same call is the enrollment itself: a PKCS#12.
+      expect(res.status()).toBe(200);
+      expect((await res.body()).length).toBeGreaterThan(500);
+      return;
+    }
     const text = await res.text();
 
     expect(res.status(), text).toBe(500);
