@@ -969,7 +969,12 @@ tasks:
           darwin: bash
         cmd: |
           set -euo pipefail
-          # Not part of `all`: these tests write to the server they run against.
+          # Not part of `all`: these tests create and delete records and edit
+          # server-wide settings. Run them against a disposable deployment.
+          if [ "${TAK_API_SUITE_ALLOW_WRITES:-}" != 1 ]; then
+            echo "test:api-crud writes to the deployed TAK Server. Use a disposable deployment and set TAK_API_SUITE_ALLOW_WRITES=1." >&2
+            exit 1
+          fi
           port=443
           if [ -f /tmp/tak-gateway-port ]; then
             port="$(cat /tmp/tak-gateway-port)"
@@ -984,6 +989,7 @@ tasks:
             --user "$(id -u):$(id -g)" \
             -e CI=true \
             -e TAK_VERSION="${tak_version}" \
+            -e TAK_API_SUITE_ALLOW_WRITES=1 \
             -e TAK_HTTPS_URL="https://takserver.uds.dev:${port}/" \
             -e TAK_CERT_URL="https://takserver-api.uds.dev:${port}/" \
             -e TAK_CLIENT_CERT=/certs/admin.pem \
