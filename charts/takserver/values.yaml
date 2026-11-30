@@ -274,7 +274,6 @@ coreConfig:
   # Re-sends emergency alerts until they are cancelled.
   repeater:
     enabled: true
-    numDbConnections: 400
     periodMillis: 3000
     staleDelayMillis: 15000
   dissemination:

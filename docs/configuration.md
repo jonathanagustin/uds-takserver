@@ -129,7 +129,7 @@ The config chart writes `CoreConfig.xml`. Its `coreConfig` values set the TAK Se
 | `coreConfig.repository.numDbConnections` | `100` | Database connections for the message repository |
 | `coreConfig.repository.primaryKeyBatchSize`, `insertionBatchSize` | `500` | Batch sizes for database writes |
 | `coreConfig.repeater.enabled` | `true` | Re-send emergency alerts until they are cancelled |
-| `coreConfig.repeater.numDbConnections`, `periodMillis`, `staleDelayMillis` | `400`, `3000`, `15000` | Repeater pool size and timing |
+| `coreConfig.repeater.periodMillis`, `staleDelayMillis` | `3000`, `15000` | Repeater timing |
 | `coreConfig.dissemination.smartRetry`, `enabled` | `false`, `true` | Message dissemination |
 | `coreConfig.buffer.latestSA` | `true` | Send a connecting client the latest position of every other client |
 | `coreConfig.buffer.missionUidLimit`, `missionContentLimit` | `2048` | Mission queue limits |
@@ -163,7 +163,9 @@ overrides:
 - **Outgoing connections also need trust and a route.** The peer's CA must be in the federation truststore, and the namespace's network policy must allow egress to the peer (`additionalNetworkAllow`).
 - **Listener ports are fixed.** Federation listens on 9000 (v1) and 9001 (v2); the Services and network policies name those ports.
 - **A change takes effect when the TAK pods next start.** Updating the ConfigMap does not restart them; restart the `takserver-config`, `takserver-messaging`, `takserver-api` and `takserver-plugins` deployments.
-- **Not values yet:** inputs and connectors, the TLS block, and rate limiting. The `qos` block in the file uses element names the 5.7 schema does not define, so it is not exposed as a value.
+- **Not values yet:** inputs and connectors, and the TLS block.
+- **Not values because TAK Server ignores them:** the file's rate-limiting (`qos`) block and the repeater's `numDbConnections` and `connectionPoolAutoSize` attributes. TAK Server 5.7 loads the file without validating it and drops what its schema does not define, so those parts of the file have no effect. Every value in the table above was checked by loading the rendered file with TAK Server's own loader and confirming the setting was read.
+- **Bad values fail the render.** A number that is not whole or is out of range, or a switch that is not `true` or `false`, stops Helm with the value's path.
 
 ## Portal tiles and classification banners
 

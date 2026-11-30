@@ -144,6 +144,69 @@ class CoreConfigValuesTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     render({"coreConfig": {"federation": federation}})
 
+    def test_a_malformed_number_or_switch_fails_the_render_with_its_path(self):
+        # Helm's int conversion would turn "abc" into 0 and 2.9 into 2.
+        cases = [
+            (("repository", "numDbConnections"), "abc", "coreConfig.repository.numDbConnections must be a whole number"),
+            (("repository", "numDbConnections"), "64", "coreConfig.repository.numDbConnections must be a whole number"),
+            (("repository", "primaryKeyBatchSize"), 2.9, "coreConfig.repository.primaryKeyBatchSize must be a whole number"),
+            (("repository", "insertionBatchSize"), 0, "coreConfig.repository.insertionBatchSize must be at least 1"),
+            (("repeater", "periodMillis"), -5, "coreConfig.repeater.periodMillis must be at least 1"),
+            (("buffer", "missionUidLimit"), None, "coreConfig.buffer.missionUidLimit must be a whole number"),
+            (("certificateSigning", "validityDays"), "30d", "coreConfig.certificateSigning.validityDays must be a whole number"),
+            (("buffer", "latestSA"), "yes", "coreConfig.buffer.latestSA must be true or false"),
+            (("federation", "enabled"), 1, "coreConfig.federation.enabled must be true or false"),
+        ]
+        for path, value, message in cases:
+            with self.subTest(value=".".join(path), given=repr(value)):
+                with self.assertRaises(RuntimeError) as raised:
+                    render({"coreConfig": nested(path, value)})
+                self.assertIn(message, str(raised.exception))
+
+    def test_a_malformed_peer_number_fails_the_render_with_its_path(self):
+        peer = {"name": "hub", "address": "hub.example.com", "port": 9102}
+        cases = [
+            ({**peer, "port": 70000}, "coreConfig.federation.outgoing[].port must be at most 65535"),
+            ({**peer, "port": "9102"}, "coreConfig.federation.outgoing[].port must be a whole number"),
+            ({**peer, "protocolVersion": 3}, "coreConfig.federation.outgoing[].protocolVersion must be at most 2"),
+            ({**peer, "reconnectInterval": 0.5}, "coreConfig.federation.outgoing[].reconnectInterval must be a whole number"),
+            ({**peer, "enabled": "false"}, "coreConfig.federation.outgoing[].enabled must be true or false"),
+        ]
+        for outgoing, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaises(RuntimeError) as raised:
+                    render({"coreConfig": {"federation": {"outgoing": [outgoing]}}})
+                self.assertIn(message, str(raised.exception))
+        with self.assertRaises(RuntimeError) as raised:
+            render({"coreConfig": {"federation": {"federateCAs": [{"fingerprint": FINGERPRINT, "maxHops": -2}]}}})
+        self.assertIn("coreConfig.federation.federateCAs[].maxHops must be at least -1", str(raised.exception))
+
+    def test_whole_numbers_are_accepted_however_helm_parsed_them(self):
+        # A values file gives float64, --set gives int64. Both are whole numbers.
+        xml = render({"coreConfig": {"repository": {"numDbConnections": 64.0}}})
+        self.assertIn('numDbConnections="64"', xml)
+        result = subprocess.run(
+            ["helm", "template", "t", str(CHART), "--set", "coreConfig.repository.numDbConnections=64"],
+            capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('<repository enable="true" numDbConnections="64"', result.stdout)
+
+    def test_attributes_tak_server_ignores_are_not_offered_as_values(self):
+        # Found by loading the rendered file with TAK Server 5.7-RELEASE-14's
+        # own loader: it drops these, so a value for them would do nothing.
+        self.assertNotIn("numDbConnections", self.defaults["repeater"])
+        self.assertNotIn("qos", self.defaults)
+        xsd = ROOT / "upstream/takserver/src/takserver-common/src/main/xsd/CoreConfig.xsd"
+        if xsd.is_file():
+            schema = ET.parse(xsd).getroot()
+            xs = "{http://www.w3.org/2001/XMLSchema}"
+            repeater = next(e for e in schema.iter(f"{xs}element") if e.get("name") == "repeater")
+            declared = {a.get("name") for a in repeater.iter(f"{xs}attribute")}
+            for key in self.defaults["repeater"]:
+                with self.subTest(value=f"repeater.{key}"):
+                    self.assertIn({"enabled": "enable"}.get(key, key), declared)
+
     def test_the_file_has_no_marker_the_templates_do_not_fill(self):
         source = (CHART / "files/config/CoreConfig.xml").read_text(encoding="utf-8")
         templates = (CHART / "templates/prereqs.yaml").read_text(encoding="utf-8")

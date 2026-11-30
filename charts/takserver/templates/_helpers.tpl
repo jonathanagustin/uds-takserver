@@ -83,38 +83,74 @@ ConfigMap is unchanged for an install that sets none of them.
 Every value goes through `html`, which escapes the five characters XML
 reserves, so a value cannot close its attribute or add an element.
 */}}
+{{/*
+A whole number at or above .min, or the render fails with the value's path.
+Helm's own int conversion turns "abc" into 0 and 2.9 into 2 without a word,
+which would deploy a pool of zero connections from a typing mistake.
+*/}}
+{{- define "takserver.coreConfig.int" -}}
+{{- $value := .value -}}
+{{- if not (or (kindIs "int" $value) (kindIs "int64" $value) (kindIs "float64" $value)) -}}
+{{- fail (printf "coreConfig.%s must be a whole number, got %q" .path (toString $value)) -}}
+{{- end -}}
+{{- if ne (float64 $value) (floor (float64 $value)) -}}
+{{- fail (printf "coreConfig.%s must be a whole number, got %v" .path $value) -}}
+{{- end -}}
+{{- if lt (float64 $value) (float64 .min) -}}
+{{- fail (printf "coreConfig.%s must be at least %d, got %v" .path (int .min) $value) -}}
+{{- end -}}
+{{- if and (hasKey . "max") (gt (float64 $value) (float64 .max)) -}}
+{{- fail (printf "coreConfig.%s must be at most %d, got %v" .path (int .max) $value) -}}
+{{- end -}}
+{{- int64 $value -}}
+{{- end -}}
+
+{{/* true or false, or the render fails with the value's path. */}}
+{{- define "takserver.coreConfig.bool" -}}
+{{- if not (kindIs "bool" .value) -}}
+{{- fail (printf "coreConfig.%s must be true or false, got %q" .path (toString .value)) -}}
+{{- end -}}
+{{- .value -}}
+{{- end -}}
+
 {{- define "takserver.coreConfig.submission" -}}
 {{- with .Values.coreConfig.submission -}}
-{{ "\t" }}<submission ignoreStaleMessages="{{ .ignoreStaleMessages | toString | html }}" validateXml="{{ .validateXml | toString | html }}"/>
+{{ "\t" }}<submission ignoreStaleMessages="{{ include "takserver.coreConfig.bool" (dict "path" "submission.ignoreStaleMessages" "value" .ignoreStaleMessages) }}" validateXml="{{ include "takserver.coreConfig.bool" (dict "path" "submission.validateXml" "value" .validateXml) }}"/>
 {{- end -}}
 {{- end -}}
 
 {{- define "takserver.coreConfig.subscription" -}}
-{{ "\t" }}<subscription reloadPersistent="{{ .Values.coreConfig.subscription.reloadPersistent | toString | html }}">
+{{ "\t" }}<subscription reloadPersistent="{{ include "takserver.coreConfig.bool" (dict "path" "subscription.reloadPersistent" "value" .Values.coreConfig.subscription.reloadPersistent) }}">
 {{- end -}}
 
 {{- define "takserver.coreConfig.repository" -}}
 {{- with .Values.coreConfig.repository -}}
-{{ "\t" }}<repository enable="true" numDbConnections="{{ int .numDbConnections }}" primaryKeyBatchSize="{{ int .primaryKeyBatchSize }}" insertionBatchSize="{{ int .insertionBatchSize }}">
+{{ "\t" }}<repository enable="true" numDbConnections="{{ include "takserver.coreConfig.int" (dict "path" "repository.numDbConnections" "value" .numDbConnections "min" 1) }}" primaryKeyBatchSize="{{ include "takserver.coreConfig.int" (dict "path" "repository.primaryKeyBatchSize" "value" .primaryKeyBatchSize "min" 1) }}" insertionBatchSize="{{ include "takserver.coreConfig.int" (dict "path" "repository.insertionBatchSize" "value" .insertionBatchSize "min" 1) }}">
 {{- end -}}
 {{- end -}}
 
+{{/*
+connectionPoolAutoSize and numDbConnections stay as fixed text. TAK Server
+5.7-RELEASE-14 does not read either attribute on <repeater>: its schema does
+not define them and its loader drops them. They are kept so the rendered file
+is unchanged, and are not values because they would do nothing.
+*/}}
 {{- define "takserver.coreConfig.repeater" -}}
 {{- with .Values.coreConfig.repeater -}}
-{{ "\t" }}<repeater connectionPoolAutoSize="false" enable="{{ .enabled | toString | html }}" numDbConnections="{{ int .numDbConnections }}" periodMillis="{{ int .periodMillis }}" staleDelayMillis="{{ int .staleDelayMillis }}">
+{{ "\t" }}<repeater connectionPoolAutoSize="false" enable="{{ include "takserver.coreConfig.bool" (dict "path" "repeater.enabled" "value" .enabled) }}" numDbConnections="400" periodMillis="{{ include "takserver.coreConfig.int" (dict "path" "repeater.periodMillis" "value" .periodMillis "min" 1) }}" staleDelayMillis="{{ include "takserver.coreConfig.int" (dict "path" "repeater.staleDelayMillis" "value" .staleDelayMillis "min" 1) }}">
 {{- end -}}
 {{- end -}}
 
 {{- define "takserver.coreConfig.dissemination" -}}
 {{- with .Values.coreConfig.dissemination -}}
-{{ "\t" }}<dissemination smartRetry="{{ .smartRetry | toString | html }}" enabled="{{ .enabled | toString | html }}"/>
+{{ "\t" }}<dissemination smartRetry="{{ include "takserver.coreConfig.bool" (dict "path" "dissemination.smartRetry" "value" .smartRetry) }}" enabled="{{ include "takserver.coreConfig.bool" (dict "path" "dissemination.enabled" "value" .enabled) }}"/>
 {{- end -}}
 {{- end -}}
 
 {{- define "takserver.coreConfig.buffer" -}}
 {{- with .Values.coreConfig.buffer -}}
-{{ "\t\t" }}<latestSA enable="{{ .latestSA | toString | html }}" />
-{{ "\t\t" }}<queue missionUidLimit="{{ int .missionUidLimit }}" missionContentLimit="{{ int .missionContentLimit }}" />
+{{ "\t\t" }}<latestSA enable="{{ include "takserver.coreConfig.bool" (dict "path" "buffer.latestSA" "value" .latestSA) }}" />
+{{ "\t\t" }}<queue missionUidLimit="{{ include "takserver.coreConfig.int" (dict "path" "buffer.missionUidLimit" "value" .missionUidLimit "min" 1) }}" missionContentLimit="{{ include "takserver.coreConfig.int" (dict "path" "buffer.missionContentLimit" "value" .missionContentLimit "min" 1) }}" />
 {{- end -}}
 {{- end -}}
 
@@ -132,12 +168,12 @@ always written.
 {{- end -}}
 
 {{- define "takserver.coreConfig.validityDays" -}}
-{{ "\t\t\t" }}validityDays="{{ int .Values.coreConfig.certificateSigning.validityDays }}"
+{{ "\t\t\t" }}validityDays="{{ include "takserver.coreConfig.int" (dict "path" "certificateSigning.validityDays" "value" .Values.coreConfig.certificateSigning.validityDays "min" 1) }}"
 {{- end -}}
 
 {{- define "takserver.coreConfig.federation" -}}
 {{- with .Values.coreConfig.federation -}}
-{{ "\t" }}<federation allowFederatedDelete="{{ .allowFederatedDelete | toString | html }}" allowMissionFederation="{{ .allowMissionFederation | toString | html }}" enableFederation="{{ .enabled | toString | html }}">
+{{ "\t" }}<federation allowFederatedDelete="{{ include "takserver.coreConfig.bool" (dict "path" "federation.allowFederatedDelete" "value" .allowFederatedDelete) }}" allowMissionFederation="{{ include "takserver.coreConfig.bool" (dict "path" "federation.allowMissionFederation" "value" .allowMissionFederation) }}" enableFederation="{{ include "takserver.coreConfig.bool" (dict "path" "federation.enabled" "value" .enabled) }}">
 {{- end -}}
 {{- end -}}
 
@@ -147,7 +183,7 @@ them. Only whether each protocol is served is a value.
 */}}
 {{- define "takserver.coreConfig.federationServer" -}}
 {{- with .Values.coreConfig.federation -}}
-{{ "\t" }}  <federation-server port="9000" v1enabled="{{ .v1Enabled | toString | html }}" v2port="9001" v2enabled="{{ .v2Enabled | toString | html }}">
+{{ "\t" }}  <federation-server port="9000" v1enabled="{{ include "takserver.coreConfig.bool" (dict "path" "federation.v1Enabled" "value" .v1Enabled) }}" v2port="9001" v2enabled="{{ include "takserver.coreConfig.bool" (dict "path" "federation.v2Enabled" "value" .v2Enabled) }}">
 {{- end -}}
 {{- end -}}
 
@@ -162,14 +198,14 @@ federateCA. A fingerprint is the CA certificate's SHA-256 in the form
 {{- with .Values.coreConfig.federation -}}
 {{- range .outgoing }}
 {{- if not (and .name .address .port) }}{{ fail "coreConfig.federation.outgoing entries need name, address and port" }}{{ end }}
-{{ "\t" }}  <federation-outgoing displayName="{{ .name | toString | html }}" address="{{ .address | toString | html }}" port="{{ int .port }}" enabled="{{ if hasKey . "enabled" }}{{ .enabled | toString | html }}{{ else }}true{{ end }}" protocolVersion="{{ int (default 2 .protocolVersion) }}" reconnectInterval="{{ int (default 30 .reconnectInterval) }}"/>
+{{ "\t" }}  <federation-outgoing displayName="{{ .name | toString | html }}" address="{{ .address | toString | html }}" port="{{ include "takserver.coreConfig.int" (dict "path" "federation.outgoing[].port" "value" .port "min" 1 "max" 65535) }}" enabled="{{ if hasKey . "enabled" }}{{ include "takserver.coreConfig.bool" (dict "path" "federation.outgoing[].enabled" "value" .enabled) }}{{ else }}true{{ end }}" protocolVersion="{{ include "takserver.coreConfig.int" (dict "path" "federation.outgoing[].protocolVersion" "value" (default 2 .protocolVersion) "min" 1 "max" 2) }}" reconnectInterval="{{ include "takserver.coreConfig.int" (dict "path" "federation.outgoing[].reconnectInterval" "value" (default 30 .reconnectInterval) "min" 1) }}"/>
 {{- end }}
 {{- if .federateCAs }}
 {{ "\t" }}  <fileFilter/>
 {{- end }}
 {{- range .federateCAs }}
 {{- if not (regexMatch "^([0-9A-F]{2}:){31}[0-9A-F]{2}$" (toString .fingerprint)) }}{{ fail "coreConfig.federation.federateCAs fingerprint must be an upper-case, colon-separated SHA-256" }}{{ end }}
-{{ "\t" }}  <federateCA fingerprint="{{ .fingerprint }}" maxHops="{{ int (default -1 .maxHops) }}">
+{{ "\t" }}  <federateCA fingerprint="{{ .fingerprint }}" maxHops="{{ include "takserver.coreConfig.int" (dict "path" "federation.federateCAs[].maxHops" "value" (default -1 .maxHops) "min" -1) }}">
 {{- range .inboundGroups }}
 {{ "\t" }}    <inboundGroup>{{ . | toString | html }}</inboundGroup>
 {{- end }}
