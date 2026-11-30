@@ -126,5 +126,5 @@ TAK_RECORD_REQUESTS=/tmp/requests.txt pnpm exec playwright test \
 python3 crud/scripts/report-api-coverage.py crud/openapi/5.7-release-14.json /tmp/requests.txt
 ```
 
-On a standalone 5.7-RELEASE-14 server the journeys call 310 of 393 operations. The report lists the rest by path. `--min PERCENT` makes it fail below a floor.
+On a standalone 5.7-RELEASE-14 server the journeys call 349 of 393 operations. The report lists the rest by path. `--min PERCENT` makes it fail below a floor.
 

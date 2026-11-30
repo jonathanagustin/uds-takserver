@@ -10,6 +10,7 @@ Run the suite with TAK_RECORD_REQUESTS=<file>, then:
 A request counts for an operation when its method matches and its path matches
 the operation's template, with each {parameter} standing for one path segment.
 A literal segment wins over a parameter, as it does in the server's routing.
+Templates of identical shape are counted together.
 """
 import collections
 import json
@@ -48,11 +49,17 @@ def main() -> int:
         method, _, path = line.strip().partition(" ")
         if not path:
             continue
+        # Two templates can have the same shape and differ only in what they
+        # call the parameter. The server cannot tell them apart either, so a
+        # request counts for every template of the first shape it matches.
+        shape = None
         for template, pattern, _count in by_method.get(method, []):
+            if shape is not None and pattern.pattern != shape:
+                continue
             if pattern.match(path):
                 called.add((method, template))
-                break
-        else:
+                shape = pattern.pattern
+        if shape is None:
             unmatched[f"{method} {path}"] += 1
 
     by_tag = collections.defaultdict(lambda: [0, 0])

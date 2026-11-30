@@ -233,11 +233,12 @@ test.describe.serial('Runtime switches round-trip @api @config @switches', () =>
     const active = async () => data<Record<string, number>>(await api.get('/Marti/api/qos/ratelimit/dos/active'));
     try {
       expect((await api.put('/Marti/api/qos/dos/enable', true)).status()).toBe(200);
-      expect(Object.keys(await active())).not.toContain('-1');
+      // The active limit follows the switch a moment later.
+      await expect.poll(async () => Object.keys(await active()), { timeout: 15_000 }).not.toContain('-1');
     } finally {
       expect((await api.put('/Marti/api/qos/dos/enable', false)).status()).toBe(200);
     }
-    expect(await active()).toEqual({ '-1': -1 });
+    await expect.poll(active, { timeout: 15_000 }).toEqual({ '-1': -1 });
   });
 
   test('the read limiter can be enabled and disabled', async ({ api }) => {
