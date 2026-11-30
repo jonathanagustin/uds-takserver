@@ -79,15 +79,17 @@ k -n "${namespace}" port-forward svc/federation-hub 19100:9100 >/dev/null 2>&1 &
 forward=$!
 broker=""
 for _ in $(seq 1 30); do
-  broker="$(curl -s --noproxy '*' --max-time 5 --cacert "${work}/ca.pem" --cert "${work}/admin.pem" \
+  broker="$(curl --fail -s --noproxy '*' --max-time 5 --cacert "${work}/ca.pem" --cert "${work}/admin.pem" \
     --key "${work}/admin.key" https://localhost:19100/api/getBrokerConfig || true)"
   [[ "${broker}" == \{* ]] && break
   sleep 2
 done
 [[ "${broker}" == \{* ]] || { echo "the admin API did not return the broker configuration: ${broker:0:200}" >&2; exit 1; }
-python3 - <<PY
+python3 - "${broker}" <<'PY'
 import json
-config = json.loads('''${broker}''')
+import sys
+
+config = json.loads(sys.argv[1])
 assert config.get("v2Enabled") is True and config.get("v1Enabled") is False, config
 print("PASS the hub reports v2 on and v1 off, the chart's defaults")
 PY
