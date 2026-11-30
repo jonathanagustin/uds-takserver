@@ -41,7 +41,10 @@ on the dates below as follows:
   build pins there (Tomcat, Netty, Jackson, Spring Framework, Spring Security,
   Spring LDAP, Spring Retry, the PostgreSQL driver, Logback, Log4j API,
   Commons Lang and JSON-java) to a later release that fixes published
-  vulnerabilities. It changes no source code.
+  vulnerabilities. It also changes
+  `src/takserver-core/src/test/java/tak/server/KMLMissionServletTests.java`,
+  a unit test, so the test sets its servlet's fields itself; Mockito can no
+  longer do so with the newer Tomcat. It changes no server code.
 - The image adds `api-readiness.sh`, a Prometheus JMX exporter and its
   configuration, a seed `UserAuthenticationFile.xml`, and
   `publish-cert-configmap.sh`. It does not change other upstream files.

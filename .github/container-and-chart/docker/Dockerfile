@@ -85,8 +85,16 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/mission-route-path
 # 5.7-RELEASE-14 pins library versions in src/gradle.properties that have
 # published fixes for vulnerabilities the image scan reports. The patch moves
 # thirteen of those pins to a later release, eleven of them on the same
-# major.minor line (for example Tomcat 10.1.52 to 10.1.62). It changes version
-# numbers in that one file and nothing else. tests/test_dependency_security_patch.py holds the list.
+# major.minor line (for example Tomcat 10.1.52 to 10.1.62).
+# tests/test_dependency_security_patch.py holds the list.
+#
+# Netty stops at 4.1.136: takserver-fig-core carries its own copies of three
+# io.netty.handler.ssl classes, and they do not compile against 4.1.137.
+#
+# The patch also changes one unit test, KMLMissionServletTests, which this
+# build runs. Tomcat 10.1.54 gave HttpServlet a field of type Object, and
+# Mockito's @InjectMocks can no longer choose a mock for the servlet. The test
+# now sets the same fields by type itself. No server code changes.
 COPY dependency-security-updates.patch /tmp/dependency-security-updates.patch
 RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/dependency-security-updates.patch \
     && git -C /src -c apply.whitespace=nowarn apply /tmp/dependency-security-updates.patch \
@@ -94,6 +102,7 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/dependency-securit
     && test "$changed_paths" = "$(printf '%s\n' \
         src/gradle.properties \
         src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java \
+        src/takserver-core/src/test/java/tak/server/KMLMissionServletTests.java \
         src/takserver-core/takserver-war/src/main/java/com/bbn/marti/sync/api/MissionApi.java)"
 
 WORKDIR /src/src

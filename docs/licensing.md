@@ -59,7 +59,7 @@ licenses apply to you. In particular:
   `.github/container-and-chart/`. The TAK image build applies three patches to
   the TAK Server source: `cacheconfig-listener.patch`,
   `mission-route-paths.patch`, and `dependency-security-updates.patch`, which
-  only raises library versions.
+  raises library versions and adjusts one unit test to match.
 - CloudTAK is under the AGPL-3.0, which also covers offering a modified version
   to users over a network. This package replaces CloudTAK's start script, adds
   sign-in, bootstrap, and basemap scripts next to it, and patches one
