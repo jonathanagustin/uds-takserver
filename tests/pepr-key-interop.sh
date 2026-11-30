@@ -10,7 +10,8 @@
 # reads that key in the Pepr controller, whose Node runtime links a different
 # OpenSSL. This runs both ends with the two real images (ADR 27, issue #852):
 #
-# 1. In the config image: make a CA, normalize its key.
+# 1. In the config image: make a CA, normalize its key with the script in this
+#    checkout (or the image's own copy, with PEPR_KEY_INTEROP_SCRIPT=image).
 # 2. In the Pepr controller image: load the key with the operator's own
 #    loadCa and issue a certificate with it.
 # 3. Controls: a wrong passphrase is refused, and the same key encrypted with
@@ -33,20 +34,39 @@ mkdir -p "${work}/out" "${work}/legacy"
 chmod 0777 "${work}/out"
 ca_pass="interop-$(openssl rand -hex 8)"
 
-echo "== config image: ${config_image}"
-docker run --rm --entrypoint bash -v "${work}/out:/out" -e "CAPASS=${ca_pass}" -e "PASS=leaf-${ca_pass}" \
+# The normalization under test is the one in this checkout, mounted over the
+# image's copy, so a change to the script is tested before an image carries
+# it. PEPR_KEY_INTEROP_SCRIPT=image tests the copy the image shipped with.
+script_source="${PEPR_KEY_INTEROP_SCRIPT:-checkout}"
+script_mount=()
+case "${script_source}" in
+  checkout) script_mount=(-v "${root}/.github/container-and-chart/docker/publish-cert-configmap.sh:/candidate/publish-cert-configmap.sh:ro") ;;
+  image) ;;
+  *) echo "PEPR_KEY_INTEROP_SCRIPT must be checkout or image" >&2; exit 2 ;;
+esac
+
+echo "== config image: ${config_image} (normalization from the ${script_source})"
+docker run --rm --entrypoint bash -v "${work}/out:/out" "${script_mount[@]}" -e "CAPASS=${ca_pass}" -e "PASS=leaf-${ca_pass}" \
   -e STATE=XX -e CITY=XX -e ORGANIZATIONAL_UNIT=UDS "${config_image}" -c '
     set -euo pipefail
     openssl version
     cp -r /opt/tak/certs /tmp/certs
     cd /tmp/certs
     ./makeRootCa.sh --ca-name interop-ca >/dev/null 2>&1
-    PUBLISH_CERT_SOURCE_ONLY=1 . ./publish-cert-configmap.sh
+    script=./publish-cert-configmap.sh
+    [[ -f /candidate/publish-cert-configmap.sh ]] && script=/candidate/publish-cert-configmap.sh
+    sha256sum "${script}"
+    PUBLISH_CERT_SOURCE_ONLY=1 . "${script}"
     normalize_generated_private_keys files
     openssl asn1parse -in files/ca-do-not-share.key | grep -E "PBES2|hmacWithSHA256|aes-256-cbc" | sed "s/.*:/normalized key uses /"
     cp files/ca-do-not-share.key files/ca.pem /out/
     chmod 0644 /out/*
-  ' 2> >(grep -v setlocale >&2)
+  ' 2> >(grep -v setlocale >&2) | tee "${work}/config.out"
+if [[ "${script_source}" == checkout ]]; then
+  want="$(sha256sum "${root}/.github/container-and-chart/docker/publish-cert-configmap.sh" | cut -d' ' -f1)"
+  grep -q "^${want}  /candidate/publish-cert-configmap.sh$" "${work}/config.out" \
+    || { echo "the config image did not run the checkout's normalization script" >&2; exit 1; }
+fi
 for want in PBES2 hmacWithSHA256 aes-256-cbc; do
   openssl asn1parse -in "${work}/out/ca-do-not-share.key" | grep -q ":${want}$" \
     || { echo "the normalized key does not use ${want}" >&2; exit 1; }
