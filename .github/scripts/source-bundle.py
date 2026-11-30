@@ -61,8 +61,20 @@ def archive(path, name, destination):
             'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}
 
 
-def build(root, output, version, repository):
+def component_names():
+    return ['uds-takserver'] + [path.split('/', 1)[1] for path in SUBMODULES]
+
+
+def asset_names(version):
+    """Every file a complete bundle has. The manifest is last: it is uploaded
+    last, so a release that has it has the archives too."""
     require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?', version), 'invalid version')
+    return ([f'takserver-{version}-source-{name}.tar.gz' for name in component_names()]
+            + [f'takserver-{version}-source-manifest.json'])
+
+
+def build(root, output, version, repository):
+    names = asset_names(version)
     root, output = Path(root), Path(output)
     output.mkdir(parents=True, exist_ok=True)
     urls = submodule_urls(root)
@@ -79,7 +91,8 @@ def build(root, output, version, repository):
             entry['note'] = LFS_NOTE
         entries.append(entry)
     manifest = {'schema': 1, 'release': 'v' + version, 'repository': repository, 'components': entries}
-    target = output / f'takserver-{version}-source-manifest.json'
+    target = output / names[-1]
+    require([entry['file'] for entry in entries] == names[:-1], 'archive names do not match the expected set')
     target.write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8')
     return manifest
 
@@ -92,13 +105,20 @@ def require(condition, message):
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--root', default='.')
-    parser.add_argument('--output', required=True)
+    parser.add_argument('--output')
+    parser.add_argument('--print-assets', action='store_true',
+                        help='print the file names of a complete bundle, manifest last, and stop')
     parser.add_argument('--version', required=True, help='release version without the leading v')
     parser.add_argument('--repository', default='https://github.com/jonathanagustin/uds-takserver')
     options = parser.parse_args(arguments)
+    if options.print_assets:
+        print('\n'.join(asset_names(options.version)))
+        return 0
+    require(options.output, '--output is required')
     manifest = build(options.root, options.output, options.version, options.repository)
     for entry in manifest['components']:
         print(f"{entry['file']}  {entry['commit'][:12]}  {entry['bytes']} bytes")
+    return 0
 
 
 if __name__ == '__main__':

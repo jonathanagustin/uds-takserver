@@ -98,6 +98,13 @@ class SourceBundleTests(unittest.TestCase):
         second = {entry["file"]: entry["sha256"] for entry in self.build()["components"]}
         self.assertEqual(first, second)
 
+    def test_asset_names_end_with_the_manifest(self):
+        names = bundle.asset_names("1.2.3")
+        self.assertEqual(names[-1], "takserver-1.2.3-source-manifest.json")
+        self.assertEqual(len(names), len(bundle.SUBMODULES) + 2)
+        self.build()
+        self.assertEqual(sorted(names), sorted(path.name for path in self.output.iterdir()))
+
     def test_a_missing_submodule_checkout_stops_the_build(self):
         shutil.rmtree(self.root / "upstream/cloudtak")
         with self.assertRaisesRegex(SystemExit, "upstream/cloudtak is not checked out"):
@@ -123,6 +130,20 @@ class WorkflowTests(unittest.TestCase):
         # workflow must not be a job of it.
         release = (ROOT / ".github/workflows/release-please.yaml").read_text(encoding="utf-8")
         self.assertNotIn("source-bundle", release)
+
+    def test_one_lock_covers_manual_and_automatic_runs(self):
+        self.assertEqual(self.workflow["concurrency"], {"group": "source-bundle", "cancel-in-progress": False})
+
+    def test_skip_needs_every_asset_and_upload_ends_with_the_manifest(self):
+        steps = {step["name"]: step for step in self.workflow["jobs"]["bundle"]["steps"]}
+        find = steps["Find the release"]["run"]
+        self.assertIn("--print-assets", find)
+        self.assertIn('grep -qxF "${name}" <<< "${present}" || build=true', find)
+        upload = steps["Attach the archives to the release"]["run"]
+        self.assertIn("--print-assets", upload)
+        self.assertNotIn("/source/*", upload)
+        names = [step["name"] for step in self.workflow["jobs"]["bundle"]["steps"]]
+        self.assertLess(names.index("Check out the bundle script"), names.index("Find the release"))
 
     def test_lfs_objects_are_not_fetched(self):
         self.assertIn("GIT_LFS_SKIP_SMUDGE: \"1\"", self.text)

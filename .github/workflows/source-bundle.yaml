@@ -25,8 +25,10 @@ on:
 permissions:
   contents: read
 
+# One lock for every run. A manual run and an automatic run can target the same
+# release, and two publishers must not upload to it at once.
 concurrency:
-  group: source-bundle-${{ inputs.tag || 'latest' }}
+  group: source-bundle
   cancel-in-progress: false
 
 jobs:
@@ -38,6 +40,14 @@ jobs:
       # Upload the archives to the release.
       contents: write
     steps:
+      # The script comes from the default branch, so a release made before the
+      # script existed can still get a bundle.
+      - name: Check out the bundle script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          persist-credentials: false
+
       - name: Find the release
         id: release
         env:
@@ -53,25 +63,20 @@ jobs:
             echo "Not a release tag: ${tag}" >&2
             exit 1
           fi
-          manifest="takserver-${tag#v}-source-manifest.json"
-          names="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
-          # A push to main that made no release finds the latest release
-          # already has its bundle. A manual run always rebuilds.
-          if [[ -z "${INPUT_TAG:-}" ]] && grep -qxF "${manifest}" <<< "${names}"; then
-            echo "build=false" >> "${GITHUB_OUTPUT}"
-          else
-            echo "build=true" >> "${GITHUB_OUTPUT}"
+          expected="$(python3 tooling/.github/scripts/source-bundle.py --print-assets --version "${tag#v}")"
+          present="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
+          # Skip only when every file of the bundle is on the release. A push
+          # to main that made no release finds the latest release complete. A
+          # partial upload is rebuilt. A manual run always rebuilds.
+          build=false
+          while IFS= read -r name; do
+            grep -qxF "${name}" <<< "${present}" || build=true
+          done <<< "${expected}"
+          if [[ -n "${INPUT_TAG:-}" ]]; then
+            build=true
           fi
+          echo "build=${build}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-
-      # The script comes from the default branch, so a release made before the
-      # script existed can still get a bundle.
-      - name: Check out the bundle script
-        if: steps.release.outputs.build == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: tooling
-          persist-credentials: false
 
       - name: Check out the release
         if: steps.release.outputs.build == 'true'
@@ -108,5 +113,10 @@ jobs:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
-          gh release upload "${RELEASE_TAG}" "${RUNNER_TEMP}"/source/* \
-            --clobber --repo "${GITHUB_REPOSITORY}"
+          # Archives first and the manifest last, one file per call, so a
+          # release that has the manifest has every archive.
+          python3 tooling/.github/scripts/source-bundle.py --print-assets --version "${RELEASE_TAG#v}" |
+            while IFS= read -r name; do
+              gh release upload "${RELEASE_TAG}" "${RUNNER_TEMP}/source/${name}" \
+                --clobber --repo "${GITHUB_REPOSITORY}"
+            done
