@@ -6,13 +6,24 @@
   <a href="https://github.com/jonathanagustin/uds-takserver/blob/main/LICENSE"><img src="docs-site/public/badges/license.svg" alt="License: GPL-3.0-only"></a>
 </p>
 
-# TAK Server on UDS
+<!-- github-only:start -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/tak-on-uds-dark.svg">
+    <img src="assets/tak-on-uds-light.svg" alt="TAK Server on UDS" width="440" height="110">
+  </picture>
+</p>
+<!-- github-only:end -->
 
-**Share a map between TAK devices and web browsers.**
-
-[Watch the demo](https://jonathanagustin.github.io/uds-takserver/#ui-preview) | [Get started](https://jonathanagustin.github.io/uds-takserver/getting-started/) | [Latest release](https://github.com/jonathanagustin/uds-takserver/releases/latest)
+<!-- github-only:start -->
+<p align="center">
+  <a href="https://jonathanagustin.github.io/uds-takserver/">Read the documentation</a> |
+  <a href="https://jonathanagustin.github.io/uds-takserver/#ui-preview">Watch the overview trailer</a>
+</p>
 
 https://github.com/user-attachments/assets/0643628a-e255-4ca2-8f91-9e6eb42a719b
+
+<!-- github-only:end -->
 
 TAK Server on [Defense Unicorns’ Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/) brings applications, identity, networking, security, and operations together in one integrated environment. [TAK Server](https://github.com/TAK-Product-Center/Server) provides the services that connect Team Awareness Kit (TAK) clients and exchange data. Deploying it on a shared platform also requires identity integration, client certificates, gateways, network rules, databases, and an upgrade process. Adding [CloudTAK](https://github.com/dfpc-coe/CloudTAK) introduces a browser application and its own database. Those pieces need to work together and stay aligned as the deployment changes.
 
