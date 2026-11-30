@@ -1444,7 +1444,13 @@ class DockerRegistry:
                 raise CacheError('docker import failed (%s): %s'
                                  % (code, errors.read().decode('utf-8', 'replace').strip()[-400:]))
         try:
-            self._run('push', '-q', ref)
+            try:
+                self._run('push', '-q', ref)
+            except CacheError as error:
+                if not str(error).lower().startswith('docker push failed: unknown blob'):
+                    raise
+                time.sleep(2)
+                self._run('push', '-q', ref)
         finally:
             self._run('rmi', ref, check=False)
 
