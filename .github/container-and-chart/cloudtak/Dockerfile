@@ -52,12 +52,23 @@ FROM dhi.io/nginx:1-alpine3.24-dev@sha256:4977565630ae9da307e79bf6670dfec29ce1d3
 # The hardened image's nginx user is uid 65532. The chart, the tests and
 # existing volumes all use uid 101, the nginx uid of the Docker Hub image, so
 # that uid keeps a passwd entry here.
+#
+# The hardened image has no /etc/alpine-release. node-gyp-build decides between
+# a package's glibc and musl prebuilds by whether that file exists, so without
+# it @datadog/pprof loads its glibc build and the API exits at startup with a
+# relocation error (arm64: ld-linux-aarch64.so.1 not found). The file is what
+# the Docker Hub Alpine images carry.
 # hadolint ignore=DL3018
 RUN apk add --no-cache bash nodejs-current openssl \
  && addgroup -g 101 -S cloudtak \
- && adduser -u 101 -S -D -H -h /tmp -G cloudtak cloudtak
+ && adduser -u 101 -S -D -H -h /tmp -G cloudtak cloudtak \
+ && if [ ! -f /etc/alpine-release ]; then printf '3.24\n' > /etc/alpine-release; fi
 COPY --from=built /home/etl/api /home/etl/api
 COPY --from=cloudtak-upstream /home/etl/app/dist /home/etl/app/dist
+# Fail the build if a native module cannot load on this base. These two ship
+# prebuilt binaries and pick one by C library, which is what broke above. The
+# check runs on the build platform, so each architecture checks its own.
+RUN node -e "const m = '/home/etl/api/node_modules/'; require(m + '@datadog/pprof'); require(m + 'sharp')"
 # node-tak 12.31.1 (CloudTAK v13.112.3's lock) drops the TLS error listener
 # if 'end' arrives first. Fail the build if that handler is not the expected one.
 COPY patch-node-tak.mjs /tmp/patch-node-tak.mjs

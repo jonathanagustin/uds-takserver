@@ -31,6 +31,15 @@ class CloudtakRuntimeBaseTests(unittest.TestCase):
         chart = (ROOT / "charts/cloudtak/templates/cloudtak.yaml").read_text(encoding="utf-8")
         self.assertIn("runAsUser: 101", chart)
 
+    def test_native_modules_can_tell_the_base_is_alpine(self):
+        # node-gyp-build picks a musl prebuild only when /etc/alpine-release
+        # exists. The hardened image lacks it, and the first install test
+        # crash-looped on @datadog/pprof's glibc build.
+        self.assertIn("/etc/alpine-release", self.dockerfile)
+        final = self.dockerfile.split("FROM dhi.io/nginx", 1)[1]
+        self.assertIn("require(m + '@datadog/pprof'); require(m + 'sharp')", final)
+        self.assertLess(final.index("alpine-release; fi"), final.index("require(m + '@datadog/pprof')"))
+
     def test_each_workflow_that_builds_the_image_logs_in_to_dhi_first(self):
         builds = {
             ".github/workflows/test.yaml": "cloudtak/build.sh --if-changed",
