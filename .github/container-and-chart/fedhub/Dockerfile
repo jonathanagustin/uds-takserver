@@ -33,7 +33,7 @@ RUN apt-get update \
         findutils \
         git \
         patch \
-        python3-minimal \
+        python3 \
         unzip \
     && rm -rf /var/lib/apt/lists/*
 
