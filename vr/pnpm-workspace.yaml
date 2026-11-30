@@ -1,0 +1,4 @@
+# esbuild works without its install script: the platform binary is a
+# dependency of its own. Declared so an install does not stop on it.
+allowBuilds:
+  esbuild: false
