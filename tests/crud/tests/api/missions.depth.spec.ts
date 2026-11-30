@@ -243,11 +243,23 @@ test.describe.serial('Mission depth journey @api @crud @missions', () => {
     };
     if (await clusterMode(api)) {
       // On the deployed package the copy still had no content after 20
-      // seconds. Why is not established: the copy reads the source mission
-      // through the mission cache and swallows any failure. Recorded here, not
-      // endorsed.
+      // seconds, and the source does not say why: the content step uses the
+      // creator only as a label and has no cluster branch. Two causes fit.
+      // Either the copy loop had nothing to copy, because the source mission
+      // came from the distributed cache without its internal content set, or
+      // the rows were written and the read is stale. The copy's change log is
+      // read from the database, so it tells them apart: an ADD_CONTENT entry
+      // means the rows exist. Recorded here, not endorsed.
       expect([[], [hash]]).toContainEqual(await copied());
-      test.info().annotations.push({ type: 'cluster-mode', description: `copy contents: ${JSON.stringify(await copied())}` });
+      const copyChanges = (
+        await body<{ type: string }[]>(await api.get(`/Marti/api/missions/${copyName}/changes`))
+      ).map(c => c.type);
+      const evidence =
+        `mission copy in cluster mode: contents=${JSON.stringify(await copied())} ` +
+        `changes=${JSON.stringify(copyChanges)} ` +
+        `(${copyChanges.includes('ADD_CONTENT') ? 'rows written, read is stale' : 'content rows never written'})`;
+      test.info().annotations.push({ type: 'cluster-mode', description: evidence });
+      console.log(evidence);
       return;
     }
     await expect.poll(copied, { timeout: 20_000 }).toEqual([hash]);
