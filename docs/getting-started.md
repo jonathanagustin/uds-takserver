@@ -7,7 +7,7 @@
 </p>
 
 Use this guide to install TAK Server and CloudTAK on
-[Defense Unicorns’ Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/).
+Defense Unicorns’ [Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/).
 
 - [Deploy a signed release](#deploy-a-release) if you already have a UDS Core cluster.
 - [Try it locally](#quick-start) to create a test cluster and sign in.
