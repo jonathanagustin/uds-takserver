@@ -128,9 +128,10 @@ this package builds are later ones.
 
 ECCN is an Export Control Classification Number. The listing describes TAK
 Server Core as software that "employs third-party software to perform standard
-commercial encryption following commercial standards". TAK Server and ATAK-CIV
-therefore have different classifications, and the package as a whole is not
-EAR99. The listing has no entry for CloudTAK. Find the listing under Commodity
+commercial encryption following commercial standards". The listed versions received
+different determinations. These entries do not establish an export
+classification for the software versions built here or for this package. The
+listing has no entry for CloudTAK. Find the listing under Commodity
 Jurisdictions, CJ Final Determinations, on the
 [Directorate of Defense Trade Controls site](https://www.pmddtc.state.gov/).
 
