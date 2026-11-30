@@ -30,11 +30,15 @@ runs:
         release="https://github.com/defenseunicorns/uds-cli/releases/download/${UDS_VERSION}"
         directory="$(mktemp -d "${RUNNER_TEMP}/uds-cli.XXXXXX")"
         trap 'if [[ $? -ne 0 ]]; then rm -rf "${directory}"; fi' EXIT
+        # --retry alone only retries a short list of status codes. The release
+        # download has failed jobs with a status outside that list (618), so
+        # every failure is retried. The checksum below still decides whether
+        # what arrived is the release.
         download() {
           curl --fail --silent --show-error --location \
             --proto '=https' --proto-redir '=https' \
             --connect-timeout 10 --max-time 45 \
-            --retry 4 --retry-delay 3 --retry-max-time 90 --retry-connrefused \
+            --retry 4 --retry-delay 3 --retry-max-time 90 --retry-all-errors \
             --output "$2" "$1"
         }
         download "${release}/checksums.txt" "${directory}/checksums.txt"
