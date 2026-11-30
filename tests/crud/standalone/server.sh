@@ -74,6 +74,9 @@ build() {
       git init -q /src && git -C /src add -f -A
       git -C /src -c user.name=build -c user.email=build@localhost commit -q -m "TAK Server ${RELEASE} (${SHA})"
       git -C /src -c user.name=build -c user.email=build@localhost tag -a -m "${RELEASE}" "${RELEASE}"
+      # npm runs scripts as the project directory owner when invoked as root.
+      # Match Gradle ownership so React can clear its generated build directory.
+      chown -R "$(id -u):$(id -g)" takserver-tool-ui
       ./gradlew --no-daemon -x test :takserver-package:buildDocker
       cp takserver-package/build/distributions/takserver-docker-*.zip "/src/bundle.zip"
       chmod -R a+rwX /src/bundle.zip'
