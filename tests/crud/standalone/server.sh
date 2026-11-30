@@ -32,7 +32,7 @@ submodule="${root}/upstream/takserver"
 java_image="eclipse-temurin:17-jammy@sha256:96ac8197b2cbc2bb0f9fbcbf91dbb0015f43b3c76a1cb351892da12e7bb91bed"
 # The PostGIS image this package ships.
 db_image="ghcr.io/jonathanagustin/uds-takserver/postgis:18-3.6@sha256:cf3ad95f478365dbfd2c0fc6d0264853b5ae0812dce3a44f4c56f5f87bcc596a"
-network=tak-standalone
+network="tak-standalone"
 store_password=atakatak # the password in upstream's example configuration
 db_password='standalone-db-pass'
 admin_password='Standalone-Admin-2026!'
@@ -205,6 +205,8 @@ suite() {
   # A standalone server serves the whole API on 8446, so that is also the
   # route for requests with no credentials. It has no enrollment-only
   # connector, so TAK_HTTPS_URL stays unset.
+  # These variables are exported by env.sh above.
+  # shellcheck disable=SC2154
   TAK_CERT_URL="${TAK_STANDALONE_CERT_URL}" TAK_SSO_URL="${TAK_BASE_URL}" \
     TAK_CLIENT_CERT="${TAK_STANDALONE_CLIENT_CERT}" TAK_CLIENT_KEY="${TAK_STANDALONE_CLIENT_KEY}" \
     pnpm exec playwright test --config playwright.crud.config.ts --project=api || failures=$((failures + 1))
