@@ -50,31 +50,35 @@ install() {
   rm "${directory}/oras.tar.gz"
 }
 
-pull() {
+pull() (
   local home="$1" work
   : "${STORE_REF:?STORE_REF is required}"
   if [[ -d "${home}/caches" ]]; then
     echo "gradle-store: ${home} is already warm"
     return 0
   fi
-  work="$(mktemp -d)"
+  mkdir -p "${home}"
+  work="$(mktemp -d "${home}/.gradle-store.XXXXXXXX")"
+  trap 'rm -rf -- "${work}"' EXIT
   # shellcheck disable=SC2046  # plain prints one flag or nothing.
   if ! oras pull $(plain) --output "${work}" "${STORE_REF}" >/dev/null 2>"${work}/error"; then
     echo "gradle-store: no store at ${STORE_REF}; this build fetches from Maven"
-    sed 's/^/gradle-store:   /' "${work}/error" | head -n 3
-    rm -rf "${work}"
+    sed -n '1,3s/^/gradle-store:   /p' "${work}/error"
     return 0
   fi
   if [[ ! -s "${work}/${ARCHIVE}" ]]; then
     echo "gradle-store: ${STORE_REF} has no ${ARCHIVE}; this build fetches from Maven"
-    rm -rf "${work}"
     return 0
   fi
-  mkdir -p "${home}"
-  tar -xzf "${work}/${ARCHIVE}" -C "${home}"
-  rm -rf "${work}"
-  echo "gradle-store: restored ${home}/caches from ${STORE_REF}"
-}
+  mkdir "${work}/restore"
+  if ! tar -xzf "${work}/${ARCHIVE}" -C "${work}/restore" ||
+     [[ ! -d "${work}/restore/caches" || -L "${work}/restore/caches" ]] ||
+     ! mv -T -n -- "${work}/restore/caches" "${home}/caches"; then
+    echo "gradle-store: could not restore ${STORE_REF}; this build fetches from Maven"
+    return 0
+  fi
+  echo "gradle-store: cache available at ${home}/caches"
+)
 
 push() {
   local home="$1" work

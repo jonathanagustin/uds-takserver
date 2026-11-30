@@ -78,6 +78,22 @@ class GradleStoreTests(unittest.TestCase):
                           for path in (self.root / "new").rglob("*") if path.is_file())
         self.assertEqual(restored, ["caches/modules-2/files-2.1/g/a/1/a.jar"])
 
+    def test_truncated_archive_leaves_a_cold_home_for_retry(self):
+        self.assertEqual(self.run_script("push", str(self.home)).returncode, 0)
+        archive = next((self.root / "registry").rglob("gradle-caches.tar.gz"))
+        original = archive.read_bytes()
+        archive.write_bytes(original[:-8])
+        target = self.root / "new"
+        result = self.run_script("pull", str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("this build fetches from Maven", result.stdout)
+        self.assertEqual(list(target.iterdir()), [])
+
+        archive.write_bytes(original)
+        result = self.run_script("pull", str(target))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((target / "caches/modules-2/files-2.1/g/a/1/a.jar").is_file())
+
     def test_the_archive_holds_only_the_caches_directory(self):
         self.run_script("push", str(self.home))
         archive = next((self.root / "registry").rglob("gradle-caches.tar.gz"))
