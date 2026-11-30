@@ -136,6 +136,27 @@ metadata:
   labels:
     istio.io/dataplane-mode: ambient
 YAML
+# The image is in the cluster's own registry, and the Zarf agent points new
+# pods at its private-registry pull secret. A namespace made here does not
+# have that secret yet, so it is copied from the takserver namespace along
+# with any the takserver-api Deployment names.
+pull_secrets="private-registry $(k get deployment takserver-api -n takserver -o 'jsonpath={.spec.template.spec.imagePullSecrets[*].name}')"
+pull_yaml=""
+for secret in ${pull_secrets}; do
+  if ! k get secret "${secret}" -n takserver -o json >"${work}/pull.json" 2>/dev/null; then
+    continue
+  fi
+  python3 - "${work}/pull.json" "${ns}" <<'PY' | k apply -f - >/dev/null
+import json
+import sys
+
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+doc["metadata"] = {"name": doc["metadata"]["name"], "namespace": sys.argv[2]}
+json.dump(doc, sys.stdout)
+PY
+  pull_yaml="${pull_yaml}
+    - name: ${secret}"
+done
 k create secret generic input-client-cert -n "${ns}" \
   --from-file=admin.pem="${TAK_CLIENT_CERT:-${cert_dir}/admin.pem}" \
   --from-file=admin.key="${TAK_CLIENT_KEY:-${cert_dir}/admin.key}" >/dev/null
@@ -152,6 +173,7 @@ metadata:
 spec:
   automountServiceAccountToken: false
   restartPolicy: Never
+  imagePullSecrets: ${pull_yaml:-[]}
   securityContext:
     runAsNonRoot: true
     runAsUser: 1001
