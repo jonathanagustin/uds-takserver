@@ -36,16 +36,15 @@ plain() {
 install() {
   local directory="$1" arch sum
   case "$(uname -m)" in
-    x86_64) arch=amd64 ;;
-    aarch64 | arm64) arch=arm64 ;;
+    x86_64) arch=amd64; sum="${ORAS_SHA256_amd64}" ;;
+    aarch64 | arm64) arch=arm64; sum="${ORAS_SHA256_arm64}" ;;
     *) echo "gradle-store: unsupported architecture $(uname -m)" >&2; return 1 ;;
   esac
-  sum="ORAS_SHA256_${arch}"
   mkdir -p "${directory}"
   curl --fail --silent --show-error --location --retry 3 --connect-timeout 10 --max-time 120 \
     -o "${directory}/oras.tar.gz" \
     "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_${arch}.tar.gz"
-  echo "${!sum}  ${directory}/oras.tar.gz" | sha256sum -c - >/dev/null
+  echo "${sum}  ${directory}/oras.tar.gz" | sha256sum -c - >/dev/null
   tar -xzf "${directory}/oras.tar.gz" -C "${directory}" oras
   rm "${directory}/oras.tar.gz"
 }
