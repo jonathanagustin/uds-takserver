@@ -1,3 +1,6 @@
+<!-- Copyright 2026 uds-takserver authors -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # Patches to the TAK Server source
 
 The image is built from the `upstream/takserver` submodule at a pinned tag.
