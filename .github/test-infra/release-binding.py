@@ -276,7 +276,7 @@ def main():
             encoded_predicate = encode_public(generated)
             stage(args.metadata, encoded_metadata)
             stage(args.index, raw)
-            print(encoded_predicate.decode())
+            print('Release binding prepare: metadata and index staged')
             return 0
         metadata, raw = decode(read(args.metadata)), read(args.index)
         if args.mode == 'verify-live':
