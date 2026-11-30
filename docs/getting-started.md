@@ -6,11 +6,12 @@
   <a href="https://github.com/jonathanagustin/uds-takserver/blob/main/LICENSE"><img src="../docs-site/public/badges/license.svg" alt="License: GPL-3.0-only"></a>
 </p>
 
-TAK Server on [Defense Unicorns’ Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/) brings applications, identity, networking, security, and operations together in one integrated environment. [TAK Server](https://github.com/TAK-Product-Center/Server) provides the services that connect Team Awareness Kit (TAK) clients and exchange data. Deploying it on a shared platform also requires identity integration, client certificates, gateways, network rules, databases, and an upgrade process. Adding [CloudTAK](https://github.com/dfpc-coe/CloudTAK) introduces a browser application and its own database. Those pieces need to work together and stay aligned as the deployment changes.
+Use this guide to install TAK Server and CloudTAK on
+[Defense Unicorns’ Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/).
 
-This package connects TAK Server and CloudTAK to [UDS Core](https://docs.defenseunicorns.com/core/)'s Keycloak sign-in, gateways, and default-deny networking. It supplies deployment charts and configuration, uses TAK's certificate tooling at install time, and includes database backup and recovery workflows. Operators get a defined integration to deploy, test, and maintain alongside their other UDS applications.
-
-Zarf packages the application charts, container images, and deployment configuration into versioned artifacts. This repository builds the TAK, CloudTAK, and PostGIS images for amd64 and arm64, publishes signed release packages with build provenance, and includes automated installation and upgrade checks on k3d. Deploy a published package onto an existing UDS Core cluster, or use the local test environment to develop and validate changes. The operating guides cover certificates, sign-in, network access, backup and restore, resource profiles, and the optional Android ATAK test device.
+- [Deploy a signed release](#deploy-a-release) if you already have a UDS Core cluster.
+- [Try it locally](#quick-start) to create a test cluster and sign in.
+- [Watch the demos](#demo) to see deployment and a working TAK client connection.
 
 <details>
 <summary>Contents</summary>
@@ -124,7 +125,7 @@ The host needs a POSIX shell and a running container engine; see
 
 ### Deploy a release
 
-Release packages are published to `oci://ghcr.io/jonathanagustin/uds-takserver/takserver:<version>-upstream`, with one artifact per architecture. Add the package to a UDS bundle alongside UDS Core with the [`keylessVerification`](#verify-a-release) block below, or deploy it directly onto a cluster that already runs UDS Core with the passthrough gateway:
+Release packages are published to `oci://ghcr.io/jonathanagustin/uds-takserver/takserver:<version>-upstream`, with one artifact per architecture. Add the package to a UDS bundle alongside UDS Core with the [`keylessVerification`](#verify-a-release) block below. For a direct install, [verify the package first](#verify-a-release), then deploy it to a cluster that already runs UDS Core with the passthrough gateway:
 
 ```bash
 VERSION=1.4.5 # x-release-please-version
@@ -133,7 +134,14 @@ uds zarf package deploy "oci://ghcr.io/jonathanagustin/uds-takserver/takserver:$
 
 Pass `--architecture amd64` or `--architecture arm64` when the cluster architecture differs from the machine you deploy from.
 
-![TAK pods with image references rewritten to the in-cluster Zarf registry](../docs-site/public/demo/screens/zarf-registry-images.webp)
+Check that UDS finished configuring the package:
+
+```bash
+uds zarf tools kubectl get package takserver -n takserver
+```
+
+The phase should show `Ready`. If it does not, see
+[Check uptime and the UDS Portal](how-to/check-uptime-and-portal.md).
 
 ### Quick start
 
@@ -150,7 +158,7 @@ Then open `https://takserver.uds.dev/` for TAK Server and `https://map.uds.dev/`
 
 Package creation pulls the published images from GHCR and Docker Hub. You do not need to build them first. `build.sh` also checks out the TAK source submodule if you cloned without it.
 
-[![Demo clip: build the Zarf package, bundle it with UDS Core, and deploy it on a new k3d cluster](../docs-site/public/demo/demo-clip-deploy.jpg)](#deploy)
+[Watch the deployment walkthrough](#deploy).
 
 ### Upgrade from 0.6
 
@@ -284,9 +292,7 @@ cosign verify-blob demo-deploy.mp4 --bundle demo-deploy.mp4.sigstore.json \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-![uds zarf package verify accepts the release package against the release workflow's signing identity](../docs-site/public/demo/screens/release-signature-verified.webp)
-
-![gh attestation verify accepts the build provenance for the same release package](../docs-site/public/demo/screens/release-provenance-verified.webp)
+Both verification commands must succeed before you deploy. If a check fails, confirm that the package version, architecture, and signing identity match the release.
 
 ## Architecture
 
