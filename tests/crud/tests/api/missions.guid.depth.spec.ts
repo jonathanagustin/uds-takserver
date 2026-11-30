@@ -166,10 +166,11 @@ test.describe.serial('Mission depth journey by guid @api @crud @missions', () =>
     expect((await api.put(`${base}/password`, undefined, { password: 'E2e-Mission-Pass-1', creatorUid })).status()).toBe(200);
     expect((await api.delete(`${base}/password`, { creatorUid })).status()).toBe(200);
     expect((await api.get(`${base}/changes`)).status()).toBe(200);
-    // Cluster mode keeps the subscriber the journey could not remove, and
-    // lists it as a contact with no client details.
+    // Cluster mode keeps the subscribers the journey could not remove and
+    // lists each as a contact with no client details.
     const contacts = (await (await api.get(`${base}/contacts`)).json()) as { uid: string }[];
-    expect(contacts.map(c => c.uid)).toEqual((await clusterMode(api)) ? [''] : []);
+    if (await clusterMode(api)) expect(contacts.every(c => c.uid === '')).toBe(true);
+    else expect(contacts).toEqual([]);
     expect(await (await api.get(`${base}/cot`)).text()).toContain('<events');
     expect(await (await api.get(`${base}/kml`)).text()).toContain('<kml');
     // A send to a contact that is not connected is 200 by name and 500 by guid

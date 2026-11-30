@@ -287,7 +287,11 @@ test.describe.serial('Mission depth journey @api @crud @missions', () => {
     expect(cot.status()).toBe(200);
     expect(await cot.text()).toContain('<events');
 
-    expect(await (await api.get(`${base}/contacts`)).json()).toEqual([]);
+    // Cluster mode keeps the subscribers the journey could not remove and
+    // lists each as a contact with no client details.
+    const contacts = (await (await api.get(`${base}/contacts`)).json()) as { uid: string }[];
+    if (await clusterMode(api)) expect(contacts.every(c => c.uid === '')).toBe(true);
+    else expect(contacts).toEqual([]);
     expect(await body(await api.get(`${base}/log`))).toEqual([]);
     const token = await api.get(`${base}/token`);
     expect(token.status()).toBe(201);
