@@ -504,6 +504,7 @@ class SsoDiscoveryTLS(unittest.TestCase):
                     versions.append(ssl.TLSVersion.TLSv1_3)
                 for version in versions:
                     client = ssl.create_default_context(cafile=str(root / "root.pem"))
+                    client.minimum_version = ssl.TLSVersion.TLSv1_2
                     client.minimum_version = client.maximum_version = version
                     with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as raw:
                         with client.wrap_socket(raw, server_hostname="localhost") as secure:
