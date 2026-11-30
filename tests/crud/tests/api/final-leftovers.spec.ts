@@ -8,6 +8,7 @@ import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { ApiClient } from '../../src/api/ApiClient.js';
 import { FileUserApi } from '../../src/api/FileUserApi.js';
 import { PluginApi } from '../../src/api/PluginApi.js';
+import { missionRoutesPatched } from '../../src/patches.js';
 import { uniqueId } from '../../src/unique.js';
 
 const body = async <T>(response: { json(): Promise<unknown> }): Promise<T> =>
@@ -87,22 +88,65 @@ test.describe('Mission delete by guid @api @crud @missions', () => {
     expect([404, 410]).toContain((await api.get(`/Marti/api/missions/${name}`)).status());
   });
 
-  test('a mission map layer cannot be written on this version', async ({ api }) => {
-    // POST and PUT both answer 500 with an empty message for a layer body the
-    // server-wide map layer route accepts. The cause is not established, so
-    // this records the behavior without claiming to explain it.
-    const name = uniqueId('e2e-mml');
-    const creatorUid = 'e2e-mml-creator';
-    const created = await api.put(`/Marti/api/missions/${name}`, undefined, { creatorUid, tool: 'public' });
-    const guid = (await body<{ guid: string }[]>(created))[0].guid;
-    const layer = { name: 'e2e-layer', type: 'WMS', url: 'https://example.invalid/wms', enabled: true };
-    try {
-      for (const base of [`/Marti/api/missions/${name}`, `/Marti/api/missions/guid/${guid}`]) {
-        expect((await api.post(`${base}/maplayers`, layer, { creatorUid })).status(), `POST ${base}`).toBe(500);
-        expect((await api.put(`${base}/maplayers`, layer, { creatorUid })).status(), `PUT ${base}`).toBe(500);
-      }
-    } finally {
-      await api.delete(`/Marti/api/missions/${name}`, { creatorUid, deepDelete: true });
+});
+
+/**
+ * A map layer that belongs to a mission. The route takes creatorUid in the
+ * query string but does not copy it onto the layer, and the database requires
+ * it, so a body without creatorUid is a 500 with an empty message. With it in
+ * the body the layer is created, edited and removed.
+ */
+test.describe.serial('Mission map layer journey @api @crud @missions', () => {
+  const name = uniqueId('e2e-mml');
+  const creatorUid = 'e2e-mml-creator';
+  const base = `/Marti/api/missions/${name}`;
+  const layer = { name: 'e2e-layer', type: 'WMS', url: 'https://example.invalid/wms', enabled: true };
+  let guid = '';
+  let uid = '';
+
+  const layers = async (api: ApiClient) =>
+    (await body<{ mapLayers: { uid: string; name: string }[] }[]>(await api.get(base)))[0].mapLayers;
+
+  test.afterAll(async () => {
+    const client = await ApiClient.createAuthenticated();
+    await client.delete(base, { creatorUid, deepDelete: true }).catch(() => {});
+    await client.dispose();
+  });
+
+  test('CREATE needs creatorUid in the body as well as the query', async ({ api }) => {
+    const created = await api.put(base, undefined, { creatorUid, tool: 'public' });
+    expect(created.status()).toBe(201);
+    guid = (await body<{ guid: string }[]>(created))[0].guid;
+
+    expect((await api.post(`${base}/maplayers`, layer, { creatorUid })).status()).toBe(500);
+    const res = await api.post(`${base}/maplayers`, { ...layer, creatorUid }, { creatorUid });
+    expect(res.status(), await res.text()).toBe(200);
+    uid = (await body<{ uid: string }>(res)).uid;
+    expect((await layers(api)).map(l => l.uid)).toEqual([uid]);
+  });
+
+  test('UPDATE renames the layer', async ({ api }) => {
+    const res = await api.put(`${base}/maplayers`, { ...layer, uid, name: 'e2e-layer-renamed', creatorUid }, { creatorUid });
+    expect(res.status(), await res.text()).toBe(200);
+    expect((await body<{ name: string }>(res)).name).toBe('e2e-layer-renamed');
+  });
+
+  test('the routes by guid create and update a second layer', async ({ api }) => {
+    const byGuid = `/Marti/api/missions/guid/${guid}/maplayers`;
+    const res = await api.post(byGuid, { ...layer, name: 'e2e-second', creatorUid }, { creatorUid });
+    expect(res.status(), await res.text()).toBe(200);
+    const second = (await body<{ uid: string }>(res)).uid;
+    const renamed = await api.put(byGuid, { ...layer, uid: second, name: 'e2e-second-renamed', creatorUid }, { creatorUid });
+    expect(renamed.status()).toBe(200);
+    expect((await body<{ name: string }>(renamed)).name).toBe('e2e-second-renamed');
+  });
+
+  test('DELETE removes the layer where the route patch is present', async ({ api }) => {
+    // Unpatched 5.7-RELEASE-14 answers 500 here: two handlers claim the path.
+    const res = await api.delete(`${base}/maplayers/${uid}`, { creatorUid });
+    expect(res.status()).toBe(missionRoutesPatched ? 200 : 500);
+    if (missionRoutesPatched) {
+      expect((await body<{ type: string }[]>(await api.get(`${base}/changes`))).map(c => c.type)).toContain('REMOVE_CONTENT');
     }
   });
 });
@@ -114,11 +158,16 @@ test.describe('Mission delete by guid @api @crud @missions', () => {
  */
 test.describe('Operations behind features that are not configured @api @leftovers', () => {
   test('LDAP group lookups fail or come back empty without a directory', async ({ api }) => {
-    expect((await api.get('/Marti/api/groupprefix')).status()).toBe(500);
+    // 500 with no directory section at all; 200 with an empty prefix once the
+    // configuration-write journey has left an empty section behind.
+    const prefix = await api.get('/Marti/api/groupprefix');
+    expect([200, 500]).toContain(prefix.status());
+    if (prefix.status() === 200) expect(await body(prefix)).toBe('');
     expect((await api.get('/Marti/api/groups', { groupNameFilter: 'e2e' })).status()).toBe(500);
     const members = await api.get('/Marti/api/groups/members', { groupNameFilter: 'e2e' });
     expect(members.status()).toBe(200);
     expect(await body(members)).toBe(0);
+    // The connection test has no directory to reach either way.
     const probe = await api.post('/Marti/api/authentication/config');
     expect(probe.status()).toBe(500);
     expect(await body(probe)).toBe('Auth config testing failed');
@@ -156,16 +205,6 @@ test.describe('Operations behind features that are not configured @api @leftover
     expect(Array.isArray(await body(res))).toBe(true);
   });
 
-  test('a streaming data feed is refused through the legacy create route', async ({ api }) => {
-    // 500 with an empty message for a body modeled on a working input. The
-    // cause is not established; the predicate feed route is the one that works.
-    const res = await api.post('/Marti/api/datafeeds', {
-      name: uniqueId('e2e-sfeed'), type: 'Streaming', protocol: 'tls', port: 18190, auth: 'X_509', coreVersion: 2,
-      tag: ['e2e'], archive: false, sync: false, filtergroup: ['__ANON__'],
-    });
-    expect(res.status()).toBe(500);
-  });
-
   test('per-client calls for a client that is not connected', async ({ api }) => {
     const uid = uniqueId('e2e-noclient');
     expect((await api.post(`/Marti/api/subscriptions/incognito/${uid}`)).status()).toBe(200);
@@ -181,5 +220,59 @@ test.describe('Operations behind features that are not configured @api @leftover
   test('logout answers without a session to end', async ({ anonApi }) => {
     const res = await anonApi.post('/logout');
     expect([200, 302, 401, 403]).toContain(res.status());
+  });
+});
+
+/**
+ * A streaming data feed: an input with a feed attached, made through the
+ * routes that address a feed by name. Two things make the create fail with an
+ * empty 500 or a bare 400: leaving out anongroup, which the server reads into
+ * a primitive, and a name with anything but letters and digits.
+ */
+test.describe.serial('Streaming data feed journey @api @crud @datafeed', () => {
+  const name = `e2esfeed${randomUUID().replace(/-/g, '').slice(0, 8)}`;
+  const feed = {
+    name, type: 'Streaming', protocol: 'tls', port: 18190, auth: 'X_509', coreVersion: 2,
+    tag: ['e2e'], archive: false, anongroup: false, sync: false, filtergroup: ['__ANON__'],
+  };
+  const base = `/Marti/api/datafeeds/${name}`;
+  let uuid = '';
+
+  test.afterAll(async () => {
+    const client = await ApiClient.createAuthenticated();
+    await client.delete(base).catch(() => {});
+    await client.dispose();
+  });
+
+  test('a feed without anongroup is a 500 and a name with a hyphen is a 400', async ({ api }) => {
+    const { anongroup: _omitted, ...withoutAnon } = feed;
+    expect((await api.post('/Marti/api/datafeeds', withoutAnon)).status()).toBe(500);
+    const hyphen = await api.post('/Marti/api/datafeeds', { ...feed, name: `${name}-x` });
+    expect(hyphen.status()).toBe(400);
+    expect(await hyphen.text()).toContain('Invalid input name.');
+  });
+
+  test('CREATE the feed and READ it by name', async ({ api }) => {
+    const created = await api.post('/Marti/api/datafeeds', feed);
+    expect(created.status(), await created.text()).toBe(200);
+    const read = await api.get(base);
+    expect(read.status()).toBe(200);
+    const stored = await body<{ uuid: string; tags: string[]; archive: boolean; port: number }>(read);
+    expect(stored.tags).toEqual(['e2e']);
+    expect(stored.port).toBe(18190);
+    uuid = stored.uuid;
+  });
+
+  test('UPDATE changes its tags and archive setting', async ({ api }) => {
+    const res = await api.put(base, { ...feed, uuid, tag: ['e2e', 'e2e-two'], archive: true });
+    expect(res.status(), await res.text()).toBe(200);
+    const stored = await body<{ tags: string[]; archive: boolean }>(await api.get(base));
+    expect(stored.tags.sort()).toEqual(['e2e', 'e2e-two']);
+    expect(stored.archive).toBe(true);
+  });
+
+  test('DELETE removes it', async ({ api }) => {
+    expect((await api.delete(base)).status()).toBe(200);
+    expect((await api.get(base)).status()).toBe(400);
   });
 });

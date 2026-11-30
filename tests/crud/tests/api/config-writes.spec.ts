@@ -39,6 +39,17 @@ test.describe('Configuration writes on a disposable server @api @config-writes',
     });
   }
 
+  test('the directory configuration accepts an empty document', async ({ api }) => {
+    // No directory is configured, so there is nothing to round-trip. An empty
+    // document is accepted and leaves every field empty.
+    const written = await api.put('/Marti/api/authentication/config', {});
+    expect(written.status(), await written.text()).toBe(200);
+    expect(await body(written)).toBe('Successfully modified authentication config');
+    const read = await body<Record<string, unknown>>(await api.get('/Marti/api/authentication/config'));
+    expect(read.url ?? null).toBeNull();
+    expect(read.serviceAccountDN ?? null).toBeNull();
+  });
+
   test('the configuration still verifies after the writes', async ({ api }) => {
     await expect
       .poll(async () => {

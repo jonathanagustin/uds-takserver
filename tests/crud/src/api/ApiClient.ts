@@ -6,7 +6,7 @@
 import { appendFileSync } from 'node:fs';
 import { request, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { config } from '../config.js';
-import { adminToken } from '../auth/TokenProvider.js';
+import { adminToken, requestToken } from '../auth/TokenProvider.js';
 import type { HttpMethod } from '../openapi.js';
 
 /**
@@ -52,6 +52,20 @@ export class ApiClient {
       baseURL: config.baseURL,
       ignoreHTTPSErrors: true,
       extraHTTPHeaders: { Authorization: `Bearer ${token}` },
+    });
+    return new ApiClient(ctx);
+  }
+
+  /** Client signed in as another user with a password, where the deployment has a password login. */
+  static async createForUser(username: string, password: string): Promise<ApiClient> {
+    const { status, body } = await requestToken(username, password);
+    if (status !== 200 || !body.access_token) {
+      throw new Error(`token grant for ${username} failed (HTTP ${status})`);
+    }
+    const ctx = await request.newContext({
+      baseURL: config.baseURL,
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { Authorization: `Bearer ${body.access_token}` },
     });
     return new ApiClient(ctx);
   }
