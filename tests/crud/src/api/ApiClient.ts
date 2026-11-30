@@ -78,6 +78,8 @@ export class ApiClient {
   put = (path: string, data?: unknown, params?: Record<string, string | number | boolean>): Promise<APIResponse> =>
     (record('put', path), this.ctx.put(path, { data: data as any, params }));
 
+  head = (path: string): Promise<APIResponse> => (record('head', path), this.ctx.head(path));
+
   delete = (path: string, params?: Record<string, string | number | boolean>): Promise<APIResponse> =>
     (record('delete', path), this.ctx.delete(path, { params }));
 

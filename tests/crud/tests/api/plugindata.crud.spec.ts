@@ -60,7 +60,9 @@ test.describe.serial('PluginData lifecycle journey @api @crud @plugindata', () =
     expect(body.type).toBe('tak.server.plugins.PluginInfo');
     expect(body.version).toBe('3');
     expect(body.data).toBe(`data submitted to ${pluginName}`);
-    expect(body.nodeId).toMatch(/^[0-9a-f]{32}$/);
+    // 32 hex characters on a standalone server. A clustered node appends a
+    // UUID to them.
+    expect(body.nodeId).toMatch(/^[0-9a-f]{32}([0-9a-f-]{36})?$/);
   });
 
   test('SUBMIT is repeatable — a second write to the same target is accepted again', async ({ api }) => {

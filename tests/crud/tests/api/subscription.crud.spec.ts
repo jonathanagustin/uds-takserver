@@ -37,6 +37,11 @@ test.describe.serial('Subscription CRUD journey @api @crud @subscription', () =>
   const createPort = '6789';
   const updatePort = '7000';
 
+  // The API pod hands a subscription to the messaging pods through the
+  // cluster. Five seconds was enough on a standalone server and not on the
+  // deployed package, where the first read of a new subscription timed out.
+  const PROPAGATION = { timeout: 30_000, intervals: [200, 400, 800, 1600] };
+
   /** All entries in the live list whose subscriptionUid matches this test's uid. */
   const findMine = async (api: ApiClient): Promise<SubInfo | undefined> => {
     const res = await new SubscriptionApi(api).list();
@@ -68,7 +73,7 @@ test.describe.serial('Subscription CRUD journey @api @crud @subscription', () =>
   test('READ: LIST contains the created subscription', async ({ api }) => {
     // Guard against any propagation delay in the distributed subscription cache.
     await expect
-      .poll(async () => (await findMine(api)) !== undefined, { timeout: 5000, intervals: [200, 400, 800] })
+      .poll(async () => (await findMine(api)) !== undefined, PROPAGATION)
       .toBe(true);
     const mine = await findMine(api);
     expect(mine).toBeDefined();
@@ -80,7 +85,7 @@ test.describe.serial('Subscription CRUD journey @api @crud @subscription', () =>
     const put = await new SubscriptionApi(api).add(uid, { subaddr, subport: updatePort });
     expect(put.status(), await put.text()).toBe(201);
     await expect
-      .poll(async () => (await findMine(api))?.port, { timeout: 5000, intervals: [200, 400, 800] })
+      .poll(async () => (await findMine(api))?.port, PROPAGATION)
       .toBe(updatePort);
   });
 
@@ -93,7 +98,7 @@ test.describe.serial('Subscription CRUD journey @api @crud @subscription', () =>
 
   test('READ after delete: gone from list, and delete again is 400', async ({ api }) => {
     await expect
-      .poll(async () => (await findMine(api)) === undefined, { timeout: 5000, intervals: [200, 400, 800] })
+      .poll(async () => (await findMine(api)) === undefined, PROPAGATION)
       .toBe(true);
     expect(await findMine(api)).toBeUndefined();
 

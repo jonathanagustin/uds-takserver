@@ -80,6 +80,25 @@ test.describe('API surface (OpenAPI-driven) @api @surface', () => {
     }
   });
 
+  /**
+   * Routes the server's controllers declare that its published document leaves
+   * out. Found by comparing every @RequestMapping in the 5.7-RELEASE-14 source
+   * with /v3/api-docs: the document covers every route except the error page,
+   * three login routes, and these two HEAD routes. They sit beside published
+   * GETs on the same paths and must be protected the same way.
+   */
+  const UNPUBLISHED_HEADS = ['/Marti/api/files/{hash}', '/Marti/api/device/profile/{name}/missionpackage'];
+
+  test.describe('routes the published document leaves out reject unauthenticated access @security', () => {
+    for (const path of UNPUBLISHED_HEADS) {
+      test(`HEAD ${path}`, async ({ anonApi }) => {
+        test.skip(!config.anonymousBaseURL, 'set TAK_HTTPS_URL to test rejection per operation on the 8446 connector');
+        const res = await anonApi.head(fillPath(path));
+        expect(REJECTED_STATUSES, `expected a rejection without credentials, got ${res.status()}`).toContain(res.status());
+      });
+    }
+  });
+
   test.describe('every GET is reachable with a valid token @smoke', () => {
     for (const op of READS) {
       test(`GET ${op.path}`, async ({ api }) => {

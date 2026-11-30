@@ -66,6 +66,12 @@ test.describe.serial('Video connection CRUD journey @api @crud @video', () => {
       classification: 'UNCLASSIFIED',
     });
     expect(put.status()).toBe(200);
+    // The server caches video reads for a moment, so a read straight after a
+    // write can return the old record. Seen as an intermittent failure on a
+    // freshly started server.
+    await expect
+      .poll(async () => (await (await video.get(uid)).json()).alias, { timeout: 15_000, intervals: [200, 400, 800, 1600] })
+      .toBe('e2e video UPDATED');
     const body = await (await video.get(uid)).json();
     expect(body.alias).toBe('e2e video UPDATED');
     expect(body.active).toBe(false);
@@ -78,7 +84,9 @@ test.describe.serial('Video connection CRUD journey @api @crud @video', () => {
   });
 
   test('READ after delete is 404 Not Found', async ({ api }) => {
-    const res = await new VideoApi(api).get(uid);
-    expect(res.status()).toBe(404);
+    const video = new VideoApi(api);
+    await expect
+      .poll(async () => (await video.get(uid)).status(), { timeout: 15_000, intervals: [200, 400, 800, 1600] })
+      .toBe(404);
   });
 });
