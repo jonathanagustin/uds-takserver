@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - .github/container-and-chart/fedhub/**
+      - charts/federation-hub/**
       - .github/workflows/fedhub-image.yaml
   workflow_dispatch:
 
@@ -27,6 +28,11 @@ jobs:
     name: build and smoke (amd64)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      K3D_VERSION: v5.8.3
+      # sha256 of k3d-linux-amd64 for K3D_VERSION, from the release's
+      # checksums.txt. Update both together, as in atak-vm.yaml.
+      K3D_SHA256: dbaa79a76ace7f4ca230a1ff41dc7d8a5036a8ad0309e9c54f9bf3836dbe853e
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,3 +70,21 @@ jobs:
       - name: Smoke test the image
         shell: bash
         run: ./.github/container-and-chart/fedhub/smoke.sh fedhub-ci/takserver-federation-hub:5.7-RELEASE-14
+
+      # A plain k3d cluster, without UDS Core: the matrix installs the chart
+      # with its Package resource off. It checks the hub against each
+      # configuration under charts/federation-hub/ci, not the gateway routes
+      # or network policies UDS would generate.
+      - name: Create a k3d cluster and load the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSLo "${RUNNER_TEMP}/k3d" "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          echo "${K3D_SHA256}  ${RUNNER_TEMP}/k3d" | sha256sum -c -
+          sudo install -m 0755 "${RUNNER_TEMP}/k3d" /usr/local/bin/k3d
+          k3d cluster create fedhub --agents 0 --k3s-arg '--disable=traefik@server:0' --wait
+          k3d image import -c fedhub fedhub-ci/takserver-federation-hub:5.7-RELEASE-14
+
+      - name: Install each chart configuration and check the running hub
+        shell: bash
+        run: ./charts/federation-hub/ci/matrix.sh fedhub-ci/takserver-federation-hub 5.7-RELEASE-14

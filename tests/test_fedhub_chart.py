@@ -133,6 +133,42 @@ class FedhubChartTests(unittest.TestCase):
                     render(values)
                 self.assertIn(message, str(raised.exception))
 
+    def test_the_package_resource_can_be_left_out_for_a_cluster_without_uds(self):
+        docs = render({"udsPackage": {"enabled": False}})
+        self.assertNotIn(("Package", "federation-hub"), docs)
+        self.assertIn(("Deployment", "federation-hub"), docs)
+
+    def test_helm_test_checks_the_listeners_the_values_ask_for(self):
+        def env(values):
+            result = subprocess.run(
+                ["helm", "template", "fh", str(CHART), "--show-only", "templates/tests/listeners.yaml", "-f", "-"],
+                input=yaml.safe_dump(values), capture_output=True, text=True, timeout=120, check=True,
+            )
+            pod = yaml.safe_load(result.stdout)
+            self.assertEqual(pod["metadata"]["annotations"]["helm.sh/hook"], "test")
+            return {e["name"]: e["value"].split() for e in pod["spec"]["containers"][0]["env"] if "value" in e}
+
+        default = env({})
+        self.assertEqual((default["OPEN_PORTS"], default["CLOSED_PORTS"]), (["9100", "9102"], ["9101"]))
+        v1_only = env({"federation": {"v1Enabled": True, "v2Enabled": False}})
+        self.assertEqual((v1_only["OPEN_PORTS"], v1_only["CLOSED_PORTS"]), (["9100", "9101"], ["9102"]))
+
+    def test_every_ci_configuration_renders_and_names_what_to_expect(self):
+        files = sorted((CHART / "ci").glob("*-values.yaml"))
+        self.assertGreaterEqual(len(files), 4)
+        for path in files:
+            with self.subTest(configuration=path.name):
+                values = yaml.safe_load(path.read_text(encoding="utf-8"))
+                self.assertIn("expect", values, "the matrix reads back the values under expect:")
+                render({k: v for k, v in values.items() if k != "expect"})
+
+    def test_ci_runs_the_matrix_on_a_cluster(self):
+        workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
+        self.assertIn("charts/federation-hub/**", workflow)
+        self.assertIn("./charts/federation-hub/ci/matrix.sh fedhub-ci/takserver-federation-hub", workflow)
+        self.assertLess(workflow.index("k3d image import"), workflow.index("ci/matrix.sh"))
+        subprocess.run(["bash", "-n", str(CHART / "ci/matrix.sh")], check=True)
+
     def test_no_package_deploys_the_chart_yet(self):
         for path in ("zarf.yaml", "common/zarf.yaml"):
             with self.subTest(file=path):

@@ -88,3 +88,9 @@ remoteHubs: []
 
 # Extra entries for the Package's network.allow list.
 additionalNetworkAllow: []
+
+# The UDS Package resource: gateway routes and network policy. Turn it off
+# only to install the chart on a cluster without UDS Core, as the chart's own
+# test matrix does.
+udsPackage:
+  enabled: true
