@@ -17,8 +17,8 @@ import subprocess
 import tarfile
 import tempfile
 import time
-from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 import uuid
 
 
@@ -435,14 +435,17 @@ def create_options(state_path, extra):
             raise ValueError('invalid registry override CSV') from error
         require(len(entries) == 1 and bool(entries[0]), 'empty registry override CSV')
         sources = [item.split('=', 1)[0].strip() for item in entries[0]]
-        hosts = []
+        protected = 'ghcr.io'
         for source in sources:
             parsed = urlsplit('//' + source)
-            host = (parsed.hostname or '').lower()
-            require(host, 'invalid registry override source')
-            hosts.append(host)
-        require(all(host != 'ghcr.io' and not host.endswith('.ghcr.io') for host in hosts),
-                'additional options cannot override the validated candidate source')
+            require(parsed.hostname and parsed.username is None and not parsed.query and not parsed.fragment,
+                    'invalid registry override source')
+            # Zarf also accepts source prefixes, so preserve the guard in
+            # both directions even when the parsed registry host differs.
+            source = source.lower()
+            require(os.path.commonprefix((source, protected)) not in (source, protected)
+                    and not parsed.hostname.endswith('.' + protected),
+                    'additional options cannot override the validated candidate source')
     return shlex.join([*tokens, '--registry-override', 'ghcr.io=' + state['registry']])
 
 
