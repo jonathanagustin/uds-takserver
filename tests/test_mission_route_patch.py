@@ -63,7 +63,8 @@ class MissionRoutePatchTests(unittest.TestCase):
         dockerfile = (DOCKER / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("COPY mission-route-paths.patch /tmp/mission-route-paths.patch", dockerfile)
         self.assertIn("apply --check /tmp/mission-route-paths.patch", dockerfile)
-        self.assertIn(SOURCE + " \"", dockerfile)
+        self.assertIn("git -C /src diff --name-only", dockerfile)
+        self.assertIn(SOURCE, dockerfile)
         self.assertIn("!mission-route-paths.patch", (DOCKER / ".dockerignore").read_text(encoding="utf-8"))
         self.assertIn("`mission-route-paths.patch`", (ROOT / "docs" / "licensing.md").read_text(encoding="utf-8"))
 
