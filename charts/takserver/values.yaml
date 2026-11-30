@@ -8,7 +8,10 @@
 domain: "###ZARF_VAR_DOMAIN###"
 
 # Extra annotations for the browser expose entry (for example portal.uds.dev/*).
-# Values override the default title. Client ports stay hidden from Portal.
+# Values override the default title and icon. Client ports stay hidden from Portal.
+# The default icon, files/icon.ico, is TAK Server's own web favicon, copied
+# unchanged from upstream/takserver at 5.7-RELEASE-14:
+# src/takserver-core/src/main/webapp-angular/src/assets/tak-logo.ico
 exposeAnnotations: {}
 
 api:
