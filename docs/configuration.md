@@ -151,6 +151,7 @@ coreConfig:
         groups: ["Sensors"]
         allowFrom:
           - remoteNamespace: sensors
+            remoteServiceAccount: feeder
             remoteSelector:
               app: feeder
 ```
@@ -159,12 +160,13 @@ coreConfig:
 - Each `allowFrom` entry becomes a UDS network rule for that port, and it admits everything it selects:
     - `remoteNamespace` with `remoteSelector` admits the pods with those labels in that namespace.
     - `remoteNamespace` alone admits every pod in that namespace.
+    - Either one also needs `remoteServiceAccount`, the ServiceAccount those pods run as. The mesh checks identity, not labels, so without it any pod in the namespace would pass the mesh and only the NetworkPolicy would look at the labels. The render fails if it is missing.
     - `remoteCidr` admits every address in the range.
 - With no `allowFrom`, no rule is written for the port and nothing outside the pod can reach it.
 - The network rule decides who can connect. The input still requires a client certificate the server trusts.
 - `protocol` is `tls` (default), `cottls`, `prototls` or `ssl`, the four transports TAK Server treats as TLS. `auth` is `x509` (default), `ldap` or `file`. Plaintext transports and anonymous authentication fail the render, as does a port the package already uses.
 
-`coreConfig.network.connectors` adds web connectors on the API pods the same way: each is written to `CoreConfig.xml`, published in the cluster on the `takserver-connectors` Service, and opened only to its `allowFrom` peers. A connector is always TLS; `tls` is not a setting. `clientAuth`, `enableAdminUI`, `enableWebtak`, `enableNonAdminUI` and `useFederationTruststore` are optional switches.
+`coreConfig.network.connectors` adds web connectors on the API pods the same way: each is written to `CoreConfig.xml`, published in the cluster on the `takserver-connectors` Service, and opened only to its `allowFrom` peers, under the same rule as inputs: an entry that selects pods must name their `remoteServiceAccount`. A connector is always TLS; `tls` is not a setting. `clientAuth`, `enableAdminUI`, `enableWebtak`, `enableNonAdminUI` and `useFederationTruststore` are optional switches.
 
 Two more groups of settings:
 

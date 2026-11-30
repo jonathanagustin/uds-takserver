@@ -349,6 +349,11 @@ package already uses is refused.
 {{- if not (kindIs "slice" $allowFrom) }}{{ fail (printf "%s.allowFrom must be a list" $where) }}{{ end -}}
 {{- range $allowFrom -}}
 {{- if not (and (kindIs "map" .) (or .remoteNamespace .remoteSelector .remoteGenerated .remoteCidr)) }}{{ fail (printf "%s.allowFrom entries need remoteNamespace, remoteSelector, remoteGenerated or remoteCidr" $where) }}{{ end -}}
+{{- /* A rule between pods has to name the client's ServiceAccount. In ambient
+mode the mesh checks identity, not pod labels: without one the
+AuthorizationPolicy admits the whole namespace and only the NetworkPolicy
+looks at the labels. */ -}}
+{{- if and (or .remoteNamespace .remoteSelector) (not .remoteServiceAccount) }}{{ fail (printf "%s.allowFrom entries that select pods need remoteServiceAccount, the ServiceAccount those pods run as" $where) }}{{ end -}}
 {{- end -}}
 {{- $node := dict "_name" $name "protocol" $protocol "port" $port "auth" $auth "coreVersion" 2 -}}
 {{- if hasKey $input "archive" }}{{ $_ := set $node "archive" $input.archive }}{{ end -}}
@@ -402,6 +407,7 @@ anyway. A port the package already uses is refused.
 {{- if not (kindIs "slice" $allowFrom) }}{{ fail (printf "%s.allowFrom must be a list" $where) }}{{ end -}}
 {{- range $allowFrom -}}
 {{- if not (and (kindIs "map" .) (or .remoteNamespace .remoteSelector .remoteGenerated .remoteCidr)) }}{{ fail (printf "%s.allowFrom entries need remoteNamespace, remoteSelector, remoteGenerated or remoteCidr" $where) }}{{ end -}}
+{{- if and (or .remoteNamespace .remoteSelector) (not .remoteServiceAccount) }}{{ fail (printf "%s.allowFrom entries that select pods need remoteServiceAccount, the ServiceAccount those pods run as" $where) }}{{ end -}}
 {{- end -}}
 {{- $out = append $out (dict "name" $name "port" $port "node" $node "allowFrom" $allowFrom) -}}
 {{- end -}}
