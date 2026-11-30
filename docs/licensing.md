@@ -83,7 +83,7 @@ with or endorsed by the TAK Product Center, the CloudTAK publisher, or Defense
 Unicorns. Product names identify the software and platform this project
 integrates.
 
-The names TAK Server, ATAK, CloudTAK, and Unicorn Delivery Service (UDS) are
+The names TAK Server, ATAK, CloudTAK, and Unified Defense Stack (UDS) are
 used only to say which software and platform the package contains or runs on.
 Trademarks belong to their owners. The UDS Portal tile icons this package
 supplies are drawn for this project and are not upstream artwork.
