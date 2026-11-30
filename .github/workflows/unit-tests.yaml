@@ -162,6 +162,9 @@ jobs:
       - name: Synthetic mission-package fixture and provenance guards
         run: python3 -B -m unittest discover -s takx/mission-package -p 'test_*.py' -v
 
+      - name: Package records after OS patching
+        run: python3 -B -m unittest tests.test_dpkg_status_sync -v
+
       - name: CoreConfig cache listener
         run: python3 -B -m unittest tests.test_cacheconfig_patch -v
 

@@ -17,6 +17,7 @@ on:
       - .github/scripts/merge-image-manifests.sh
       - .github/scripts/copa-patch.sh
       - .github/scripts/copa-evidence.py
+      - .github/scripts/dpkg-status-sync.py
       - tests/test_copa_evidence.py
       - .github/actions/attest-images/**
       - .github/scripts/candidate-*.py
@@ -33,6 +34,7 @@ on:
       - .github/scripts/merge-image-manifests.sh
       - .github/scripts/copa-patch.sh
       - .github/scripts/copa-evidence.py
+      - .github/scripts/dpkg-status-sync.py
       - tests/test_copa_evidence.py
       - .github/actions/attest-images/**
       - .github/scripts/candidate-*.py
