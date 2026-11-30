@@ -13,10 +13,10 @@ import { config } from '../src/config.js';
  * every test that depends on it.
  */
 setup('the caller allowed writes to this server', () => {
-  if (process.env.TAK_API_SUITE_ALLOW_WRITES !== '1') {
+  if (process.env.RUN_TAK_API_MUTATION_E2E !== '1') {
     throw new Error(
       `The API suite writes to the server it runs against (${config.baseURL}).\n` +
-        '  Point it at a disposable deployment and set TAK_API_SUITE_ALLOW_WRITES=1.',
+        '  Point it at a disposable deployment and set RUN_TAK_API_MUTATION_E2E=1.',
     );
   }
 });

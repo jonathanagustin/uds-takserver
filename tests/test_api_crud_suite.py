@@ -59,20 +59,20 @@ class ApiCrudSuiteTests(unittest.TestCase):
         config = (ROOT / "tests/playwright.crud.config.ts").read_text(encoding="utf-8")
         self.assertIn('{ name: "api", testDir: "./crud/tests/api", dependencies: ["consent"] }', config)
         consent = (CRUD / "tests/consent.setup.ts").read_text(encoding="utf-8")
-        self.assertIn("process.env.TAK_API_SUITE_ALLOW_WRITES !== '1'", consent)
+        self.assertIn("process.env.RUN_TAK_API_MUTATION_E2E !== '1'", consent)
 
     def test_the_task_refuses_without_the_opt_in(self):
         tasks = (ROOT / "tasks/test.yaml").read_text(encoding="utf-8")
         block = tasks.split("- name: api-crud", 1)[1].split("\n  - name:", 1)[0]
-        self.assertIn('if [ "${TAK_API_SUITE_ALLOW_WRITES:-}" != 1 ]; then', block)
-        self.assertLess(block.index("TAK_API_SUITE_ALLOW_WRITES:-"), block.index("docker run"))
+        self.assertIn('if [ "${RUN_TAK_API_MUTATION_E2E:-}" != 1 ]; then', block)
+        self.assertLess(block.index("RUN_TAK_API_MUTATION_E2E:-"), block.index("docker run"))
 
     def test_ci_runs_the_suite_only_on_the_cluster_the_install_job_creates(self):
         workflow = (ROOT / ".github/workflows/test.yaml").read_text(encoding="utf-8")
         self.assertEqual(workflow.count("uds run test:api-crud"), 1)
         step = workflow.split("- name: TAK Server API suite on the disposable cluster", 1)[1].split("\n      - name:", 1)[0]
         self.assertIn("steps.install-execution.outcome == 'success'", step)
-        self.assertIn('TAK_API_SUITE_ALLOW_WRITES: "1"', step)
+        self.assertIn('RUN_TAK_API_MUTATION_E2E: "1"', step)
 
     def test_no_spec_reaches_into_the_server_with_a_shell(self):
         for path in CRUD.rglob("*.ts"):

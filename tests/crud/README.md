@@ -4,7 +4,7 @@ Playwright tests for the TAK Server REST API, with no mocks.
 
 **Run this only against a disposable deployment.** The suite creates and deletes
 records and edits server-wide settings on the server it is pointed at. It
-refuses to run unless `TAK_API_SUITE_ALLOW_WRITES=1` is set, and it is not part
+refuses to run unless `RUN_TAK_API_MUTATION_E2E=1` is set, and it is not part
 of `uds run test:all`.
 
 ## What it changes, and what an interrupted run leaves behind
@@ -48,7 +48,7 @@ Record only from a server built from this repository's submodule.
 On a disposable deployment of the package, with the admin client certificate:
 
 ```bash
-TAK_API_SUITE_ALLOW_WRITES=1 uds run test:api-crud
+RUN_TAK_API_MUTATION_E2E=1 uds run test:api-crud
 ```
 
 The Test workflow runs this on the cluster its `validate-install (amd64)` job
@@ -59,14 +59,14 @@ Against a standalone server, from `tests/`:
 ```bash
 # Admin client certificate on the 8443 connector. TAK_HTTPS_URL is optional
 # and enables the per-operation checks for requests with no credentials.
-TAK_API_SUITE_ALLOW_WRITES=1 \
+RUN_TAK_API_MUTATION_E2E=1 \
 TAK_CERT_URL=https://takserver-api.uds.dev \
 TAK_HTTPS_URL=https://takserver.uds.dev \
 TAK_CLIENT_CERT=admin.pem TAK_CLIENT_KEY=admin.key \
 pnpm test:crud
 
 # File-auth admin password on the 8446 connector.
-TAK_API_SUITE_ALLOW_WRITES=1 \
+RUN_TAK_API_MUTATION_E2E=1 \
 TAK_BASE_URL=https://localhost:8446 TAK_ADMIN_PASSWORD='...' pnpm test:crud
 ```
 

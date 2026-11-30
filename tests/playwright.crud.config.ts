@@ -7,7 +7,7 @@
 // resource, plus a test per operation in the OpenAPI document the server
 // publishes. Separate from playwright.config.ts so `playwright test` never
 // picks it up: these tests write to the server they run against, and the
-// api project runs only when TAK_API_SUITE_ALLOW_WRITES=1.
+// api project runs only when RUN_TAK_API_MUTATION_E2E=1.
 import { defineConfig } from "@playwright/test";
 
 const fedhubBaseURL = process.env.FEDHUB_BASE_URL || "https://localhost:9100";
@@ -35,7 +35,7 @@ export default defineConfig({
     trace: "off",
   },
   projects: [
-    // Fails unless TAK_API_SUITE_ALLOW_WRITES=1, which skips the api project.
+    // Fails unless RUN_TAK_API_MUTATION_E2E=1, which skips the api project.
     { name: "consent", testDir: "./crud/tests", testMatch: /consent\.setup\.ts/ },
     { name: "api", testDir: "./crud/tests/api", dependencies: ["consent"] },
     // Federation Hub admin API. It has no password login: the hub authorizes

@@ -685,7 +685,7 @@ jobs:
       - name: TAK Server API suite on the disposable cluster
         if: steps.install-execution.outcome == 'success' && matrix.arch == 'amd64'
         env:
-          TAK_API_SUITE_ALLOW_WRITES: "1"
+          RUN_TAK_API_MUTATION_E2E: "1"
         run: uds run test:api-crud --no-progress
         shell: bash
         timeout-minutes: 20
