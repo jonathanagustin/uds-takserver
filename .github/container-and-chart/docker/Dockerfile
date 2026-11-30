@@ -70,6 +70,18 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/cacheconfig-listen
     && git -C /src -c apply.whitespace=nowarn apply /tmp/cacheconfig-listener.patch \
     && test "$(git -C /src diff --name-only)" = "src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java"
 
+# Three mission routes are declared twice in 5.7-RELEASE-14: the by-name and
+# the by-guid handler carry the same path, so Spring answers every request to
+# them with "Ambiguous handler methods" and a 500. The patch gives each
+# handler the path its sibling routes use. It changes three path strings.
+COPY mission-route-paths.patch /tmp/mission-route-paths.patch
+RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/mission-route-paths.patch \
+    && git -C /src -c apply.whitespace=nowarn apply /tmp/mission-route-paths.patch \
+    && changed_paths="$(git -C /src diff --name-only)" \
+    && test "$changed_paths" = "$(printf '%s\n' \
+        src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java \
+        src/takserver-core/takserver-war/src/main/java/com/bbn/marti/sync/api/MissionApi.java)"
+
 WORKDIR /src/src
 
 # The committed gradle.properties asks for 768m. bootWar needs more than that,
@@ -90,10 +102,14 @@ ENV GRADLE_USER_HOME=/gradle \
 # gradle-seed is an extra build context. CI points it at the restored Gradle
 # home. An empty directory is a cold cache. The copy at the end is a real
 # layer so the gradle-export target can publish it for the next run.
+# Maven Central rate-limits shared runners, and a build then fails on its first
+# plugin POM. The init script puts Google's mirror of Maven Central first and
+# leaves the build's own repositories as the fallback.
+COPY maven-central-mirror.init.gradle /opt/maven-central-mirror.init.gradle
 RUN --mount=type=cache,id=tak-gradle,target=/gradle,sharing=locked \
     --mount=type=bind,from=gradle-seed,source=/,target=/gradle-seed,ro \
     if [ -d /gradle-seed/caches ]; then cp -a /gradle-seed/. /gradle/; fi \
-    && ./gradlew --no-daemon bootWar bootJar shadowJar \
+    && ./gradlew --no-daemon --init-script /opt/maven-central-mirror.init.gradle bootWar bootJar shadowJar \
         :takserver-cluster:pullTakserverCore \
         :takserver-cluster:pullSchemaManager \
         :takserver-cluster:pullUserManager \
