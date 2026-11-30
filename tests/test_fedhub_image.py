@@ -43,6 +43,14 @@ class FedhubImageTests(unittest.TestCase):
         self.assertIn(":takserver-package:federation-hub:constructFedhubDockerZip", self.dockerfile)
         self.assertIn('test "$(git -C /src write-tree)" = "${UPSTREAM_TREE}"', self.dockerfile)
 
+    def test_the_builder_has_the_tools_the_gradle_build_shells_out_to(self):
+        # :takserver-protobuf:applyGrpcPatch runs `patch`; the first CI build
+        # failed without it. The TAK Server builder installs the same set.
+        builder = self.dockerfile.split("FROM ${RUNTIME_IMAGE} AS federation-hub", 1)[0]
+        for tool in ("patch", "diffutils", "git", "unzip"):
+            with self.subTest(tool=tool):
+                self.assertRegex(builder, rf"(?m)^\s+{tool} \\$")
+
     def test_it_ships_the_upstream_license_files_and_a_notice(self):
         self.assertIn(
             "cp /src/LICENSE.md /src/LICENSE.txt /src/THIRDPARTY.md /src/INTENT.md /licenses-root/",

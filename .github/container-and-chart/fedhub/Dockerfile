@@ -22,13 +22,16 @@ FROM ${BUILDER_IMAGE} AS builder
 
 USER 0
 
+# :takserver-protobuf:applyGrpcPatch shells out to `patch`.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         bash \
         ca-certificates \
         curl \
+        diffutils \
         findutils \
         git \
+        patch \
         unzip \
     && rm -rf /var/lib/apt/lists/*
 
