@@ -178,17 +178,6 @@ jobs:
         id: src
         run: echo "sha=$(git rev-parse HEAD:upstream/takserver)" >> "${GITHUB_OUTPUT}"
 
-      - name: Restore the Gradle cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/gradle-user-home
-          key: gradle-user-home-${{ runner.os }}-${{ runner.arch }}-${{ steps.src.outputs.sha }}
-
-      # The Actions cache above is evicted after a week without use, and a
-      # cold build then fetches every dependency from the Maven repositories.
-      # The store in GHCR holds the Gradle caches for one TAK source pin and is
-      # written once, so a cold cache is filled from the registry. A missing
-      # or unreadable store is not an error: the build fetches from Maven.
       - name: Restore the Gradle dependency store when the cache is cold
         env:
           STORE_REF: ghcr.io/${{ github.repository }}/takserver-gradle-store:${{ steps.src.outputs.sha }}-${{ matrix.arch }}
@@ -199,7 +188,9 @@ jobs:
             echo "::warning::oras was not installed; the Gradle dependency store is skipped"
             exit 0
           fi
+          test ! -d .cache/gradle-user-home/caches
           ./.github/scripts/gradle-store.sh pull .cache/gradle-user-home
+          test -d .cache/gradle-user-home/caches/modules-2
 
       - name: Build images
         env:
