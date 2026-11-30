@@ -31,7 +31,6 @@ UNIT_TEST = "src/takserver-core/src/test/java/tak/server/KMLMissionServletTests.
 # what ships, so the patch and this table move together.
 EXPECTED = {
     "commons_lang_version": ("3.12.0", "3.18.0"),
-    "logback_version": ("1.5.6", "1.5.34"),
     "log4j_api_version": ("2.23.1", "2.25.5"),
     "postgres_version": ("42.7.3", "42.7.11"),
     "spring_version": ("6.2.11", "6.2.19"),
@@ -46,6 +45,11 @@ EXPECTED = {
     "netty_version": ("4.1.130.Final", "4.1.136.Final"),
     "netty_handler_version": ("4.1.130.Final", "4.1.136.Final"),
 }
+# Not raised, on purpose: logback_version. With Logback 1.5.34 the server does
+# not start: its logging configuration has an async appender with nothing
+# attached, which that release reports as an error and Spring Boot treats as
+# fatal. The build resolves Logback 1.5.18 either way.
+NOT_RAISED = {"logback_version"}
 # Libraries whose version is a date have no line to stay on.
 DATED = {"json_org_version"}
 # These two publish fixes only in a newer minor release, so the minor moves.
@@ -93,6 +97,10 @@ class DependencySecurityPatchTests(unittest.TestCase):
     def test_the_patch_changes_exactly_the_listed_pins(self):
         self.assertEqual(self.removed, {name: old for name, (old, _) in EXPECTED.items()})
         self.assertEqual(self.added, {name: new for name, (_, new) in EXPECTED.items()})
+
+    def test_pins_that_break_the_server_stay_out(self):
+        self.assertFalse(NOT_RAISED & set(self.added))
+        self.assertFalse(NOT_RAISED & set(EXPECTED))
 
     def test_every_pin_moves_forward_on_the_same_line(self):
         for name, (old, new) in EXPECTED.items():

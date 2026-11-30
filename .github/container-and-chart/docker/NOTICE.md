@@ -37,10 +37,10 @@ on the dates below as follows:
   path as another route, so each of the six routes can be called. Before the
   change a call to any of them failed with an ambiguous handler error.
 - 2026-11-30: `dependency-security-updates.patch` changes
-  `src/gradle.properties`. It raises the version of thirteen libraries the
+  `src/gradle.properties`. It raises the version of eleven libraries the
   build pins there (Tomcat, Netty, Jackson, Spring Framework, Spring Security,
-  Spring LDAP, Spring Retry, the PostgreSQL driver, Logback, Log4j API,
-  Commons Lang and JSON-java) to a later release that fixes published
+  Spring LDAP, Spring Retry, the PostgreSQL driver, Log4j API, Commons Lang
+  and JSON-java) to a later release that fixes published
   vulnerabilities. It also changes
   `src/takserver-core/src/test/java/tak/server/KMLMissionServletTests.java`,
   a unit test, so the test sets its servlet's fields itself; Mockito can no

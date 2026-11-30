@@ -84,12 +84,16 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/mission-route-path
 
 # 5.7-RELEASE-14 pins library versions in src/gradle.properties that have
 # published fixes for vulnerabilities the image scan reports. The patch moves
-# thirteen of those pins to a later release, eleven of them on the same
+# twelve of those pins to a later release, nine of them on the same
 # major.minor line (for example Tomcat 10.1.52 to 10.1.62).
 # tests/test_dependency_security_patch.py holds the list.
 #
 # Netty stops at 4.1.136: takserver-fig-core carries its own copies of three
 # io.netty.handler.ssl classes, and they do not compile against 4.1.137.
+#
+# Logback is left alone: with 1.5.34 the server does not start, because its
+# logging configuration has an async appender with nothing attached and that
+# release reports it as an error.
 #
 # The patch also changes one unit test, KMLMissionServletTests, which this
 # build runs. Tomcat 10.1.54 gave HttpServlet a field of type Object, and
