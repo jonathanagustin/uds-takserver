@@ -81,8 +81,8 @@ TAK listens on four TLS connectors. Only 8446 and 8447 take a browser sign-in:
 | Port | TLS | Client certificate | UI |
 | --- | --- | --- | --- |
 | 8443 | on | required | unchanged cert-only connector |
-| 8446 | on, passthrough | off | admin UI and WebTAK off. Enrollment (`/Marti/api/tls/signClient/v2` with a bearer token) and `/login/.well-known/openid-configuration` |
-| 8447 | on | off | admin UI, WebTAK, and the non-admin UI |
+| 8446 | on, passthrough | off | `enableAdminUI` and `enableWebtak` off. Enrollment (`/Marti/api/tls/signClient/v2` with a bearer token) and `/login/.well-known/openid-configuration` |
+| 8447 | on | off | admin UI and non-admin UI. `enableWebtak` is on, but the image holds no WebTAK application |
 | 8089 | on | required | streaming, unchanged |
 
 Bearer tokens and the access-token cookie are accepted only when the local port is 8446 or 8447 (`AccessTokenResolver`). The stock application programming interface (API) Service does not publish 8447. This chart adds Service `takserver-web` with port name `https` and `appProtocol: https`, and DestinationRule `takserver-web`, so the tenant gateway speaks TLS to the connector. See [Networking](networking.md#tenant-gateway-to-8447).

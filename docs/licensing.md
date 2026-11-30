@@ -67,6 +67,12 @@ licenses apply to you. In particular:
 - The package does not include TAK client applications other than the optional
   ATAK-CIV test device, which is built from the public source and signed with the
   debug keystore that ships in that repository.
+- The ATAK-CIV build includes binary libraries that the upstream repository
+  supplies without source and describes as proprietary: the MrSID Decode SDK,
+  which contains Kakadu, and PGSC Mobile Video. Their own licenses govern
+  redistribution.
+- The TAK Server images do not contain the WebTAK application. The upstream
+  source repository does not include it.
 
 Check each license's full text for your own situation.
 
@@ -83,8 +89,22 @@ The following are facts about the project. They are not a classification.
 - The maintainers have not obtained an export classification for this
   repository or its release packages.
 
+The TAK Product Center, which publishes TAK Server and ATAK-CIV, makes these
+statements. They are quoted as the publisher wrote them and are not this
+project's own classification.
+
+| Component | Publisher statement | Where |
+| --- | --- | --- |
+| ATAK-CIV | "ATAK-CIV is subject to the Export Administration Regulations (EAR) administered by the Department of Commerce, Bureau of Industry and Security (BIS), which advises this item is classified as EAR99." | Footer of [tak.gov](https://tak.gov/), read 2026-11-30 |
+| TAK Server | "Distribution Statement A: Approved for public release; distribution is unlimited." | Source at tag `5.7-RELEASE-14`, for example `src/takserver-package/build.gradle` |
+| Other TAK products | "Other TAK-CIV Product Lines are currently being evaluated for commodity determination." | Footer of [tak.gov](https://tak.gov/), read 2026-11-30 |
+
+The publisher's software license agreement also says that TAK software "is
+subject to United States export control laws". No publisher statement was found
+for CloudTAK.
+
 Whether an export regulation, such as the International Traffic in Arms
-Regulations (ITAR) or the Export Administration Regulations (EAR), applies to
+Regulations (ITAR) or the EAR, applies to
 your use depends on your circumstances. Ask your export compliance office or
 legal counsel before you transfer the package across a border or to a
 restricted party.

@@ -20,8 +20,8 @@ The upstream chart's nginx ingress stays off. The Package exposes the same three
 
 | Host | Gateway | Service | Port | Why this port |
 | --- | --- | --- | --- | --- |
-| `takserver.<domain>` | tenant | `takserver-web` | 8447 | Browser UI. The gateway ends browser TLS and opens a new TLS connection to the pod. `clientAuth` off, admin UI and WebTAK on. |
-| `takserver.<domain>` | passthrough | `takserver-api-service` | 8446 | Certificate enrollment and the OpenID Connect (OIDC) discovery document. Admin UI and WebTAK are off. |
+| `takserver.<domain>` | tenant | `takserver-web` | 8447 | Browser UI. The gateway ends browser TLS and opens a new TLS connection to the pod. `clientAuth` off, `enableAdminUI` and `enableWebtak` on. The image holds no WebTAK application, so the WebTAK flag serves nothing. |
+| `takserver.<domain>` | passthrough | `takserver-api-service` | 8446 | Certificate enrollment and the OpenID Connect (OIDC) discovery document. `enableAdminUI` and `enableWebtak` are off. |
 | `takserver-api.<domain>` | passthrough | `takserver-api-service` | 8443 | Upstream `tak-api-cert`. The connector requires a client certificate. |
 | `takserver-stream.<domain>` | passthrough | `takserver-messaging-service` | 8089 | Upstream streaming ingress. ATAK usually dials 8089. Here that listener is Server Name Indication (SNI) on the passthrough gateway. |
 
