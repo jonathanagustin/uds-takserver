@@ -93,8 +93,19 @@ class ApiCrudSuiteTests(unittest.TestCase):
         self.assertIn("-e TAK_HTTPS_URL=", block)
 
     def test_no_spec_reaches_into_the_server_with_a_shell(self):
+        # One helper may run a program, and only local openssl, to make key
+        # material Node cannot make itself.
+        helper = CRUD / "src" / "pki.ts"
         for path in CRUD.rglob("*.ts"):
+            if "node_modules" in path.parts:
+                continue
             text = path.read_text(encoding="utf-8")
+            if path == helper:
+                self.assertEqual(text.count("execFileSync("), 1, "one call site")
+                self.assertIn("execFileSync('openssl', args, { stdio: 'ignore' })", text)
+                for reach in ("kubectl", "docker", "exec(", "spawn"):
+                    self.assertNotIn(reach, text)
+                continue
             self.assertNotIn("child_process", text, path)
 
 

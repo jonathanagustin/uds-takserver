@@ -5,6 +5,7 @@
 
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { ApiClient } from '../../src/api/ApiClient.js';
+import { missionRoutesPatched } from '../../src/patches.js';
 import { uniqueId } from '../../src/unique.js';
 
 /**
@@ -75,11 +76,14 @@ test.describe.serial('Mission depth journey by guid @api @crud @missions', () =>
     expect((await body<{ name: string }>(await api.get(`${base}/layers/${group}`))).name).toBe('e2e-group');
     expect((await api.put(`${base}/layers/${group}/name`, undefined, { name: 'e2e-renamed', creatorUid })).status()).toBe(200);
     expect((await api.put(`${base}/layers/parent`, undefined, { layerUid: first, parentUid: group, creatorUid })).status()).toBe(200);
-    // Reordering is unusable on this version: the server declares two handlers
-    // for this one path (one names the variable missionGuid, the other
-    // missionName), and answers 500 to every request. The status is pinned so
-    // a version that fixes it shows up here.
-    expect((await api.put(`${base}/layers/${second}/position`, undefined, { afterUid: group, creatorUid })).status()).toBe(500);
+    // Upstream 5.7-RELEASE-14 declares two handlers for the reorder path and
+    // answers 500; the image's mission-route-paths.patch separates them.
+    const move = await api.put(`${base}/layers/${second}/position`, undefined, { afterUid: group, creatorUid });
+    expect(move.status()).toBe(missionRoutesPatched ? 200 : 500);
+    if (missionRoutesPatched) {
+      const byName = await api.put(`/Marti/api/missions/${name}/layers/${second}/position`, undefined, { afterUid: group, creatorUid });
+      expect(byName.status()).toBe(200);
+    }
 
     const layers = await body<{ name: string; mission_layers?: { name: string }[] }[]>(await api.get(`${base}/layers`));
     expect(layers.map(l => l.name).sort()).toEqual(['e2e-renamed', 'e2e-second']);

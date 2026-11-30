@@ -6,6 +6,7 @@
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { MissionApi } from '../../src/api/MissionApi.js';
 import { uniqueId } from '../../src/unique.js';
+import { missionRoutesPatched } from '../../src/patches.js';
 import { config } from '../../src/config.js';
 
 /**
@@ -111,7 +112,7 @@ test.describe.serial('Mission relationships @api @mission', () => {
     expect(response.status()).toBe(404);
   });
 
-  test('reordering a mission layer is unusable: the route is mapped twice', async ({ api }) => {
+  test('reordering a mission layer works only with the route patch: upstream maps the route twice', async ({ api }) => {
     // Two controller methods claim the same path - setLayerPositionByGuid and its
     // name-addressed twin - so Spring refuses to dispatch and every call is a 500:
     //
@@ -133,7 +134,8 @@ test.describe.serial('Mission relationships @api @mission', () => {
       undefined,
       { creatorUid },
     );
-    expect(reorder.status()).toBe(500);
+    // The image's mission-route-paths.patch separates the two handlers.
+    expect(reorder.status()).toBe(missionRoutesPatched ? 200 : 500);
   });
 });
 

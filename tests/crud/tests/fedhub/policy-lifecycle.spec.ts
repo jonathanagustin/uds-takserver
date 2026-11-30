@@ -3,11 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
+import { selfSignedCa } from '../../src/pki.js';
 
 /**
  * The life of a federation policy on the hub: two certificate authorities are
@@ -21,17 +18,6 @@ import { test, expect } from '@playwright/test';
 type CaGroup = { uid: string; subject: string };
 type Edge = { graphType: 'EdgeCell'; id: string; source: { id: string }; target: { id: string } };
 type Policy = { name: string; graphData: { nodes: Array<Record<string, unknown>> } };
-
-function newCa(dir: string, cn: string): Buffer {
-  const cert = join(dir, `${cn}.pem`);
-  execFileSync(
-    'openssl',
-    ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/O=e2e/CN=${cn}`,
-      '-keyout', join(dir, `${cn}.key`), '-out', cert],
-    { stdio: 'ignore' },
-  );
-  return readFileSync(cert);
-}
 
 function policy(name: string, groups: [string, string], from: 0 | 1): Policy {
   const group = (id: string, ca: string, x: number) => ({
@@ -78,7 +64,6 @@ test.describe.serial('Federation policy lifecycle', () => {
   const suffix = Date.now().toString(36);
   const names = [`e2e-ca-a-${suffix}`, `e2e-ca-b-${suffix}`];
   const policyName = `e2e-policy-${suffix}`;
-  const dir = mkdtempSync(join(tmpdir(), 'fedhub-e2e-'));
   const uids: string[] = [];
   let previous: string | undefined;
 
@@ -87,7 +72,6 @@ test.describe.serial('Federation policy lifecycle', () => {
       await request.delete(`/api/deleteGroupCa/${encodeURIComponent(uid)}`).catch(() => {});
     }
     if (previous) await request.get(`/api/activateFederationPolicy/${encodeURIComponent(previous)}`).catch(() => {});
-    rmSync(dir, { recursive: true, force: true });
   });
 
   test('a file that is not a certificate is refused as a group authority', async ({ request }) => {
@@ -100,7 +84,7 @@ test.describe.serial('Federation policy lifecycle', () => {
   test('REGISTER two certificate authorities', async ({ request }) => {
     for (const cn of names) {
       const res = await request.post('/api/addNewGroupCa', {
-        multipart: { file: { name: `${cn}.pem`, mimeType: 'application/x-pem-file', buffer: newCa(dir, cn) } },
+        multipart: { file: { name: `${cn}.pem`, mimeType: 'application/x-pem-file', buffer: selfSignedCa(`/O=e2e/CN=${cn}`) } },
       });
       expect(res.status(), cn).toBe(200);
     }

@@ -6,19 +6,20 @@
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { ApiClient } from '../../src/api/ApiClient.js';
 import { DataFeedApi } from '../../src/api/DataFeedApi.js';
+import { missionRoutesPatched } from '../../src/patches.js';
 import { uniqueId } from '../../src/unique.js';
 
 const body = async <T>(response: { json(): Promise<unknown> }): Promise<T> =>
   ((await response.json()) as { data: T }).data;
 
 /**
- * Mission operations the other journeys do not reach, including routes
- * that cannot work on 5.7-RELEASE-14: the server declares two handlers for the
- * same path, one naming the variable missionName and one missionGuid, and
- * answers 500 "Ambiguous handler methods" to every request. Their status is
- * pinned so a version that fixes them shows up as a failure here.
+ * Mission operations the other journeys do not reach. Three of the routes are
+ * declared twice in upstream 5.7-RELEASE-14 and answer 500 "Ambiguous handler
+ * methods" to every request; the image's mission-route-paths.patch gives each
+ * handler its own path. The tests expect the working routes when the patch is
+ * in the tree and the 500 when it is not.
  */
-test.describe.serial('Mission log entries, data feeds and the routes with two handlers @api @crud @missions', () => {
+test.describe.serial('Mission log entries, data feeds and map layer removal @api @crud @missions', () => {
   const name = uniqueId('e2e-left');
   const creatorUid = 'e2e-left-creator';
   const base = `/Marti/api/missions/${name}`;
@@ -76,15 +77,33 @@ test.describe.serial('Mission log entries, data feeds and the routes with two ha
     expect((await api.get(`/Marti/api/datafeeds/stats/${feedUuid}`)).status()).toBe(500);
   });
 
-  test('adding a data feed to a mission is 500: two handlers claim the path', async ({ api }) => {
-    const res = await api.post(`${base}/feed`, undefined, { creatorUid, dataFeedUid: feedUuid });
-    expect(res.status()).toBe(500);
-    expect((await body<{ feeds?: unknown[] }[]>(await api.get(base)))[0].feeds ?? []).toEqual([]);
+  test('a data feed is added to the mission and removed, by name and by guid', async ({ api }) => {
+    const feedsOf = async () =>
+      (await body<{ guid: string; feeds?: { uid: string; dataFeedUid: string }[] }[]>(await api.get(base)))[0];
+    if (!missionRoutesPatched) {
+      // Unpatched 5.7-RELEASE-14: two handlers claim the path, so the server answers 500.
+      expect((await api.post(`${base}/feed`, undefined, { creatorUid, dataFeedUid: feedUuid })).status()).toBe(500);
+      expect((await feedsOf()).feeds ?? []).toEqual([]);
+      return;
+    }
+    expect((await api.post(`${base}/feed`, undefined, { creatorUid, dataFeedUid: feedUuid })).status()).toBe(200);
+    const withFeed = await feedsOf();
+    expect(withFeed.feeds!.map(f => f.dataFeedUid)).toEqual([feedUuid]);
+    expect((await api.delete(`${base}/feed/${withFeed.feeds![0].uid}`, { creatorUid })).status()).toBe(200);
+    expect((await body<{ type: string }[]>(await api.get(`${base}/changes`))).map(c => c.type)).toContain('CREATE_DATA_FEED');
+
+    const byGuid = await api.post(`/Marti/api/missions/guid/${withFeed.guid}/feed`, undefined, { creatorUid, dataFeedUid: feedUuid });
+    expect(byGuid.status()).toBe(200);
   });
 
-  test('removing a mission map layer by name is 500 for the same reason; removing an unknown feed is accepted', async ({ api }) => {
-    expect((await api.delete(`${base}/maplayers/${uniqueId('e2e-nolayer')}`, { creatorUid })).status()).toBe(500);
-    expect((await api.delete(`${base}/feed/${uniqueId('e2e-nofeed')}`, { creatorUid })).status()).toBe(200);
+  test('a mission map layer delete answers by name and by guid', async ({ api }) => {
+    const layer = uniqueId('e2e-nolayer');
+    const guid = (await body<{ guid: string }[]>(await api.get(base)))[0].guid;
+    // Unpatched, the by-name route is one of the doubly-declared paths and the by-guid one does not exist.
+    expect((await api.delete(`${base}/maplayers/${layer}`, { creatorUid })).status()).toBe(missionRoutesPatched ? 200 : 500);
+    expect((await api.delete(`/Marti/api/missions/guid/${guid}/maplayers/${layer}`, { creatorUid })).status()).toBe(
+      missionRoutesPatched ? 200 : 404,
+    );
   });
 
   test('DELETE the mission', async ({ api }) => {

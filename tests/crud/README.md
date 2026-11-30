@@ -126,5 +126,17 @@ TAK_RECORD_REQUESTS=/tmp/requests.txt pnpm exec playwright test \
 python3 crud/scripts/report-api-coverage.py crud/openapi/5.7-release-14.json /tmp/requests.txt
 ```
 
-On a standalone 5.7-RELEASE-14 server the journeys call 349 of 393 operations. The report lists the rest by path. `--min PERCENT` makes it fail below a floor.
+On the standalone server the journeys call 390 of 393 operations. The three left out are deliberate:
 
+- `PUT /Marti/api/authentication/config` writes the LDAP configuration.
+- `PUT /Marti/api/groups/active` and `PUT /Marti/api/groups/activebits` change the groups of the identity the suite itself runs as.
+
+The report lists whatever is not called by path. `--min PERCENT` makes it fail below a floor.
+
+## What depends on the server under test
+
+| Setting | Set by | Effect |
+| --- | --- | --- |
+| `mission-route-paths.patch` in `.github/container-and-chart/docker/` | the checkout | The three mission routes upstream declares twice are expected to work. Without the patch they are expected to answer 500. `TAK_MISSION_ROUTES_PATCHED=0` or `1` overrides it for a server built from another tree. Pass `--renames crud/openapi/patches/mission-route-paths.json` to the coverage report for a patched server. |
+| `TAK_SIGNING_CA=1` | the standalone rig | The certificate enrollment journey runs. |
+| `TAK_API_ALLOW_CONFIG_WRITES=1` | the standalone rig | The security, federation and messaging configuration are written back unchanged. Never set this for a deployment you want to keep. |

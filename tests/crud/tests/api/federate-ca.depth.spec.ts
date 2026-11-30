@@ -3,12 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test, expect } from '../../src/fixtures/test-fixtures.js';
 import { ApiClient } from '../../src/api/ApiClient.js';
+import { selfSignedCa } from '../../src/pki.js';
 import { uniqueId } from '../../src/unique.js';
 
 const body = async <T>(response: { json(): Promise<unknown> }): Promise<T> =>
@@ -27,7 +24,6 @@ interface CaSummary {
  */
 test.describe.serial('Federate certificate authority journey @api @crud @federation', () => {
   const cn = uniqueId('e2e-fedca');
-  const dir = mkdtempSync(join(tmpdir(), 'tak-fedca-'));
   let fingerprint = '';
 
   const mine = async (api: ApiClient) =>
@@ -39,18 +35,11 @@ test.describe.serial('Federate certificate authority journey @api @crud @federat
       await client.delete(`/Marti/api/federatecertificates/${fingerprint}`).catch(() => {});
       await client.dispose();
     }
-    rmSync(dir, { recursive: true, force: true });
   });
 
   test('UPLOAD a certificate authority', async ({ api }) => {
-    const cert = join(dir, 'ca.pem');
-    execFileSync(
-      'openssl',
-      ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/O=e2e/CN=${cn}`, '-keyout', join(dir, 'ca.key'), '-out', cert],
-      { stdio: 'ignore' },
-    );
     const res = await api.postMultipart('/Marti/api/federatecertificates', {
-      file: { name: 'ca.pem', mimeType: 'application/x-pem-file', buffer: readFileSync(cert) },
+      file: { name: 'ca.pem', mimeType: 'application/x-pem-file', buffer: selfSignedCa(`/O=e2e/CN=${cn}`) },
     });
     expect(res.status(), await res.text()).toBe(200);
   });
