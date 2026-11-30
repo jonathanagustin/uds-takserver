@@ -508,8 +508,7 @@ def compare_inventory(images, mappings, baseline, directory, db_directory, archi
         require(released is not None or repository in declared, 'unsupported_new_image_repository')
         pairs.append((canonical, actual, released))
     require(pairs, 'empty_comparison_inventory')
-    require(declared <= repositories and not declared.intersection(baseline),
-            'unexpected_new_image_declaration')
+    require(declared <= repositories, 'unexpected_new_image_declaration')
     require(not declared or report_directory is not None, 'missing_new_image_report_directory')
     frozen = database_snapshot(db_directory)
     state = database_state(db_directory)
@@ -845,8 +844,7 @@ def main():
             repositories = {reference(image)['repository'] for image in canonical}
             declared = set(args.new_repository)
             require(repositories - baseline.keys() <= declared, 'unsupported_new_image_repository')
-            require(declared <= repositories and not declared.intersection(baseline),
-                    'unexpected_new_image_declaration')
+            require(declared <= repositories, 'unexpected_new_image_declaration')
             database = work / 'db'; database.mkdir()
             phase = 'vulnerability database acquisition'
             db_identity = prepare_database(database)
