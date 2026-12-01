@@ -17,6 +17,7 @@ on:
       - fedhub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
       - .github/container-and-chart/docker/dependency-security-updates.patch
+      - .github/container-and-chart/docker/netty-openssl-classes.patch
       - .github/scripts/ci-tool.sh
       - .github/scripts/k3d-load-image.sh
       - .github/ci-tools/tools.tsv
@@ -30,6 +31,7 @@ on:
       - .github/container-and-chart/fedhub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
       - .github/container-and-chart/docker/dependency-security-updates.patch
+      - .github/container-and-chart/docker/netty-openssl-classes.patch
       - .github/scripts/ci-tool.sh
       - .github/scripts/k3d-load-image.sh
       - .github/ci-tools/tools.tsv
