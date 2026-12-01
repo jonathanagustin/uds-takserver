@@ -35,6 +35,12 @@ Netty renamed (`engineMap` to `engines`) and was changed by hand. TAK's
 changes are: no host name check on the client side, and a method that
 replaces the truststore of a running server.
 
+The Federation Hub image (`../fedhub/Dockerfile`) builds from the same source
+and applies `dependency-security-updates.patch` and
+`netty-openssl-classes.patch` from this directory: the hub compiles
+`takserver-fig-core`, where the three Netty classes are. It does not apply the
+others, which change TAK Server code the hub does not use.
+
 ## What a version patch cannot fix
 
 - **Tomcat 10.1.62 has `CVE-2026-133325`**, which needs Tomcat clustering with
