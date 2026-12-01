@@ -191,6 +191,11 @@ apply_patch() {
 # one. This rewrites the stale per-package records from dpkg's own. It runs
 # for every image, patched or not, and does nothing to an image without
 # status.d.
+#
+# dpkg-status-sync.py lives in the image's build directory on purpose. The
+# image tag key is the git tree of that directory (build.sh --tag), so a
+# change to how records are synced gives a new key and a rebuild. This script
+# is outside that directory: a change here alone reuses the existing images.
 sync_status_records() {
   local image="$1" records="${work}/dpkg" container changed
   rm -rf "${records}"
@@ -201,7 +206,7 @@ sync_status_records() {
     docker rm "${container}" >/dev/null
     return 0
   fi
-  changed="$(python3 "$(dirname "${BASH_SOURCE[0]}")/dpkg-status-sync.py" \
+  changed="$(python3 "$(dirname "${BASH_SOURCE[0]}")/../container-and-chart/docker/dpkg-status-sync.py" \
     "${records}/status" "${records}/status.d" "${records}/out")"
   if [[ -z "${changed}" ]]; then
     docker rm "${container}" >/dev/null

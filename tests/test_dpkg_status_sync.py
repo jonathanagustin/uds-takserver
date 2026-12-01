@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / ".github/scripts/dpkg-status-sync.py"
+SCRIPT = ROOT / ".github/container-and-chart/docker/dpkg-status-sync.py"
 SPEC = importlib.util.spec_from_file_location("dpkg_status_sync", SCRIPT)
 sync = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sync)
@@ -111,6 +111,15 @@ class PatchScriptTests(unittest.TestCase):
         self.assertLess(loop.index('sync_status_records "${image}"'), loop.index('after_report='))
         # Not inside the "nothing to patch" early exit.
         self.assertLess(loop.index('sync_status_records "${image}"'), loop.index("continue"))
+
+    def test_the_sync_script_is_part_of_the_image_key(self):
+        # build.sh --tag keys the images on the git tree of the build
+        # directory. Kept there, a change to the sync rebuilds the images.
+        self.assertEqual(SCRIPT.parent, ROOT / ".github/container-and-chart/docker")
+        self.assertIn("../container-and-chart/docker/dpkg-status-sync.py", self.script)
+        ignore = (SCRIPT.parent / ".dockerignore").read_text(encoding="utf-8")
+        self.assertEqual(ignore.splitlines()[0], "*")
+        self.assertNotIn("dpkg-status-sync.py", ignore)
 
     def test_a_patch_that_changes_nothing_fails_the_build(self):
         self.assertIn('if [[ "${after}" -ge "${before}" ]]; then', self.script)
