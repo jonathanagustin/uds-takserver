@@ -15,6 +15,7 @@ on:
       - .github/container-and-chart/fedhub/**
       - charts/federation-hub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
+      - .github/container-and-chart/docker/dependency-security-updates.patch
       - .github/workflows/fedhub-image.yaml
   push:
     branches:
@@ -24,6 +25,7 @@ on:
       - upstream/takserver
       - .github/container-and-chart/fedhub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
+      - .github/container-and-chart/docker/dependency-security-updates.patch
       - .github/workflows/fedhub-image.yaml
   workflow_dispatch:
 
