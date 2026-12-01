@@ -17,6 +17,12 @@
 
 ARG BUILDER_IMAGE=dhi.io/eclipse-temurin:17-jdk-debian13-dev@sha256:ba4e18dd9a9854f57689a9f59169453df5ef5e8005ea72e5ac4a3222c9c37de5
 ARG RUNTIME_IMAGE=dhi.io/eclipse-temurin:17-jdk-debian13-dev@sha256:ba4e18dd9a9854f57689a9f59169453df5ef5e8005ea72e5ac4a3222c9c37de5
+# The api, messaging and plugins images run on the variant with no shell and
+# no package manager. See the service-base stage.
+# NOT YET PINNED: the digest goes here once the first CI build prints it.
+ARG SERVICE_RUNTIME_IMAGE=dhi.io/eclipse-temurin:17-debian13
+
+FROM ${SERVICE_RUNTIME_IMAGE} AS service-runtime
 
 FROM ${BUILDER_IMAGE} AS builder
 
@@ -324,7 +330,81 @@ RUN chmod 0755 /opt/tak/certs/*.sh \
     && chmod 0777 /opt/tak/certs
 CMD ["sh", "/takserver-config-cluster.sh"]
 
-FROM cluster-base AS takserver-messaging
+# The api, messaging and plugins containers run one JVM each. Their start
+# scripts and probes use a shell, cat, grep, sleep, touch, rm and a port
+# check. They never call curl, openssl or ncat: the init containers and Jobs
+# that do run from the takserver-config image. So these three images do not
+# carry those packages, or apt, or the rest of the -dev variant.
+#
+# service-tools builds, in a stage that has apt, the small tree that goes on
+# top of the bare runtime: a static BusyBox, links for the commands above,
+# port-open for the probes' port check, and the package record scanners read.
+FROM ${RUNTIME_IMAGE} AS service-tools
+USER 0
+COPY service-tools.sh port-open.sh /tmp/
+RUN --mount=from=service-runtime,target=/runtime-root \
+    sh /tmp/service-tools.sh /runtime-root /staging /tmp/port-open.sh
+
+# The files cluster-base prepared, gathered so one COPY carries them with
+# their modes. The list is everything cluster-base adds to its base image.
+FROM cluster-base AS service-files
+RUN mkdir /service-root \
+    && cp -a --parents \
+        /takserver.war \
+        /setenv.sh \
+        /UserManager.jar \
+        /CoreConfig.xml \
+        /logging-restrictsize.xml \
+        /takserver.sh \
+        /takserver-api-cluster.sh \
+        /takserver-messaging-cluster.sh \
+        /takserver-plugins-cluster.sh \
+        /UserAuthenticationFile.xml \
+        /enable_admin.sh \
+        /messaging-readiness.sh \
+        /api-readiness.sh \
+        /takserver-pm.jar \
+        /ignite-extensions.jar \
+        /opt/tak \
+        /certs \
+        /logs \
+        /conf \
+        /work \
+        /licenses \
+        /service-root/ \
+    && sed -i 's/nc -z -w 3 /port-open 3 /' /service-root/api-readiness.sh \
+    && sed -i 's/nc -zw3 /port-open 3 /' /service-root/messaging-readiness.sh \
+    && test "$(grep -c 'port-open 3 ' /service-root/api-readiness.sh)" = 2 \
+    && grep -q '^port-open 3 \$POSTGRES_HOST \$POSTGRES_PORT$' /service-root/messaging-readiness.sh \
+    && ! grep -qw nc /service-root/api-readiness.sh /service-root/messaging-readiness.sh
+
+FROM ${SERVICE_RUNTIME_IMAGE} AS service-base
+USER 0
+COPY --from=service-tools /staging/ /
+COPY --from=service-files /service-root/ /
+WORKDIR /
+ENV PLUGIN_MANAGER_MAX_HEAP=128
+# A runtime-only Java image may start `java` as its entrypoint, and the CMD of
+# each service would then be handed to it as arguments.
+ENTRYPOINT []
+# The first RUN this stage can do: the shell arrived with the COPY above.
+# It fails the build if a start script, the JVM or a probe's command is
+# missing, and if curl, openssl or a package manager came along.
+RUN chmod 1777 / \
+    && java -version \
+    && for file in /takserver-api-cluster.sh /takserver-messaging-cluster.sh /takserver-plugins-cluster.sh \
+           /api-readiness.sh /messaging-readiness.sh /enable_admin.sh; do test -x "$file" || exit 1; done \
+    && test "$(busybox stat -c %a /opt/tak)" = 777 \
+    && test "$(busybox stat -c %a /opt/tak/UserAuthenticationFile.xml)" = 666 \
+    && test -s /takserver.war && test -s /takserver-pm.jar \
+    && ! port-open 1 127.0.0.1 9 \
+    && for absent in curl openssl ncat apt apt-get dpkg bash; do \
+           for dir in /bin /usr/bin /usr/local/bin /usr/sbin /sbin; do \
+               if [ -e "$dir/$absent" ]; then echo "$dir/$absent is in the service image" >&2; exit 1; fi; \
+           done; \
+       done
+
+FROM service-base AS takserver-messaging
 ARG UPSTREAM_REF=5.7-RELEASE-14
 ARG UPSTREAM_SHA
 ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver
@@ -335,7 +415,7 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 CMD ["sh", "/takserver-messaging-cluster.sh"]
 
-FROM cluster-base AS takserver-api
+FROM service-base AS takserver-api
 ARG UPSTREAM_REF=5.7-RELEASE-14
 ARG UPSTREAM_SHA
 ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver
@@ -346,7 +426,7 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 CMD ["sh", "/takserver-api-cluster.sh"]
 
-FROM cluster-base AS takserver-plugins
+FROM service-base AS takserver-plugins
 ARG UPSTREAM_REF=5.7-RELEASE-14
 ARG UPSTREAM_SHA
 ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver

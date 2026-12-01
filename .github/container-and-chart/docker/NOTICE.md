@@ -45,6 +45,14 @@ on the dates below as follows:
   `src/takserver-core/src/test/java/tak/server/KMLMissionServletTests.java`,
   a unit test, so the test sets its servlet's fields itself; Mockito can no
   longer do so with the newer Tomcat. It changes no server code.
+- The `takserver-api`, `takserver-messaging` and `takserver-plugins` images
+  carry BusyBox, unmodified, as Debian's `busybox-static` package builds it,
+  for the shell and the few commands their start scripts and probes run.
+  BusyBox is licensed GPL-2.0-only. Its source is Debian's `busybox` source
+  package at the version the image's `/var/lib/dpkg/status.d/busybox-static`
+  records. Those three images also add `port-open`, a four-line script from
+  this repository, and their copies of `api-readiness.sh` and
+  `messaging-readiness.sh` call it where the other images call `nc -z`.
 - The image adds `api-readiness.sh`, a Prometheus JMX exporter and its
   configuration, a seed `UserAuthenticationFile.xml`, and
   `publish-cert-configmap.sh`. It does not change other upstream files.

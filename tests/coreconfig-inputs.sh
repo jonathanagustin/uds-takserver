@@ -113,7 +113,7 @@ fi
 listening=1
 for port in "${open_port}" "${closed_port}"; do
   if k exec deploy/takserver-messaging -n takserver -c takserver-messaging -- \
-    bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}" >/dev/null 2>&1; then
+    port-open 2 127.0.0.1 "${port}" >/dev/null 2>&1; then
     pass "TAK Server is listening on ${port} inside the messaging pod"
   else
     fail "TAK Server is not listening on ${port} inside the messaging pod"

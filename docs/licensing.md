@@ -44,6 +44,7 @@ for a given release.
 | PostgreSQL | PostgreSQL License |
 | PostGIS | GPL-2.0-or-later |
 | Apache Ignite | Apache-2.0 |
+| BusyBox, in the `takserver-api`, `takserver-messaging` and `takserver-plugins` images | GPL-2.0-only |
 | NATS server and config reloader | Apache-2.0 |
 | Velero, when file-system backup is on | Apache-2.0 |
 | ws-scrcpy, in the test device viewer | MIT |
