@@ -15,7 +15,7 @@
 // unless every listed library is at exactly the listed version, so an entry
 // that npm ignored cannot pass as a fix.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [mode, api, file] = process.argv.slice(2);
@@ -36,6 +36,25 @@ if (mode === "apply") {
   }
   manifest.overrides = overrides;
   writeFileSync(join(api, "package.json"), `${JSON.stringify(manifest, null, 4)}\n`);
+
+  // npm leaves a parent's own copy in place, marked invalid, when the shared
+  // copy is already at the version the override asks for. Running npm dedupe
+  // fixes that and also moves unrelated libraries. So drop only that one
+  // nested copy here; the parent then loads the shared one.
+  const lock = read("package-lock.json");
+  for (const [name, value] of Object.entries(overrides)) {
+    if (typeof value === "string") continue;
+    for (const [child, version] of Object.entries(value)) {
+      const nested = `node_modules/${name}/node_modules/${child}`;
+      const shared = lock.packages[`node_modules/${child}`];
+      if (lock.packages[nested] && lock.packages[nested].version !== version && shared?.version === version) {
+        delete lock.packages[nested];
+        rmSync(join(api, nested), { recursive: true, force: true });
+        console.log(`${name} > ${child}: removed its own copy; it now uses the shared ${version}`);
+      }
+    }
+  }
+  writeFileSync(join(api, "package-lock.json"), `${JSON.stringify(lock, null, 2)}\n`);
   console.log(`wrote ${Object.keys(overrides).length} override entries`);
   process.exit(0);
 }

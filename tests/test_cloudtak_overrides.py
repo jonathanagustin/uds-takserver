@@ -112,6 +112,36 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("not installed", result.stderr)
 
+    def test_apply_drops_a_parents_own_copy_when_the_shared_one_is_the_target(self):
+        # npm keeps request's own qs, marked invalid, when the shared qs is
+        # already the version asked for. apply removes that one entry.
+        lock = {
+            "node_modules/qs": {"version": "6.16.1"},
+            "node_modules/request/node_modules/qs": {"version": "6.5.5"},
+            "node_modules/other/node_modules/qs": {"version": "6.5.5"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            api = Path(tmp)
+            (api / "package.json").write_text(json.dumps({"name": "api"}), encoding="utf-8")
+            (api / "package-lock.json").write_text(json.dumps({"packages": lock}), encoding="utf-8")
+            (api / "overrides.json").write_text(json.dumps({"request": {"qs": "6.16.1"}}), encoding="utf-8")
+            nested = api / "node_modules/request/node_modules/qs"
+            nested.mkdir(parents=True)
+            (nested / "package.json").write_text("{}", encoding="utf-8")
+            result = subprocess.run(
+                ["node", str(SCRIPT), "apply", str(api), str(api / "overrides.json")],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            after = json.loads((api / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+            self.assertEqual(sorted(after), ["node_modules/other/node_modules/qs", "node_modules/qs"])
+            self.assertFalse(nested.exists())
+            verify = subprocess.run(
+                ["node", str(SCRIPT), "verify", str(api), str(api / "overrides.json")],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(verify.returncode, 0, verify.stderr)
+
     def test_apply_writes_overrides_and_refuses_to_replace_upstreams(self):
         result, manifest = self.run_script("apply", {}, {"a": "1.2.3"})
         self.assertEqual(result.returncode, 0, result.stderr)
