@@ -62,6 +62,14 @@ class ServiceImageBuildTests(unittest.TestCase):
         self.assertIn("for absent in curl openssl ncat apt apt-get dpkg bash; do", stage)
         self.assertNotIn("apt-get install", stage)
 
+    def test_the_services_get_the_library_netty_tls_is_linked_against(self):
+        # On arm64 the bare runtime has no libgcc_s.so.1, and messaging stopped
+        # at start with UnsatisfiedLinkError from netty-tcnative.
+        tools = self.dockerfile.split("FROM ${RUNTIME_IMAGE} AS service-tools", 1)[1].split("\nFROM ", 1)[0]
+        self.assertIn('/tmp/port-open.sh "libgcc-s1"', tools)
+        base = self.dockerfile.split("FROM ${SERVICE_RUNTIME_IMAGE} AS service-base", 1)[1].split("\nFROM ", 1)[0]
+        self.assertIn("ls /usr/lib/*-linux-gnu/libgcc_s.so.1", base)
+
     def test_the_probes_use_port_open_in_these_images_only(self):
         stage = self.dockerfile.split("FROM cluster-base AS service-files", 1)[1].split("\nFROM ", 1)[0]
         self.assertIn("/service-root/api-readiness.sh", stage)

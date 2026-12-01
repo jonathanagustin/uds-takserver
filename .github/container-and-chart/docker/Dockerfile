@@ -340,11 +340,15 @@ CMD ["sh", "/takserver-config-cluster.sh"]
 # service-tools builds, in a stage that has apt, the small tree that goes on
 # top of the bare runtime: a static BusyBox, links for the commands above,
 # port-open for the probes' port check, and the package record scanners read.
+#
+# libgcc-s1 goes along. TAK's streaming listeners use Netty's native TLS
+# library, which is linked against libgcc_s.so.1, and the bare runtime does
+# not carry it: without it messaging stops at start with UnsatisfiedLinkError.
 FROM ${RUNTIME_IMAGE} AS service-tools
 USER 0
 COPY service-tools.sh port-open.sh /tmp/
 RUN --mount=from=service-runtime,target=/runtime-root \
-    sh /tmp/service-tools.sh /runtime-root /staging /tmp/port-open.sh
+    sh /tmp/service-tools.sh /runtime-root /staging /tmp/port-open.sh "libgcc-s1"
 
 # The files cluster-base prepared, gathered so one COPY carries them with
 # their modes. The list is everything cluster-base adds to its base image.
@@ -398,6 +402,7 @@ RUN chmod 1777 / \
     && test "$(busybox stat -c %a /opt/tak)" = 777 \
     && test "$(busybox stat -c %a /opt/tak/UserAuthenticationFile.xml)" = 666 \
     && test -s /takserver.war && test -s /takserver-pm.jar \
+    && ls /usr/lib/*-linux-gnu/libgcc_s.so.1 \
     && ! port-open 1 127.0.0.1 9 \
     && for absent in curl openssl ncat apt apt-get dpkg bash; do \
            for dir in /bin /usr/bin /usr/local/bin /usr/sbin /sbin; do \
