@@ -17,6 +17,8 @@ on:
       - fedhub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
       - .github/container-and-chart/docker/dependency-security-updates.patch
+      - .github/scripts/ci-tool.sh
+      - .github/ci-tools/tools.tsv
       - .github/workflows/fedhub-image.yaml
   push:
     branches:
@@ -27,6 +29,8 @@ on:
       - .github/container-and-chart/fedhub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
       - .github/container-and-chart/docker/dependency-security-updates.patch
+      - .github/scripts/ci-tool.sh
+      - .github/ci-tools/tools.tsv
       - .github/workflows/fedhub-image.yaml
   workflow_dispatch:
 
@@ -116,7 +120,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSLo "${RUNNER_TEMP}/k3d" "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          .github/scripts/ci-tool.sh fetch k3d "${K3D_VERSION}" amd64 "${RUNNER_TEMP}/k3d"
           echo "${K3D_SHA256}  ${RUNNER_TEMP}/k3d" | sha256sum -c -
           sudo install -m 0755 "${RUNNER_TEMP}/k3d" /usr/local/bin/k3d
           k3d cluster create fedhub --agents 0 --k3s-arg '--disable=traefik@server:0' --wait
