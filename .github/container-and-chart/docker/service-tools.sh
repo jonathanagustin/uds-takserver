@@ -22,15 +22,15 @@ applets="sh cat grep sleep touch rm ls ps sed awk head tail mkdir chmod cp mv en
 
 echo "== the runtime base"
 for path in bin usr/bin usr/local/bin var/lib/dpkg/status var/lib/dpkg/status.d; do
-    if [ -L "$runtime/$path" ]; then echo "$path -> $(readlink "$runtime/$path")"
-    elif [ -d "$runtime/$path" ]; then echo "$path: directory, $(find "$runtime/$path" -mindepth 1 -maxdepth 1 | wc -l) entries"
-    elif [ -e "$runtime/$path" ]; then echo "$path: file"
-    else echo "$path: absent"
+    if [ -L "${runtime}/${path}" ]; then echo "${path} -> $(readlink "${runtime}/${path}")"
+    elif [ -d "${runtime}/${path}" ]; then echo "${path}: directory, $(find "${runtime}/${path}" -mindepth 1 -maxdepth 1 | wc -l) entries"
+    elif [ -e "${runtime}/${path}" ]; then echo "${path}: file"
+    else echo "${path}: absent"
     fi
 done
 for name in sh bash busybox java keytool nc; do
     for dir in bin usr/bin usr/local/bin; do
-        if [ -e "$runtime/$dir/$name" ]; then echo "has /$dir/$name"; fi
+        if [ -e "${runtime}/${dir}/${name}" ]; then echo "has /${dir}/${name}"; fi
     done
 done
 
@@ -41,26 +41,26 @@ echo "== busybox-static $(dpkg-query -W -f '${Version}' busybox-static)"
 
 # A merged /usr has /bin as a link to usr/bin. Follow what the base has, so
 # the copy never replaces a link with a directory or the other way round.
-if [ -L "$runtime/bin" ] || [ ! -e "$runtime/bin" ]; then bindir=usr/bin; else bindir=bin; fi
-mkdir -p "$staging/$bindir"
-if [ ! -e "$runtime/bin" ] && [ ! -L "$runtime/bin" ]; then ln -s usr/bin "$staging/bin"; fi
-install -m 0755 "$busybox" "$staging/$bindir/busybox"
-for applet in $applets nc timeout true; do
-    "$busybox" --list | grep -qx "$applet" || { echo "busybox has no $applet applet" >&2; exit 1; }
+if [ -L "${runtime}/bin" ] || [ ! -e "${runtime}/bin" ]; then bindir=usr/bin; else bindir=bin; fi
+mkdir -p "${staging}/${bindir}"
+if [ ! -e "${runtime}/bin" ] && [ ! -L "${runtime}/bin" ]; then ln -s usr/bin "${staging}/bin"; fi
+install -m 0755 "${busybox}" "${staging}/${bindir}/busybox"
+for applet in ${applets} nc timeout true; do
+    "${busybox}" --list | grep -qx "${applet}" || { echo "busybox has no ${applet} applet" >&2; exit 1; }
 done
-for applet in $applets; do
-    if [ -e "$runtime/bin/$applet" ] || [ -e "$runtime/usr/bin/$applet" ]; then
-        echo "kept the base image's $applet"
+for applet in ${applets}; do
+    if [ -e "${runtime}/bin/${applet}" ] || [ -e "${runtime}/usr/bin/${applet}" ]; then
+        echo "kept the base image's ${applet}"
         continue
     fi
-    ln -s busybox "$staging/$bindir/$applet"
+    ln -s busybox "${staging}/${bindir}/${applet}"
 done
-install -m 0755 "$port_open" "$staging/$bindir/port-open"
+install -m 0755 "${port_open}" "${staging}/${bindir}/port-open"
 
 # The record image scanners read, so the image is scanned for what it holds.
-mkdir -p "$staging/var/lib/dpkg/status.d"
-dpkg-query -s busybox-static > "$staging/var/lib/dpkg/status.d/busybox-static"
-if [ -f "$runtime/var/lib/dpkg/status" ]; then
-    { cat "$runtime/var/lib/dpkg/status"; echo; cat "$staging/var/lib/dpkg/status.d/busybox-static"; echo; } \
-        > "$staging/var/lib/dpkg/status"
+mkdir -p "${staging}/var/lib/dpkg/status.d"
+dpkg-query -s busybox-static > "${staging}/var/lib/dpkg/status.d/busybox-static"
+if [ -f "${runtime}/var/lib/dpkg/status" ]; then
+    { cat "${runtime}/var/lib/dpkg/status"; echo; cat "${staging}/var/lib/dpkg/status.d/busybox-static"; echo; } \
+        > "${staging}/var/lib/dpkg/status"
 fi
