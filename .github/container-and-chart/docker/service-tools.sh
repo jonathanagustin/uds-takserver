@@ -13,9 +13,10 @@
 set -eu
 #
 # packages: Debian packages to unpack as well, for an image that needs more
-# than BusyBox (Ignite's launcher is written for bash). Each is unpacked with
-# no maintainer scripts and recorded like BusyBox. A package the base already
-# records is left alone. Dependencies are not followed: name what is needed.
+# than BusyBox (Ignite's launcher is written for bash). The files of each, as
+# installed in this build stage, are copied and recorded like BusyBox. A
+# package the base already records is left alone. Dependencies are not
+# followed: name what is needed.
 # applets: more BusyBox commands to link for that image.
 runtime="$1"; staging="$2"; port_open="$3"; packages="${4:-}"; more_applets="${5:-}"
 
@@ -69,20 +70,30 @@ dpkg-query -s busybox-static > "${staging}/var/lib/dpkg/status.d/busybox-static"
 added="busybox-static"
 
 if [ -n "${packages}" ]; then
-    debs="$(mktemp -d)"
-    chmod 0755 "${debs}"
     for package in ${packages}; do
         if [ -e "${runtime}/var/lib/dpkg/status.d/${package}" ] ||
             grep -qsx "Package: ${package}" "${runtime}/var/lib/dpkg/status"; then
             echo "kept the base image's ${package}"
             continue
         fi
-        (cd "${debs}" && apt-get download "${package}" > /dev/null)
-        deb="$(find "${debs}" -name "${package}_*.deb" | head -n 1)"
-        [ -n "${deb}" ] || { echo "no package file for ${package}" >&2; exit 1; }
-        dpkg-deb -x "${deb}" "${staging}"
-        { dpkg-deb -f "${deb}"; echo "Status: install ok installed"; } > "${staging}/var/lib/dpkg/status.d/${package}"
-        echo "== ${package} $(dpkg-deb -f "${deb}" Version)"
+        # Take the package as this stage has it installed. The -dev base
+        # carries its own builds of some packages, and those cannot be
+        # downloaded again as package files.
+        if ! dpkg-query -W -f '${db:Status-Abbrev}' "${package}" 2> /dev/null | grep -q '^ii'; then
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${package}" > /dev/null
+        fi
+        dpkg -L "${package}" | while IFS= read -r file; do
+            if [ -d "${file}" ] && [ ! -L "${file}" ]; then continue; fi
+            if [ ! -e "${file}" ] && [ ! -L "${file}" ]; then continue; fi
+            # dpkg may list /bin/x where /bin is a link to usr/bin. Copy to
+            # the real directory, so the staging tree never has a directory
+            # where the base has a link.
+            target="$(readlink -f "$(dirname "${file}")")"
+            mkdir -p "${staging}${target}"
+            cp -a "${file}" "${staging}${target}/"
+        done
+        dpkg-query -s "${package}" > "${staging}/var/lib/dpkg/status.d/${package}"
+        echo "== ${package} $(dpkg-query -W -f '${Version}' "${package}")"
         added="${added} ${package}"
     done
 fi
