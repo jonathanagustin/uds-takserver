@@ -40,7 +40,9 @@ The Federation Hub image (`../fedhub/Dockerfile`) builds from the same source
 and applies `dependency-security-updates.patch` and
 `netty-openssl-classes.patch` from this directory: the hub compiles
 `takserver-fig-core`, where the three Netty classes are. It does not apply the
-others, which change TAK Server code the hub does not use.
+others. Most change TAK Server code the hub does not use.
+`transitive-library-floors.patch` changes the build file both share, and the
+hub's build has not been tested with it.
 
 ## What a version patch cannot fix
 
