@@ -4,7 +4,8 @@ Date: 2026-12-01
 
 ## Status
 
-Proposed. Not qualified: see Acceptance.
+Accepted on December 1, 2026, in
+[#1059](https://github.com/jonathanagustin/uds-takserver/pull/1059), after the qualification under Acceptance.
 
 ## Context
 
@@ -74,10 +75,7 @@ of the five, and bash in any but Ignite.
 
 ## Consequences
 
-- Measured by the scan job on the first version of this change, which covered
-  the three services: each went from 476 findings on `main` to 155 (operating
-  system packages and Java libraries together). `takserver-database-setup`
-  (438) and `takserver-ignite` (505) are not measured yet.
+- The measured finding counts are under Acceptance.
 - `17-debian13` is a Java runtime, not a JDK. `keytool` is there; `jcmd`,
   `jstack` and `jmap` are not. [ADR 0025](0025-temurin-runtime-candidate.md)
   asked to keep Java process diagnostics, and this gives them up in five
@@ -97,11 +95,28 @@ of the five, and bash in any but Ignite.
 
 ## Acceptance
 
-Before this is accepted: both native builds with Copa and strict package
-validation; all six images through install, upgrade and airgap on amd64 and
-arm64; the scan comparison for all five images.
+Qualified on the DHI images, amd64 and arm64, at commit `0677f89` of #1059:
+both native builds with Copa and the scan comparison; fresh install, airgap
+install and upgrade from the previous release; full-core deployment. All
+passed.
 
-Shown so far: the three service images build on the DHI base on amd64 and
-arm64 and the scan job reported the numbers above. Ignite and the three
-services were also run on a local cluster on stand-in bases with no shell
-(`gcr.io/distroless/java17-debian12` and `java17-debian13`).
+What the qualification found, each fixed in the same change:
+
+- The base has no `libgcc_s.so.1`. Netty's native TLS library is linked
+  against it, and messaging stopped at start. The three service images now
+  carry `libgcc-s1`, and the build fails without the library. A stand-in base
+  used before CI had the library and did not show this.
+- The `-dev` base has its own build of bash, which apt cannot download again
+  as a package file. The extra packages are copied as the build stage has
+  them installed.
+- Two tests started helper pods from the `takserver-api` image and ran bash,
+  curl and ncat in them. They use the `takserver-config` image now. One of
+  them, the zero-trust probe, reads "no answer" as denied and would have
+  passed without testing anything; its script now refuses to run when a tool
+  it probes with is missing.
+
+Measured by the scan job: `takserver-api`, `takserver-messaging` and
+`takserver-plugins` went from 476 findings to 162, `takserver-database-setup`
+from 438 to 124, and `takserver-ignite` from 505 to 185 (operating system
+packages and Java libraries together, against `main` before Copa's fixes were
+visible to scanners).
