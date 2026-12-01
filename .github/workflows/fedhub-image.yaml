@@ -14,7 +14,12 @@ on:
     paths:
       - .github/container-and-chart/fedhub/**
       - charts/federation-hub/**
+      - fedhub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
+      - .github/container-and-chart/docker/dependency-security-updates.patch
+      - .github/container-and-chart/docker/netty-openssl-classes.patch
+      - .github/scripts/ci-tool.sh
+      - .github/ci-tools/tools.tsv
       - .github/workflows/fedhub-image.yaml
   push:
     branches:
@@ -24,6 +29,10 @@ on:
       - upstream/takserver
       - .github/container-and-chart/fedhub/**
       - .github/container-and-chart/docker/maven-central-mirror.init.gradle
+      - .github/container-and-chart/docker/dependency-security-updates.patch
+      - .github/container-and-chart/docker/netty-openssl-classes.patch
+      - .github/scripts/ci-tool.sh
+      - .github/ci-tools/tools.tsv
       - .github/workflows/fedhub-image.yaml
   workflow_dispatch:
 
@@ -113,7 +122,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSLo "${RUNNER_TEMP}/k3d" "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          .github/scripts/ci-tool.sh fetch k3d "${K3D_VERSION}" amd64 "${RUNNER_TEMP}/k3d"
           echo "${K3D_SHA256}  ${RUNNER_TEMP}/k3d" | sha256sum -c -
           sudo install -m 0755 "${RUNNER_TEMP}/k3d" /usr/local/bin/k3d
           k3d cluster create fedhub --agents 0 --k3s-arg '--disable=traefik@server:0' --wait
@@ -123,6 +132,26 @@ jobs:
         if: matrix.arch == 'amd64'
         shell: bash
         run: ./charts/federation-hub/ci/matrix.sh fedhub-ci/takserver-federation-hub "${TAG}"
+
+      # The Zarf package, on the same cluster after `zarf init`. It carries
+      # the published image, so this checks the package definition and the
+      # deploy order, not the image built above.
+      - name: Install UDS CLI
+        if: matrix.arch == 'amd64'
+        uses: ./.github/actions/install-uds-cli
+        with:
+          # renovate: datasource=github-tags depName=defenseunicorns/uds-cli versioning=semver
+          version: v0.42.0
+
+      - name: Create and deploy the Federation Hub package
+        if: matrix.arch == 'amd64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          uds zarf tools download-init -o "${RUNNER_TEMP}"
+          uds zarf init --confirm --components='' "${RUNNER_TEMP}"/zarf-init-amd64-*.tar.zst
+          uds zarf package create fedhub -o "${RUNNER_TEMP}" --confirm --skip-sbom -a amd64
+          ./fedhub/ci/deploy-test.sh "${RUNNER_TEMP}"/zarf-package-federation-hub-amd64-*.tar.zst
 
       - name: Log in to GHCR
         if: env.PUBLISH == 'true'
