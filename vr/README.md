@@ -31,6 +31,11 @@ A browser cannot open the streaming port itself: the port is raw TLS with a
 client certificate, not HTTP. The relay is the only part that holds a
 certificate, and it only listens. A request that is not a read gets `405`.
 
+The relay listens on `127.0.0.1` by default. For headset testing, set
+`LISTEN_HOST` to a reachable address only on an isolated test network or
+behind an authenticated proxy. Anyone who can reach the relay can see the
+positions available to its TAK client certificate.
+
 ## Run it against a deployment
 
 Create a client and read its certificate:

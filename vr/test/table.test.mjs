@@ -63,15 +63,16 @@ const clients = new Set();
 const sendAll = (xml) => clients.forEach((socket) => socket.write(xml));
 
 function startRelay(clientName) {
+  const env = { ...process.env };
+  delete env.LISTEN_HOST;
   const child = spawn(process.execPath, [join(here, "..", "relay", "server.mjs")], {
     env: {
-      ...process.env,
+      ...env,
       TAK_HOST: "127.0.0.1",
       TAK_PORT: String(tak.address().port),
       TAK_CLIENT_CERT: join(dir, `${clientName}.pem`),
       TAK_CLIENT_KEY: join(dir, `${clientName}.key`),
       TAK_CA: join(dir, "ca.pem"),
-      LISTEN_HOST: "127.0.0.1",
       LISTEN_PORT: "0",
     },
     stdio: ["ignore", "pipe", "inherit"],

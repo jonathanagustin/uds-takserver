@@ -39,7 +39,7 @@ const config = {
   cert: setting("TAK_CLIENT_CERT"),
   key: setting("TAK_CLIENT_KEY"),
   ca: setting("TAK_CA"),
-  listenHost: setting("LISTEN_HOST", "0.0.0.0"),
+  listenHost: setting("LISTEN_HOST", "127.0.0.1"),
   listenPort: Number(setting("LISTEN_PORT", "8080")),
   webRoot: setting("WEB_ROOT", join(here, "..", "web", "dist")),
   uid: setting("RELAY_UID", "vr-relay"),
