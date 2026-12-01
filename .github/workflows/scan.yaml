@@ -85,12 +85,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       # renovate: datasource=github-tags depName=defenseunicorns/uds-cli versioning=semver
       UDS_CLI_VERSION: 0.42.0
-      # The versions upstream's install-deps task installs (uds-common
-      # tasks/actions.yaml). Rows for them are in .github/ci-tools/tools.tsv.
-      # renovate: datasource=github-tags depName=k3d-io/k3d versioning=semver-coerced
-      K3D_VERSION: v5.9.0
-      # renovate: datasource=github-tags depName=defenseunicorns/uds-pk versioning=semver-coerced
-      UDS_PK_VERSION: v0.2.0
       GRYPE_VERSION: v0.120.1
       # sha256 of grype_<version>_linux_amd64.tar.gz for GRYPE_VERSION, from
       # the release's checksums file. Update both together.
@@ -114,32 +108,24 @@ jobs:
           python3 -m pip --isolated install --disable-pip-version-check
           --no-deps --only-binary=:all: --require-hashes -r .github/test-infra/scan-requirements.txt
 
+      - name: Install k3d and uds-pk
+        id: runner-deps
+        uses: ./.github/actions/install-runner-deps
+
       - name: Environment setup
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_INSTALL: ${{ steps.runner-deps.outputs.upstream-install }}
         run: |
           echo "MARU_AUTH=\"{\"raw.githubusercontent.com\": \"${GH_TOKEN}\"}\"" >> "${GITHUB_ENV}"
-          # upstream's install-deps downloads k3d and uds-pk from GitHub with
-          # no retry. Take the same versions from this repository's GHCR copy
-          # (.github/ci-tools/tools.tsv). A version that is not listed there
-          # falls back to upstream's own install.
-          deps=true
-          if .github/scripts/ci-tool.sh fetch k3d "${K3D_VERSION}" amd64 "${RUNNER_TEMP}/k3d" \
-            && .github/scripts/ci-tool.sh fetch uds-pk "${UDS_PK_VERSION}" amd64 "${RUNNER_TEMP}/uds-pk"; then
-            sudo install -m 0755 "${RUNNER_TEMP}/k3d" /usr/local/bin/k3d
-            sudo install -m 0755 "${RUNNER_TEMP}/uds-pk" /usr/local/bin/uds-pk
-            deps=false
-          fi
           uds run actions:setup-environment \
-            --set INSTALL_DEPENDENCIES="${deps}" \
+            --set INSTALL_DEPENDENCIES="${UPSTREAM_INSTALL}" \
             --set REGISTRY1_USERNAME="${{ secrets.IRON_BANK_ROBOT_USERNAME }}" \
             --set REGISTRY1_PASSWORD="${{ secrets.IRON_BANK_ROBOT_PASSWORD }}" \
             --set GH_TOKEN="${GH_TOKEN}" \
             --set RAPIDFORT_USERNAME="${{ secrets.RAPIDFORT_USERNAME }}" \
             --set RAPIDFORT_PASSWORD="${{ secrets.RAPIDFORT_PASSWORD }}" \
             --set CHAINGUARD_IDENTITY="${{ secrets.CHAINGUARD_IDENTITY }}"
-          k3d version
-          uds-pk --help >/dev/null
         shell: bash
 
       - name: Use this commit's TAK, CloudTAK and PostGIS images
