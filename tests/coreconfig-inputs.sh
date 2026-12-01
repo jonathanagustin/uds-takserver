@@ -124,8 +124,10 @@ if [[ "${listening}" -eq 0 ]]; then
   finish
 fi
 
-image="$(k get deployment takserver-api -n takserver \
-  -o "jsonpath={.spec.template.spec.containers[?(@.name=='takserver-api')].image}")"
+# The client pods need bash and curl. The takserver-config image has both; the
+# API image has neither.
+image="$(k get deployment takserver-config -n takserver \
+  -o "jsonpath={.spec.template.spec.containers[?(@.name=='takserver-config')].image}")"
 cert_dir="$("${script_dir}/extract-certs.sh")"
 admin_pass="$("${script_dir}/keystore-pass.sh")"
 
