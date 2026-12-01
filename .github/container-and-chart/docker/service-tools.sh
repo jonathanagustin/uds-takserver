@@ -2,7 +2,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 
-# Usage: service-tools.sh <runtime root> <staging root> <port-open.sh>
+# Usage: service-tools.sh <runtime root> <staging root> <port-open.sh> [packages [applets]]
 #
 # The api, messaging and plugins images run on a base that has no shell and
 # no package manager. Their start scripts and probes need a shell and a few
@@ -11,14 +11,20 @@
 # image build copies onto the base. It runs in a build stage that has apt.
 # The runtime root is the base image, mounted read-only, and is only read.
 set -eu
-runtime="$1"; staging="$2"; port_open="$3"
+#
+# packages: Debian packages to unpack as well, for an image that needs more
+# than BusyBox (Ignite's launcher is written for bash). Each is unpacked with
+# no maintainer scripts and recorded like BusyBox. A package the base already
+# records is left alone. Dependencies are not followed: name what is needed.
+# applets: more BusyBox commands to link for that image.
+runtime="$1"; staging="$2"; port_open="$3"; packages="${4:-}"; more_applets="${5:-}"
 
 # The commands the start scripts, the probes and the tests run in these
 # containers. A link is what lets a probe or `kubectl exec` run one directly.
 # Inside BusyBox's own shell every applet is a builtin and runs without a
 # link, ahead of anything on PATH. That is why the port check is not called
 # nc: a script's `nc` would reach BusyBox's applet, not a file of that name.
-applets="sh cat grep sleep touch rm ls ps sed awk head tail mkdir chmod cp mv env id date sha256sum"
+applets="sh cat grep sleep touch rm ls ps sed awk head tail mkdir chmod cp mv env id date sha256sum ${more_applets}"
 
 echo "== the runtime base"
 for path in bin usr/bin usr/local/bin var/lib/dpkg/status var/lib/dpkg/status.d; do
@@ -60,7 +66,31 @@ install -m 0755 "${port_open}" "${staging}/${bindir}/port-open"
 # The record image scanners read, so the image is scanned for what it holds.
 mkdir -p "${staging}/var/lib/dpkg/status.d"
 dpkg-query -s busybox-static > "${staging}/var/lib/dpkg/status.d/busybox-static"
+added="busybox-static"
+
+if [ -n "${packages}" ]; then
+    debs="$(mktemp -d)"
+    chmod 0755 "${debs}"
+    for package in ${packages}; do
+        if [ -e "${runtime}/var/lib/dpkg/status.d/${package}" ] ||
+            grep -qsx "Package: ${package}" "${runtime}/var/lib/dpkg/status"; then
+            echo "kept the base image's ${package}"
+            continue
+        fi
+        (cd "${debs}" && apt-get download "${package}" > /dev/null)
+        deb="$(find "${debs}" -name "${package}_*.deb" | head -n 1)"
+        [ -n "${deb}" ] || { echo "no package file for ${package}" >&2; exit 1; }
+        dpkg-deb -x "${deb}" "${staging}"
+        { dpkg-deb -f "${deb}"; echo "Status: install ok installed"; } > "${staging}/var/lib/dpkg/status.d/${package}"
+        echo "== ${package} $(dpkg-deb -f "${deb}" Version)"
+        added="${added} ${package}"
+    done
+fi
+
 if [ -f "${runtime}/var/lib/dpkg/status" ]; then
-    { cat "${runtime}/var/lib/dpkg/status"; echo; cat "${staging}/var/lib/dpkg/status.d/busybox-static"; echo; } \
-        > "${staging}/var/lib/dpkg/status"
+    {
+        cat "${runtime}/var/lib/dpkg/status"
+        for package in ${added}; do echo; cat "${staging}/var/lib/dpkg/status.d/${package}"; done
+        echo
+    } > "${staging}/var/lib/dpkg/status"
 fi

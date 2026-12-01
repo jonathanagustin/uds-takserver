@@ -45,7 +45,7 @@ jobs:
       BUILDER_IMAGE: ${{ inputs.builder_image || 'dhi.io/eclipse-temurin:17-jdk-debian13-dev' }}
       RUNTIME_IMAGE: ${{ inputs.runtime_image || 'dhi.io/eclipse-temurin:17-jdk-debian13-dev' }}
       # The api, messaging and plugins images run on this one (ADR 0028).
-      SERVICE_RUNTIME_IMAGE: dhi.io/eclipse-temurin:17-debian13
+      SERVICE_RUNTIME_IMAGE: dhi.io/eclipse-temurin:17-debian13@sha256:37a2b2d6b17fa42897b0b2f199d7b071fbe77526901891e32620d868daca8a6f
       TAG: dhi-spike-${{ matrix.arch }}
     steps:
       - name: Checkout

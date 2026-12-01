@@ -1,10 +1,11 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""The API, messaging and plugins images run on a base with no shell.
+"""Five of the six TAK images run on a base with no shell.
 
 They carry BusyBox for their start scripts and probes and nothing from the
--dev base: no curl, openssl, ncat or package manager. See ADR 0028.
+-dev base: no curl, openssl, ncat or package manager. takserver-config keeps
+the -dev base, because the init containers and Jobs run from it. See ADR 0028.
 """
 
 import shutil
@@ -28,7 +29,29 @@ class ServiceImageBuildTests(unittest.TestCase):
         for name in SERVICES:
             self.assertIn(f"FROM service-base AS {name}\n", self.dockerfile)
         self.assertIn("FROM ${SERVICE_RUNTIME_IMAGE} AS service-base\n", self.dockerfile)
-        self.assertRegex(self.dockerfile, r"ARG SERVICE_RUNTIME_IMAGE=dhi\.io/eclipse-temurin:17-debian13\b")
+        self.assertRegex(self.dockerfile,
+                         r"(?m)^ARG SERVICE_RUNTIME_IMAGE=dhi\.io/eclipse-temurin:17-debian13@sha256:[0-9a-f]{64}$")
+
+    def test_database_setup_and_ignite_build_on_it_too(self):
+        for name in ("takserver-database-setup", "takserver-ignite"):
+            self.assertIn(f"FROM ${{SERVICE_RUNTIME_IMAGE}} AS {name}\n", self.dockerfile)
+            stage = self.dockerfile.split(f"FROM ${{SERVICE_RUNTIME_IMAGE}} AS {name}\n", 1)[1].split("\nFROM ", 1)[0]
+            self.assertNotIn("apt-get", stage.replace("for absent in curl openssl ncat apt apt-get dpkg", ""))
+            self.assertIn("for absent in curl openssl ncat apt apt-get dpkg", stage)
+
+    def test_ignite_gets_bash_because_its_launcher_needs_it(self):
+        stage = self.dockerfile.split("FROM ${RUNTIME_IMAGE} AS ignite-tools", 1)[1].split("\nFROM ", 1)[0]
+        self.assertIn('"bash libtinfo6"', stage)
+        final = self.dockerfile.split("FROM ${SERVICE_RUNTIME_IMAGE} AS takserver-ignite\n", 1)[1].split("\nFROM ", 1)[0]
+        self.assertIn("bash -n ./bin/ignite.sh", final)
+        self.assertIn("checkJava", final)
+
+    def test_the_schema_script_is_rewritten_and_each_rewrite_is_checked(self):
+        stage = self.dockerfile.split("FROM ${SERVICE_RUNTIME_IMAGE} AS takserver-database-setup\n", 1)[1].split("\nFROM ", 1)[0]
+        for needle in ("1s|^#!/bin/bash$|#!/bin/sh|", "port-open 3 ${POSTGRES_HOST} ${POSTGRES_PORT}",
+                       "busybox wget -q -T 5 -O /dev/null http://localhost:15021/healthz/ready",
+                       "! grep -qw -e curl -e nc -e bash /generic-cluster-database-configuration.sh"):
+            self.assertIn(needle, stage)
 
     def test_the_images_that_run_curl_and_openssl_keep_the_dev_base(self):
         self.assertIn("FROM cluster-base AS takserver-config\n", self.dockerfile)
