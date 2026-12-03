@@ -3169,6 +3169,15 @@ exit 0
         path = self.dir / 'calls'
         return path.read_text().splitlines() if path.exists() else []
 
+    def test_publish_retries_unknown_blob_once(self):
+        self.script('import', 'cat >/dev/null')
+        self.script('push', 'if [[ ! -f "$dir/pushed" ]]; then touch "$dir/pushed"; '
+                            'echo "unknown blob" >&2; exit 1; fi')
+        self.registry.publish('reg/p:tag', self.context, ['p.tar'], {})
+        self.assertEqual(self.calls(), [
+            'import - reg/p:tag', 'push -q reg/p:tag', 'push -q reg/p:tag', 'rmi reg/p:tag',
+        ])
+
     def test_defaults(self):
         registry = PC.DockerRegistry()
         self.assertEqual((registry.timeout, registry.docker), (3600, 'docker'))

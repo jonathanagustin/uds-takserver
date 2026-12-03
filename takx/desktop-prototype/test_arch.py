@@ -1208,7 +1208,7 @@ class Workflow(unittest.TestCase):
 
     def test_opt_in_triggers_only(self):
         head = self.TEXT[self.TEXT.index('\non:\n'):self.TEXT.index('\npermissions:\n')]
-        self.assertEqual(head, '\non:\n  push:\n    branches:\n      - claude/awesome-rubin-2godw2\n    paths:\n'
+        self.assertEqual(head, '\non:\n  push:\n    branches:\n      - takx/desktop-prototype\n    paths:\n'
                                '      - "takx/desktop-prototype/ci/trigger"\n'
                                '  # Usable only once this file is on the default branch.\n  workflow_dispatch:\n'
                                '    inputs:\n      arches:\n'

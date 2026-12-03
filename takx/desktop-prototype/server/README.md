@@ -4,7 +4,7 @@
 # Live TAK Server for the TAKX desktop prototype
 
 These scripts put a real TAK Server (published package `1.4.0-upstream`, with
-CloudTAK) on UDS Core `1.16.0-upstream` in the Claude Code sandbox that runs the
+CloudTAK) on UDS Core `1.16.0-upstream` in the development sandbox that runs the
 desktop prototype, and export a client identity for TAKX. They record what was
 run on 2026-11-25. They are a sandbox recipe, not an install guide: the
 supported path is `uds run default` on a `k3d-core-slim-dev` cluster.

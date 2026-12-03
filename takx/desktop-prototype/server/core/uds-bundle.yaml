@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 # yaml-language-server: $schema=https://raw.githubusercontent.com/defenseunicorns/uds-cli/refs/heads/main/uds.schema.json
-# UDS Core for the TAKX desktop prototype on native k3s, in a Claude Code
+# UDS Core for the TAKX desktop prototype on native k3s, in a development
 # sandbox. It replaces the k3d-core-slim-dev checkpoint, which is one k3d
 # cluster image and cannot be layered onto an existing k3s.
 #

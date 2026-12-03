@@ -227,6 +227,13 @@ class Gate:
             origins = {entry['path']: entry['origin'] for entry in json.load(stream)['files']}
         seen = set()
         for folder, dirs, files in os.walk(tree):
+            for name in sorted(dirs):
+                full = os.path.join(folder, name)
+                if os.path.islink(full):
+                    relative = os.path.relpath(full, tree).replace(os.sep, '/')
+                    seen.add(relative)
+                    self.add(relative, 'file', 'unknown', None, 'symlinked directory')
+                    dirs.remove(name)
             dirs.sort()
             for name in sorted(files):
                 full = os.path.join(folder, name)

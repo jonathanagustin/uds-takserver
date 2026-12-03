@@ -31,7 +31,7 @@ name: TAKX desktop prototype
 on:
   push:
     branches:
-      - claude/awesome-rubin-2godw2
+      - takx/desktop-prototype
     paths:
       - "takx/desktop-prototype/ci/trigger"
   # Usable only once this file is on the default branch.

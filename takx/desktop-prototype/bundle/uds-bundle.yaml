@@ -106,6 +106,14 @@ packages:
                   port: 8089
                   protocol: TCP
                   targetPort: 8089
+                # The API on the streaming host, for clients that call 8443
+                # there. The takserver package must also set
+                # standardPorts.desktopApiEnabled (a release with #972; the
+                # published 1.4.0-upstream does not have it).
+                - name: tls-tak-desktop-api
+                  port: 8443
+                  protocol: TCP
+                  targetPort: 8443
             - path: autoscaling.enabled
               value: false
 
