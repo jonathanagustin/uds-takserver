@@ -27,6 +27,21 @@ kubectl -n zarf rollout status deployment/agent-hook --timeout=300s
 kubectl -n istio-system rollout status ds/istio-cni-node --timeout=300s
 kubectl -n istio-system rollout status ds/ztunnel --timeout=300s
 kubectl -n istio-system rollout status deployment/istiod --timeout=600s
+# After a restart the mesh keeps no redirection for pods that were already
+# running: the waypoint's connection to Keycloak on 15008 is refused (seen
+# 2026-11-27, the operator then marks every Package Failed on a 503) and the
+# TAK Server config pod cannot reach Ignite on 47500 (seen 2026-12-03). The
+# fix both times was a restart of istio-cni-node and ztunnel, so do it before
+# anything else is waited for. It is safe to repeat.
+kubectl -n istio-system rollout restart ds/istio-cni-node ds/ztunnel
+kubectl -n istio-system rollout status ds/istio-cni-node --timeout=300s
+kubectl -n istio-system rollout status ds/ztunnel --timeout=300s
+# Pods the kubelet lost track of during a long gap stay in phase Unknown and
+# hold their Deployment at 0 available; their ReplicaSet makes new ones.
+for namespace in takserver cloudtak; do
+  kubectl -n "${namespace}" get pods --no-headers | awk '$3 == "Unknown" {print $1}' |
+    xargs -r kubectl -n "${namespace}" delete pod --wait=false
+done
 for gateway in admin tenant passthrough; do
   kubectl -n "istio-${gateway}-gateway" rollout status "deployment/${gateway}-ingressgateway" --timeout=600s
 done
