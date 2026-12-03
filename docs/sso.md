@@ -1,8 +1,54 @@
 # Single sign-on
 
-TAK Server 5.7 handles single sign-on (SSO) for users of Team Awareness Kit (TAK) through its own OpenID Connect (OIDC) authorization-code flow, so people sign in to the TAK web user interface (UI) with their Unified Defense Stack (UDS) Keycloak account. The Package registers one Keycloak client. An init container fills the client secret into `CoreConfig.xml` on every start. Authservice is not in front of TAK.
+This page explains how people sign in to the TAK Server web interface with their
+Unified Defense Stack (UDS) Keycloak account, how Keycloak groups become Team
+Awareness Kit (TAK) roles and groups, and what TAK Server does and does not check
+about a token. Read it to understand the design, to plan group names, or to
+diagnose a failed sign-in. It is an explanation and does not teach a procedure.
 
-The Keycloak client:
+- To give a person access, follow [Give people access](how-to/manage-access.md).
+- For the sign-in hosts and ports, see [Hosts and ports](reference.md#hosts-and-ports).
+- For CloudTAK's sign-in, which builds on this one, see [CloudTAK](cloudtak.md#sign-in).
+
+## How sign-in works
+
+TAK Server 5.7 handles single sign-on (SSO) through its own OpenID Connect (OIDC)
+authorization-code flow. The Package registers one Keycloak client. An init
+container fills the client secret into `CoreConfig.xml` on every start.
+Authservice is not in front of TAK.
+
+```mermaid
+%%{init: {"htmlLabels": false}}%%
+sequenceDiagram
+  participant B as Browser
+  participant G as Tenant gateway
+  participant T as TAK Server, port 8447
+  participant K as Keycloak
+  B->>G: Open takserver.domain
+  G->>T: Forward over TLS
+  T-->>B: Not signed in, go to /login/auth
+  B->>K: Sign in on the UDS login page
+  K-->>B: Return to /login/redirect with a code
+  B->>T: Present the code
+  T->>K: Exchange the code for tokens
+  T-->>B: Set the access-token cookie
+  Note over T: Groups in the token become TAK roles and groups
+```
+
+1. The browser opens `https://takserver.<domain>/` on the tenant gateway. With no
+   session, TAK sends it to `/login/auth`, which redirects to Keycloak.
+2. The person signs in on the UDS login page. Keycloak lets them in only if they
+   belong to `/UDS Core/Admin`.
+3. Keycloak returns the browser to `/login/redirect` with a code. TAK exchanges
+   the code for tokens and sets its own access-token cookie.
+4. TAK reads the `groups` claim. `/UDS Core/Admin` grants `ROLE_ADMIN`, and
+   groups under `/TAK/` become TAK groups. See [Groups](#groups).
+
+Clients that connect with a certificate do not use this flow. Ports 8443 and
+8089 require a client certificate, and enrollment on 8446 exchanges a token from
+this sign-in for a certificate.
+
+## The Keycloak client
 
 | Field | Value |
 | --- | --- |
@@ -24,7 +70,9 @@ The sign-in routes: `GET /login/auth` redirects the browser to Keycloak. `GET /l
 
 The browser UI is `https://takserver.<domain>/` on the tenant gateway, which terminates browser Transport Layer Security (TLS) and opens a new TLS connection to port 8447. The redirect has no port because that host is published on 443. Certificate enrollment stays on 8446. Ports 8443 and 8089 still require a client certificate.
 
-[![Demo clip: sign in to the TAK web UI through UDS Keycloak](../docs-site/public/demo/demo-clip-sso.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-sso.mp4)
+[![Demo clip: sign in to the TAK web UI through UDS Keycloak](../docs-site/public/demo/demo-clip-sso.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-sso.mp4)
+
+![The Keycloak sign-in page that TAK Server redirects to](../docs-site/public/demo/screens/keycloak-sign-in.webp)
 
 ![TAK Server metrics dashboard after a Keycloak sign-in](../docs-site/public/demo/screens/tak-dashboard.webp)
 
@@ -35,8 +83,8 @@ TAK listens on four TLS connectors. Only 8446 and 8447 take a browser sign-in:
 | Port | TLS | Client certificate | UI |
 | --- | --- | --- | --- |
 | 8443 | on | required | unchanged cert-only connector |
-| 8446 | on, passthrough | off | admin UI and WebTAK off. Enrollment (`/Marti/api/tls/signClient/v2` with a bearer token) and `/login/.well-known/openid-configuration` |
-| 8447 | on | off | admin UI, WebTAK, and the non-admin UI |
+| 8446 | on, passthrough | off | `enableAdminUI` and `enableWebtak` off. Enrollment (`/Marti/api/tls/signClient/v2` with a bearer token) and `/login/.well-known/openid-configuration` |
+| 8447 | on | off | admin UI and non-admin UI. `enableWebtak` is on, but the image holds no WebTAK application |
 | 8089 | on | required | streaming, unchanged |
 
 Bearer tokens and the access-token cookie are accepted only when the local port is 8446 or 8447 (`AccessTokenResolver`). The stock application programming interface (API) Service does not publish 8447. This chart adds Service `takserver-web` with port name `https` and `appProtocol: https`, and DestinationRule `takserver-web`, so the tenant gateway speaks TLS to the connector. See [Networking](networking.md#tenant-gateway-to-8447).
@@ -92,7 +140,7 @@ In upstream 5.7-RELEASE-14, `DistributedConfiguration.init()` calls `loadConfigF
 
 The image build applies `.github/container-and-chart/docker/cacheconfig-listener.patch`, which registers that listener only when `cacheConfig` is true. This package sets `cacheConfig="false"`. A save on one node still updates the Ignite cache. It does not rewrite the other nodes' files. Each pod still renders its own secret before the process starts. The plugins pod used to run without a render step, so it held the placeholder for its whole life.
 
-The `takserver-oidc` module is a Pepr mutating webhook. Its configuration is `pepr/`, and `pepr/build.sh` builds the chart when the package is created. It acts on pod creation for the four apps that read `CoreConfig.xml` (`takserver-config`, `takserver-messaging`, `takserver-api`, `takserver-plugins`) and adds the `render-oidc` init container, its volumes, the `/conf` mount, and the pod-reload label. Init containers cannot be added to a running pod, so a pod that has `render-oidc` has had it since its first start. The chart installs before the upstream chart, so the first pods are admitted through it.
+The `takserver-oidc` module is a Pepr mutating webhook. Its configuration is `pepr/`, and `pepr/build.sh` generates the chart before Zarf creates the package. It acts on pod creation for the four apps that read `CoreConfig.xml` (`takserver-config`, `takserver-messaging`, `takserver-api`, `takserver-plugins`) and adds the `render-oidc` init container, its volumes, the `/conf` mount, and the pod-reload label. Init containers cannot be added to a running pod, so a pod that has `render-oidc` has had it since its first start. The chart installs before the upstream chart, so the first pods are admitted through it.
 
 The webhook fails closed and is scoped to the `takserver` namespace. Within it, the webhook matches those four pods by app label, and it matches the TAK Deployments and Ignite objects by name. If the module is down, only those objects wait. Scoping it matters: a cluster-wide failing webhook blocks the Istio Container Network Interface (CNI) pods the module needs after a node restart. `tests/oidc-render.sh` checks the webhook, that each pod completed `render-oidc`, and that each node's secret matches the cluster secret by length and hash.
 

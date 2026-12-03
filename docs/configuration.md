@@ -1,14 +1,33 @@
 # Configuration
 
-Use this page to configure the upstream TAK Server chart for Team Awareness Kit (TAK) clients with Zarf variables and the values overlay. It explains differences from the upstream example, plus sign-in, certificates, monitoring, logging, pod security, and startup order.
+This page is the reference for configuring TAK Server on UDS: the Zarf package
+variables, the package values that override them, the values overlay applied to
+the upstream TAK chart, the capabilities of the `takserver-oidc` Pepr module, what
+the config chart mounts, and the monitoring and logging objects the package
+creates. Use it to look up a name or a default. It does not teach a procedure.
 
-The package deploys the public TAK Server chart from [TAK-Product-Center/Server](https://github.com/TAK-Product-Center/Server) tag `5.7-RELEASE-14`, path `src/takserver-cluster/deployments/helm`. The chart is not copied into this repository. `common/zarf.yaml` points Zarf at that git uniform resource locator (URL). The chart version in that tag is `4.5.0`. It has no `values.yaml`. Its example values files are `developer-values.yaml` and `production-values.yaml`.
+- To deploy, follow [Deploy a signed release](how-to/deploy-a-release.md).
+- To size the pods for a node, see [Values profiles](profiles.md) and
+  [Memory sizing](memory-sizing.md).
+- To understand how certificates and startup work, read [Certificates](certificates.md)
+  and [Startup order](startup-order.md).
+- For hostnames and ports, see [Hosts and ports](reference.md#hosts-and-ports).
 
-The flavor is `upstream`. `uds run create-dev-package` passes `--flavor upstream`.
+## The upstream chart
 
-[![Demo clip: the Package custom resource reaches Ready after the deploy](../docs-site/public/demo/demo-clip-package-ready.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-package-ready.mp4)
+The package deploys the public TAK Server chart from
+[TAK-Product-Center/Server](https://github.com/TAK-Product-Center/Server) tag
+`5.7-RELEASE-14`, path `src/takserver-cluster/deployments/helm`. The chart is not
+copied into this repository. `common/zarf.yaml` points Zarf at that git uniform
+resource locator (URL). The chart version in that tag is `4.5.0`. It has no
+`values.yaml`. Its example values files are `developer-values.yaml` and
+`production-values.yaml`. The flavor is `upstream`, and
+`uds run create-dev-package` passes `--flavor upstream`.
 
-![kubectl get packages shows the TAK Package as Ready](../docs-site/public/demo/screens/packages-ready.webp)
+[![Demo clip: the Package custom resource reaches Ready after the deploy](../docs-site/public/demo/demo-clip-package-ready.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-package-ready.mp4)
+
+To check the package phase in your cluster, follow
+[the post-install check](how-to/deploy-a-release.md#verification).
 
 ## Values
 
@@ -48,6 +67,7 @@ global:
 | `dns.passthroughHosts` | `PASSTHROUGH_HOSTS` | the watcher's passthrough host list |
 | `tak.plugins.memoryRequest` | `PLUGINS_MEMORY_REQUEST` | the plugins memory request |
 | `tak.plugins.memoryLimit` | `PLUGINS_MEMORY_LIMIT` | the plugins memory limit |
+| `tak.scheduling` | `{}` (no variable) | where the four TAK Deployments may run. See [Pod scheduling](#pod-scheduling) |
 | `backup.filesystem.enabled` | `FILESYSTEM_BACKUP` | Velero file-system backup annotations and node-agent switch |
 | `backup.filesystem.owner` | `FILESYSTEM_BACKUP_OWNER` | file-system node-agent owner (`local` or `core`) |
 | `storage.postgresClass` | `POSTGRES_STORAGE_CLASS` | TAK Postgres StatefulSet StorageClass |
@@ -96,14 +116,149 @@ The overlay turns the chart's nginx ingress off. Instead, the UDS Package in `ch
 
 `k3d-core-slim-dev` does not select `istio-passthrough-gateway`. `bundle/uds-bundle.yaml` lists `core-base` `1.16.0-upstream` with that optional component, so the test deploy upgrades the slim install and turns the gateway on. `bundle/test-values.yaml` is applied only by that bundle.
 
-The continuous integration (CI) runners have 4 processor cores and about 15984Mi on both architectures. TAK, CloudTAK, and NATS memory limits sum to about 8992Mi, which fits that node. That counts the plugins limit of 512Mi that admission sets. Central processing unit (CPU) limits still sum above 4 because a 500m cap made Java virtual machine (JVM) startup miss the rollout bound. Limit overcommit on the rest of the node is UDS core, which this overlay does not set.
-
 Named overlays are in [Profiles](profiles.md). The package default stays `values/common-values.yaml`.
+
+## TAK Server settings
+
+The config chart writes `CoreConfig.xml`. Its `coreConfig` values set the TAK Server settings below. Each default is what the package has always deployed, so an install that sets none of them gets the same file as before.
+
+| Value | Default | Sets |
+| --- | --- | --- |
+| `coreConfig.submission.ignoreStaleMessages` | `false` | Drop messages that arrive already stale |
+| `coreConfig.submission.validateXml` | `false` | Validate each message against the Cursor on Target schema |
+| `coreConfig.repository.numDbConnections` | `100` | Database connections for the message repository |
+| `coreConfig.repository.insertionBatchSize` | `500` | Batch size for database inserts |
+| `coreConfig.repeater.enabled` | `true` | Re-send emergency alerts until they are cancelled |
+| `coreConfig.repeater.periodMillis`, `staleDelayMillis` | `3000`, `15000` | Repeater timing |
+| `coreConfig.dissemination.enabled` | `true` | Message dissemination |
+| `coreConfig.buffer.latestSA` | `true` | Send a connecting client the latest position of every other client |
+| `coreConfig.buffer.missionUidLimit`, `missionContentLimit` | `2048` | Mission queue limits |
+| `coreConfig.certificateSigning.validityDays` | `30` | Lifetime of certificates signed at enrollment |
+| `coreConfig.certificateSigning.nameEntries` | `O=TAK`, `OU=UDS` | Subject entries on enrolled certificates. Keep them equal to the CA subject |
+| `coreConfig.federation.enabled` | `true` | Federation |
+| `coreConfig.federation.allowFederatedDelete`, `allowMissionFederation` | `false`, `true` | What federates may do |
+| `coreConfig.federation.v1Enabled`, `v2Enabled` | `true` | Which federation protocols the server listens for |
+| `coreConfig.federation.outgoing` | `[]` | Connections this server opens to another TAK Server or a Federation Hub |
+| `coreConfig.federation.federateCAs` | `[]` | Groups exchanged with federates whose certificate a given CA issued |
+
+`coreConfig.network.inputs` adds streaming inputs on the messaging pods, beside the built-in 8089:
+
+```yaml
+coreConfig:
+  network:
+    inputs:
+      - name: sensors
+        port: 8189
+        groups: ["Sensors"]
+        allowFrom:
+          - remoteNamespace: sensors
+            remoteServiceAccount: feeder
+            remoteSelector:
+              app: feeder
+```
+
+- Each input is written to `CoreConfig.xml` and published in the cluster on the `takserver-inputs` Service. Nothing is published on a gateway.
+- Each `allowFrom` entry becomes a UDS network rule for that port, and it admits everything it selects:
+    - `remoteNamespace` with `remoteSelector` admits the pods with those labels in that namespace.
+    - `remoteNamespace` alone admits every pod in that namespace.
+    - Either one also needs `remoteServiceAccount`, the ServiceAccount those pods run as. The mesh checks identity, not labels, so without it any pod in the namespace would pass the mesh and only the NetworkPolicy would look at the labels. The render fails if it is missing.
+    - `remoteCidr` admits every address in the range.
+- With no `allowFrom`, no rule is written for the port and nothing outside the pod can reach it.
+- The network rule decides who can connect. The input still requires a client certificate the server trusts.
+- `protocol` is `tls` (default), `cottls`, `prototls` or `ssl`, the four transports TAK Server treats as TLS. `auth` is `x509` (default), `ldap` or `file`. Plaintext transports and anonymous authentication fail the render, as does a port the package already uses.
+
+`coreConfig.network.connectors` adds web connectors on the API pods the same way: each is written to `CoreConfig.xml`, published in the cluster on the `takserver-connectors` Service, and opened only to its `allowFrom` peers, under the same rule as inputs: an entry that selects pods must name their `remoteServiceAccount`. A connector is always TLS; `tls` is not a setting. `clientAuth`, `enableAdminUI`, `enableWebtak`, `enableNonAdminUI` and `useFederationTruststore` are optional switches.
+
+Two more groups of settings:
+
+| Value | Default | Sets |
+| --- | --- | --- |
+| `coreConfig.auth.x509groups` | `true` | Read a user's groups from the client certificate |
+| `coreConfig.auth.x509useGroupCache` and the other `x509useGroupCache*` switches, `x509groupsDefaultRDN`, `x509assignAdminAllGroups` | unset | Group handling for certificate logins |
+| `coreConfig.security.tls.context` | `TLSv1.3` | `TLSv1.3` (which also negotiates 1.2) or `TLSv1.2` |
+| `coreConfig.security.tls.ciphers` | unset | Cipher suites, comma-separated |
+| `coreConfig.security.tls.enableOCSP`, `responderUrl` | unset | Check client certificates with OCSP |
+
+- **Kept on by the package:** token authentication and revocation checking in `<auth>`, and the server's keystores, truststore and CRL in `<tls>`. They are not settings.
+- **LDAP is not offered.** Users sign in through Keycloak, which can federate an LDAP directory itself, and an LDAP bind password would need a Secret the TAK pods are not given.
+
+`coreConfig.sections` writes any CoreConfig section the chart does not already write: `async`, `citrap`, `cookie`, `docs`, `email`, `ferry`, `geocache`, `locate`, `logging`, `plugins`, `profile`, `vbm`, `webContent` and `xmpp`. Each is a map. A key that `CoreConfig.xsd` lists as an attribute becomes an attribute; a key it lists as a child element becomes that element, and a list gives one element per item.
+
+```yaml
+coreConfig:
+  sections:
+    vbm:
+      enabled: true
+      disableChatSharing: true
+    webContent:
+      accessFilter:
+        - folder: maps
+          group: ["Blue", "Red"]
+```
+
+The names come from `charts/takserver/files/config/coreconfig-schema.json`, which `.github/scripts/coreconfig-schema.py` generates from the `CoreConfig.xsd` in the `upstream/takserver` submodule: 27 sections, 187 element paths. The script also scans the server source and marks each attribute whose getter is never called. A name the schema does not define fails the render with its path, as do an attribute the server never reads, a value of the wrong type and a missing attribute the schema requires. Run the script again when the submodule moves; a test fails if the file is stale.
+
+In a bundle, set them on the `uds-takserver-config` chart:
+
+```yaml title="uds-bundle.yaml"
+overrides:
+  takserver:
+    uds-takserver-config:
+      values:
+        - path: coreConfig.federation.outgoing
+          value:
+            - name: hub
+              address: hub.example.com
+              port: 9102
+        - path: coreConfig.federation.federateCAs
+          value:
+            - fingerprint: "AB:CD:..."   # openssl x509 -noout -fingerprint -sha256 -in hub-ca.pem
+              inboundGroups: ["__ANON__"]
+              outboundGroups: ["__ANON__"]
+```
+
+- **Outgoing connections also need trust and a route.** The peer's CA must be in the federation truststore, and the namespace's network policy must allow egress to the peer (`additionalNetworkAllow`).
+- **Listener ports are fixed.** Federation listens on 9000 (v1) and 9001 (v2); the Services and network policies name those ports.
+- **A change takes effect when the TAK pods next start.** Updating the ConfigMap does not restart them; restart the `takserver-config`, `takserver-messaging`, `takserver-api` and `takserver-plugins` deployments.
+- **Still fixed:** the database connection, the cluster and message-bus settings, the built-in inputs and connectors, and the keystore paths. They are the package's wiring. `coreConfig.sections` refuses the sections the chart writes for the same reason.
+- **`coreConfig.sections` ends up in a ConfigMap.** Do not put a password there, such as the mail server's.
+- **Not values because TAK Server ignores them.** TAK Server 5.7 loads the file without validating it, so two kinds of text in it have no effect, and neither is offered as a value:
+  - Names its schema does not define, which the loader drops: the file's rate-limiting (`qos`) block and the repeater's `numDbConnections` and `connectionPoolAutoSize`.
+  - Attributes the schema defines and the loader keeps, but whose getter no server code calls: `repository.primaryKeyBatchSize`, `subscription.reloadPersistent` and `dissemination.smartRetry`. The schema file records 32 such attributes across all sections, and `coreConfig.sections` refuses them.
+
+  Every value in the table above was checked both ways: the rendered file was loaded with TAK Server's own loader and the setting read back, and the server source calls its getter.
+- **Tested on a deployment.** The test bundle sets a non-default mission queue limit and a disabled outgoing connection, and `uds run test:coreconfig-values` checks both in the deployed file and reads the outgoing connection back from the server's API. `uds run test:coreconfig-inputs` adds two inputs and checks that a labeled pod in the allowed namespace completes a TLS handshake, that an unlabeled pod beside it cannot connect, and that an input with no `allowFrom` is unreachable.
+- **Bad values fail the render.** A number that is not whole or is out of range, or a switch that is not `true` or `false`, stops Helm with the value's path.
+
+## Pod scheduling
+
+`tak.scheduling` sets where the API, messaging, config and plugins pods may run. Each field is written as the Kubernetes pod spec takes it:
+
+```yaml title="scheduling-values.yaml"
+tak:
+  scheduling:
+    nodeSelector:
+      pool: tak
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: tak
+        effect: NoSchedule
+    priorityClassName: tak-critical
+```
+
+- **Fields:** `nodeSelector`, `tolerations`, `affinity`, `topologySpreadConstraints` and `priorityClassName`. Any other field fails admission.
+- **Who writes them:** the `takserver-workload` hook, because the TAK chart has no value for any of them. It owns the five fields on those four Deployments, so a field you leave out is removed.
+- **What it does not cover:** Ignite, PostgreSQL, NATS and CloudTAK. Their pods are not changed by this value.
+- **A change restarts the pods.** The fields are part of the pod template, so the four Deployments roll.
 
 ## Portal tiles and classification banners
 
-The browser expose entries use `uds.dev/title` for their Portal titles. CloudTAK
-also supplies its own map icon. Set `exposeAnnotations` on `uds-takserver-config`
+The browser expose entries use `uds.dev/title` for their Portal titles, and each
+supplies an icon in `uds.dev/icon`. The icons are drawn for this project and are
+not upstream artwork: TAK Server's tile shows a letter T in a shield,
+CloudTAK's a map, and the optional ATAK test device's viewer tile a phone with a
+heading arrow. All three share one background color. Set `exposeAnnotations` on `uds-takserver-config`
 or `uds-cloudtak` to add `portal.uds.dev/*` annotations or override the title and
 icon. For example, a bundle override for the CloudTAK chart is:
 
@@ -136,19 +291,11 @@ The readiness scripts read `/logs/takserver-api.log`, `/logs/takserver-config.lo
 
 ### Java heap and memory limits
 
-The cluster scripts pass `-XX:MaxRAMPercentage` and do not pass `-Xmx`. `setenv-cluster.sh` defaults that percentage to 90. The non-cluster `setenv.sh` instead divides host `MemTotal` into heap megabytes, and the image does not use that script. On OpenJDK 17.0.16, `UseContainerSupport` reports a 1Gi cgroup limit and still leaves `MaxHeapSize` at a fraction of host RAM, so the percentage does not keep the heap inside the limit.
-
-The image inserts `-Xms512m -Xmx512m` into the api, messaging, and config cluster scripts. `-Xmx` wins over `MaxRAMPercentage`. 512m is the heap Ignite's own warning asks for. A config process on the test runner logged `Runtime.maxMemory()` as 536870912. `ignite.sh` sets `-Xms1g -Xmx1g` only when `JVM_OPTS` is empty, and the chart always sets `JVM_OPTS`, so the server had no heap flag.
-
-For the Ignite server, the overlay sets `-Xmx512m` and caps the default data region at 384 MiB. Those flags are not exported through `JDK_JAVA_OPTIONS`, because that variable also applies to `UserManager.jar`.
-
-With UserManager capped at `-Xmx128m`, the messaging container was still killed for running out of memory (OOM) about 15 seconds after `Server started`. The 512m heap, metaspace, the 128MB off-heap cap, and the second JVM did not fit in 1Gi. The messaging Deployment copies `takserver.api.resources.limits`, so the overlay sets that limit to 1536Mi. `enable_admin.sh` runs UserManager with `-Xmx128m`.
-
-The mounted `TAKIgniteConfig.xml` sets `cacheOffHeapInitialSizeBytes` to 67108864 and `cacheOffHeapMaxSizeBytes` to 134217728 so the 0.99 factor cannot reserve another heap-sized off-heap.
+The cluster scripts set the heap with `-Xmx512m`, not `MaxRAMPercentage`, and the container limits leave room for metaspace and off-heap memory. [Memory sizing](memory-sizing.md) records the measurements behind each limit.
 
 ### Working directory and admin user
 
-The image also creates `/work` (Tomcat's work directory under the `/` base) and ships an empty `UserAuthenticationFile.xml`. That file has no certificate fingerprint. `enable_admin.sh` runs `UserManager certmod -A` on `certs/files/admin.pem` after the server logs `Server started`. The messaging readiness script accepts `ROLE_ADMIN` in the file or the log line `adding new file-based user`, then still checks Postgres with the upstream `nc` command.
+The image creates `/work` and ships an empty `UserAuthenticationFile.xml`. See [Authentication file and admin user](startup-order.md#authentication-file-and-admin-user).
 
 ### Overrides compared with the developer example
 
@@ -179,7 +326,7 @@ The upstream chart has no values for init containers, probes, or the extra objec
 | Capability | What it does |
 | --- | --- |
 | `takserver-oidc-render` | Adds an init container to each new TAK pod. It renders the OIDC client secret and keystore password into `CoreConfig.xml`. The capability also swaps the `cert-migration` volume for Secret `takserver-certs`, and names the `metrics` port on the API and messaging pods. A pod it cannot prepare is rejected, not started unrendered. See [Single sign-on](sso.md#render-at-admission) |
-| `takserver-workload` | Writes the startup order, probes, plugins memory (from `PLUGINS_MEMORY_REQUEST` and `PLUGINS_MEMORY_LIMIT`), and Ignite timeouts. It writes them onto the four TAK Deployments, the Ignite ConfigMap, and the Ignite StatefulSet. When the Deployments are Available, it creates ConfigMap `takserver-startup`. See [Startup order](#startup-order) |
+| `takserver-workload` | Writes the startup order, probes, plugins memory (from `PLUGINS_MEMORY_REQUEST` and `PLUGINS_MEMORY_LIMIT`), pod scheduling (from `tak.scheduling`), and Ignite timeouts. It writes them onto the four TAK Deployments, the Ignite ConfigMap, and the Ignite StatefulSet. When the Deployments are Available, it creates ConfigMap `takserver-startup`. See [Startup order](startup-order.md) |
 | `takserver-coredns` | Adds CoreDNS rewrites so `DOMAIN` hosts reach the right Istio gateway inside the cluster when `IN_CLUSTER_DNS` is true, and removes its existing rewrites when false. It does nothing when `kube-system/coredns-custom` does not exist. See [Networking](networking.md#in-cluster-dns) |
 | `takserver-gateway-ca` | Copies the TAK certificate authority (CA) certificate to the tenant gateway's namespace, where the gateway DestinationRule points. The gateway uses it to verify TAK's certificate on 8447. See [Networking](networking.md#tenant-gateway-to-8447) |
 | `takserver-cloudtak-admin` | Copies the TAK CA, the admin certificate and key, and the keystore password to the `cloudtak` namespace. CloudTAK uses them to connect to TAK. See [CloudTAK](cloudtak.md#tak-connection) |
@@ -190,7 +337,14 @@ The webhook covers only namespace `takserver`. It matches the four TAK pods by t
 The watcher runs the reconciles. It runs as its own ServiceAccount, `pepr-<uuid>-watcher`, and only that account can read Secrets, including the TAK CA key in `takserver-ca-key`. The admission pods run as `pepr-<uuid>` and can read no Secret. `pepr/scripts/rbac-scope.ts` writes both sets of Roles. The watcher's memory limit is 512Mi, because it caches every object it watches and was killed for running out of memory at 256Mi. `values/pepr-values.yaml` sets both. The unit tests are `pepr/capabilities/*.test.ts`.
 
 
-![Annotations on a TAK pod that record what the Pepr admission policies changed](../docs-site/public/demo/screens/pepr-mutations.webp)
+To see which admission policies changed a messaging pod, list its annotations:
+
+```bash
+uds zarf tools kubectl get pods -n takserver -l app=takserver-messaging \
+  -o custom-columns='NAME:.metadata.name,ANNOTATIONS:.metadata.annotations'
+```
+
+Look for `uds-core.pepr.dev/mutated` in the output.
 
 ## Single sign-on
 
@@ -212,27 +366,7 @@ Probes stay the upstream delays and ports. The messaging restarts on that run we
 
 ## Certificates
 
-No private key, keystore, certificate signing request (CSR), or certificate revocation list (CRL) is stored in this repository. `charts/takserver/values.yaml` `certs` sets the CA subject (`uds-tak-ca`, `VA`, `Arlington`, `TAK`, `UDS`). The pre-install Job `takserver-cert-init` runs `/opt/tak/certs/publish-cert-configmap.sh` in the `takserver-config` image. That script runs the same steps as TAK's `generateClusterCerts.sh` from tag `5.7-RELEASE-14` (`makeRootCa.sh` and `makeCert.sh` for the server, admin, and user). It POSTs ConfigMap `cert-migration` with the certificates and truststores, and Secret `takserver-certs` with those files plus the private keys and keystores. The upstream chart can only mount the ConfigMap. The `takserver-oidc` module swaps that volume for the Secret when the pod is created, so a TAK pod never mounts the ConfigMap.
-
-A fresh install stores a random keystore password in Secret `takserver-keystore` and renders it into CoreConfig at pod start. The password is not in the ConfigMap, the image, or git. An upgrade that already has ConfigMap `cert-migration` and no Secret keeps `atakatak`, because that is the password those certificates were generated with. `ca-do-not-share.key` is stored in Secret `takserver-ca-key` and is not copied into `takserver-certs`. The same Job removes private keys and keystores from the ConfigMap, including on an upgrade that still has them there. CloudTAK copies `admin.key` from `takserver-certs`.
-
-CoreConfig names a CRL, `certs/crl/ca.crl`, in `<security><tls>`. The `takserver-oidc` module writes it to Secret `takserver-crl`, signed by the TAK CA, and mounts that Secret into every TAK pod. A TAK pod waits for the Secret before it starts, and TAK reads the file only at startup. New TakClient certificates use TAK's certificate-table revocation with `x509checkRevocation="true"`; the CRL is a backstop. Legacy locally signed certificates retain the CRL reload fallback during their one-time migration. A periodic refresh before the cached CRL expires also requests a maintenance reload.
-
-OpenSSF Best Practices: `crypto_weaknesses` is answered by the random per-deploy password in Secret `takserver-keystore`, with the legacy password kept only so an existing install can still open its certificates. `no_leaked_credentials` is answered by keeping that password, the CA private key, and the other private keys and keystores in Secrets. ConfigMap `cert-migration` keeps certificates and truststores. The bestpractices.dev form itself is not in this repository.
-
-`certs.pkcs12` sets the format of the `.p12` files. `modern`, the default, passes TAK's `--fips` flag, so every `.p12` uses PBES2 (PBKDF2, AES-256-CBC) with an HMAC-SHA256 MAC, and the Job fails if one doesn't. `legacy` is TAK's own OpenSSL 3 output (`-legacy`: RC2 or 3DES with a SHA-1 MAC).
-
-The `.jks` keystores TAK Server loads are written by the Java Development Kit (JDK) 17 `keytool` as PKCS#12 with AES-256-CBC and HMAC-SHA256 in both modes, including `takserver-web.jks` from `issue-web-cert.sh`. TAK opens them with `keystore="JKS"` through the JDK's keystore compatibility mode. In `modern` mode `makeRootCa.sh` also writes `truststore-root-legacy.p12`, which holds only the public CA certificate. The Job records the format in the ConfigMap annotation `uds.dev/pkcs12-format`, and `uds run test:pkcs12` checks every keystore when it says `modern`. The setting only applies when the Job generates the CA, so an upgrade keeps the existing files.
-
-On each install or upgrade, the web certificate hook checks the existing web keystore in Secret `takserver-certs` or its legacy ConfigMap location. It keeps a readable private-key entry only when its certificate chains to the current CA, covers the configured web Service in its subject alternative names, and has at least 30 days left. Otherwise it issues a replacement. After publishing the Secret, the certificate Job applies the API Deployment's `uds.dev/web-keystore-sha256` pod annotation, so changed keystore content makes TAK load it on restart. The first upgrade to this behavior also adds that annotation and restarts an existing API once. Reapplying an unchanged annotation does not restart it again, and a failed reload is retried without issuing another certificate. The Job's additional Deployment access is limited to `patch` on `takserver-api`.
-
-Android can't import a PKCS#12 file that uses AES on at least versions 9 through 13. For an Android ATAK device, export its certificate from PEM in the old format, for example `openssl pkcs12 -export -legacy -in device.pem -inkey device.key -certfile ca.pem -out device.p12`. Do that instead of setting `legacy` for the whole deployment.
-
-If ConfigMap `cert-migration` already exists, the Job leaves it alone. That is how an operator supplies certificates. Zarf `sensitive: true` variables are a poor fit for a directory of keystores, so this package does not take the key material as package variables.
-
-`uds run test-install` does not create the ConfigMap first, so CI generates the certificates at deploy time. The smoke and Playwright tasks read `admin.pem` and `admin.key` from Secret `takserver-certs`.
-
-Older commits of this branch still contain the keystores that used to live in `chart/files/certs`. The working tree does not. A public copy of the repository needs a history that never had those files.
+The deploy-time Job generates the CA and certificates, and no key is stored in the repository. [Certificates](certificates.md) explains how they are created, stored, and renewed. The Secret and ConfigMap names are in [What the chart mounts](#what-the-chart-mounts).
 
 ## Metrics
 
@@ -248,15 +382,25 @@ available or ready pod fires after ten minutes. A container that restarts more
 than three times in fifteen minutes raises a warning after five minutes.
 
 `tak-health` exposes `tak_certificate_not_after_seconds` and
-`tak_certificate_read_success` on `/metrics`. It reads only the public
-`ca.pem` and `takserver.pem` files projected from `cert-migration`, and receives
-no server private key or extra Kubernetes API permission. The latter PEM's
-first certificate is the generated server leaf used by the passthrough
-connectors on 8443, 8446 and 8089. The alerts fire after five minutes below
-30 days (warning) and 7 days (critical), including already expired certificates.
-A malformed or missing file raises `TAKCertificateReadFailed` instead of
-silently retaining an old expiry timestamp. Projected certificate updates are
-read on each scrape.
+`tak_certificate_read_success` on `/metrics`. It reads only public
+certificate files projected from `cert-migration`, and receives no server
+private key or extra Kubernetes API permission. The `certificate` label says
+which one:
+
+| Label | File | Certificate |
+| --- | --- | --- |
+| `ca` | `ca.pem` | The deploy-time CA. |
+| `server` | `takserver-stream.pem`, or `takserver.pem` while that file does not exist yet | The leaf the passthrough connectors on 8443, 8446 and 8089 serve. The chart issues that certificate itself for the streaming host name; `takserver.pem` keeps the one TAK's scripts first issued, which has a different expiry. |
+| `web` | `takserver-web.pem` | The leaf the 8447 web connector serves to the tenant gateway. |
+
+The certificate hook writes `takserver-stream.pem` and `takserver-web.pem`
+each time it issues or renews a keystore. A release installed before the hook
+wrote them gets them on its next upgrade; until then `server` reads
+`takserver.pem` and `web` is not reported. The alerts fire after five minutes
+below 30 days (warning) and 7 days (critical), including already expired
+certificates. A malformed file, or a missing `ca.pem` or server file, raises
+`TAKCertificateReadFailed` instead of silently retaining an old expiry
+timestamp. Projected certificate updates are read on each scrape.
 
 These metrics describe the generated certificate files. A custom connector
 keystore must be monitored separately if it uses another certificate. The
@@ -285,29 +429,7 @@ The upstream Deployments do not set `securityContext`, and the chart has no valu
 
 ## Startup order
 
-The upstream cluster scripts exec java and do not wait. Admission on the four TAK Deployments, the Ignite ConfigMap, and the Ignite StatefulSet writes the startup shape before those objects are stored. A cold install rolls each Deployment once: config waits for Ignite, then messaging and the API wait for config, then plugins waits for the other three. The watcher still scales those Deployments to zero, restarts Ignite, and scales them back only when a stored Ignite config is missing the SPI timeouts or the ServiceAccount token is not mounted. That is the upgrade from a package that admitted the objects without this webhook. A failed stop leaves them scaled down.
-
-On a fresh install, if the TAK pods start before the `takserver-db-setup` Job finishes creating the schema, the watcher stops the four Deployments and starts them again in order without restarting Ignite. Before starting `takserver-config`, it waits (up to 120s) until the newest `Topology snapshot` line in the `takserver-ignite-0` log shows `clients=0`. A stopped pod's Ignite node can stay in the topology for up to the 30s failure detection timeout; waiting prevents stale Ignite members from blocking `distributed-configuration` deployment on the new config pod. If the log cannot be read or clients do not reach 0 within 120s, startup proceeds.
-
-When the four are Available, the watcher creates ConfigMap `takserver-startup`, and the package health check waits for that ConfigMap before CloudTAK is deployed. Plugins stays last because it uses services from the other three, and an Ignite restart drops caches. Messaging and the API do not start their JVMs until config is Ready, so the overlapping pair is the same set the node already runs once the install is up.
-
-The default TAK container limits sum to 6912Mi: config 1280Mi, messaging 1536Mi, API 1536Mi, plugins 512Mi, Postgres 512Mi, and Ignite 1536Mi. Each consumer pod's first init container is `wait-deps.sh`. It fails closed: Ignite port 47500 within 180s, then, for messaging and the API, Deployment `takserver-config` updated and Ready within 300s. Plugins waits the same way for config, messaging, and the API. On restarts of `takserver-config` (such as CRL reloads or Helm upgrades), config waits up to 120s until the newest `Topology snapshot` line in `takserver-ignite-0` shows no stale clients beyond the Ready pods before starting. The pods' ServiceAccount `takserver-ignite` gets `get` on `pods/log`, limited to `takserver-ignite-0`.
-
-Ready means the stock readiness script passed. A listening port is not the gate. The scripts truncate `/logs/takserver-*.log` at process start so a readiness grep cannot match a line from an earlier JVM in the same container. There is no retention Deployment in this chart.
-
-API and messaging get a TCP `startupProbe` on 8443 and 8089. The budget is 80 periods of 10s, which covers the dependency waits plus about 300s for the process.
-
-Readiness `timeoutSeconds` is 10 because those scripts call `nc` against Postgres and the default probe timeout is 1s. `pgrep -f` is not used. Messaging liveness is TCP 8089 on a 10s period.
-
-A class-data-sharing archive was not added. The class-loading share of those two minutes is not measured, and the archive would add bytes to both images. `bench/phases.py` records pull, init, JVM-to-log, and log-to-Ready when the harness runs.
-
-`TAKIgniteConfig.xml` is the pre-created ConfigMap `tak-ignite-config`. `igniteFailureDetectionTimeoutSeconds` is 30. With `clusterEnabled`, the client builds only a Kubernetes Internet Protocol (IP) finder and client mode, so that attribute is not applied there. The schema has no `networkTimeout` attribute.
-
-The Ignite server config sets discovery `networkTimeout` to 15000 and `failureDetectionTimeout` to 30000. `localAddress` stays unset: that is the path that binds every interface and still advertises a real address. `0.0.0.0` is resolved as the wildcard and registered as the node address. The representational state transfer (REST) interface is off because `OPTION_LIBS` does not include `ignite-rest-http`. `ConnectorConfiguration` has no `enabled` property, so the server Extensible Markup Language (XML) does not set one.
-
-The Service is headless. The ServiceAccount token is mounted. Role-based access control (RBAC) allows the account to get and list pods and endpoints. Ignite work and `/tmp` are emptyDirs. The disruption budget is `floor(n/2)+1` with `n` odd (1).
-
-`FileAuthenticator` copies the auth file to a sibling `.backup` before it replaces the file. On the API pod that copy was `AccessDeniedException: UserAuthenticationFile.xml.backup` in the working directory `/`. CoreConfig sets the file to `/opt/tak/UserAuthenticationFile.xml`. The image creates `/opt/tak` mode 0777, which is also the JVM temp directory, and copies the empty auth file there.
+The four TAK Deployments start in a fixed order, and a pod is Ready only when its readiness script passes. [Startup order](startup-order.md) explains how and why.
 
 ## Data
 

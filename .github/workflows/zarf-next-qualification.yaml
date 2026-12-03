@@ -5,10 +5,16 @@ name: Zarf Next live qualification
 
 on:
   workflow_dispatch:
+    inputs:
+      verify-cloudtak-opt-out:
+        description: Deploy the signed production beta package without CloudTAK
+        type: boolean
+        default: false
   pull_request:
     types: [opened, reopened, synchronize]
     paths:
       - "tests/zarf_next_live_qualification.py"
+      - "tests/zarf_beta_package_qualification.py"
       - "tests/fixtures/zarf-beta-contract/**"
       - ".github/workflows/zarf-next-qualification.yaml"
 
@@ -57,3 +63,54 @@ jobs:
       - name: Delete disposable k3d cluster
         if: always()
         run: k3d cluster delete next-qual || true
+
+  production-package:
+    name: Build and verify signed production beta package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node, uv, Helm, and UDS CLI
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node uv helm k3d aqua:defenseunicorns/uds-cli
+          cache: true
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          # renovate: datasource=github-releases depName=sigstore/cosign versioning=semver
+          cosign-release: v3.1.4
+
+      - name: Restore the disposable Slim Core cluster
+        if: inputs.verify-cloudtak-opt-out
+        timeout-minutes: 12
+        run: uds run deploy-slim-core --no-progress
+
+      - name: Build and verify the native package
+        env:
+          EXPECTED_ARCHITECTURE: ${{ matrix.arch }}
+          VERIFY_CLOUDTAK_OPT_OUT: ${{ inputs.verify-cloudtak-opt-out }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$VERIFY_CLOUDTAK_OPT_OUT" == true ]]; then
+            args+=(--verify-cloudtak-opt-out)
+          fi
+          uv run --no-project --with pyyaml==6.0.3 python -B -m tests.zarf_beta_package_qualification "${args[@]}"
+
+      - name: Delete the disposable Slim Core cluster
+        if: always() && inputs.verify-cloudtak-opt-out
+        run: k3d cluster delete uds

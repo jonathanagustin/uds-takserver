@@ -22,7 +22,7 @@ import { CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components
 
 <LegacyHomeHash />
 
-Team Awareness Kit (TAK) Server on the Unified Defense Stack (UDS) brings applications, identity, networking, security, and operations together in one integrated environment. [TAK Server](https://github.com/TAK-Product-Center/Server) provides the services that connect TAK clients and exchange data. Deploying it on a shared platform also requires identity integration, client certificates, gateways, network rules, databases, and an upgrade process. Adding [CloudTAK](https://github.com/dfpc-coe/CloudTAK) introduces a browser application and its own database. Those pieces need to work together and stay aligned as the deployment changes.
+Team Awareness Kit (TAK) Server on [Defense Unicorns’](https://defenseunicorns.com/) [Unified Defense Stack (UDS)](https://docs.defenseunicorns.com/) brings applications, identity, networking, security, and operations together in one integrated environment. [TAK Server](https://github.com/TAK-Product-Center/Server) provides the services that connect TAK clients and exchange data. Deploying it on a shared platform also requires identity integration, client certificates, gateways, network rules, databases, and an upgrade process. Adding [CloudTAK](https://github.com/dfpc-coe/CloudTAK) introduces a browser application and its own database. Those pieces need to work together and stay aligned as the deployment changes.
 
 This package connects TAK Server and CloudTAK to [UDS Core](https://docs.defenseunicorns.com/core/)'s Keycloak sign-in, gateways, and default-deny networking. It supplies deployment charts and configuration, uses TAK's certificate tooling at install time, and includes database backup and recovery workflows. Operators get a defined integration to deploy, test, and maintain alongside their other UDS applications.
 
@@ -70,27 +70,27 @@ Use Docker and k3d to create a test cluster, deploy the package, and run its che
   </TabItem>
 </Tabs>
 
-## Explore the documentation
+## Find the guide you need
 
 <CardGrid>
   <LinkCard
-    title="Deploy"
-    href="/uds-takserver/getting-started/#deploy-a-release"
-    description="Deploy a release on a cluster with UDS Core. To test locally, build the package and deploy it on k3d."
+    title="Learn by doing"
+    href="/uds-takserver/getting-started/#quick-start"
+    description="Set up a local test cluster and sign in to TAK Server and CloudTAK."
   />
   <LinkCard
-    title="Upgrade"
-    href="/uds-takserver/getting-started/#upgrade-from-06"
-    description="Check what changes when you upgrade, including the move from PostgreSQL 15 to 18."
+    title="Complete a task"
+    href="/uds-takserver/how-to/backup-and-restore/"
+    description="Back up and restore your deployment. The how-to guides also cover connecting clients and upgrading."
   />
   <LinkCard
-    title="Back up"
-    href="/uds-takserver/data/#backup"
-    description="Logical dumps of the TAK and CloudTAK databases, and file-system backup of their volumes."
+    title="Look up a setting"
+    href="/uds-takserver/configuration/#values"
+    description="Find configuration values, their defaults, and what they change."
   />
   <LinkCard
-    title="Reference"
-    href="/uds-takserver/getting-started/#documentation"
-    description="Find package variables, hosts, and guides for networking, sign-in, and CloudTAK."
+    title="Understand how it works"
+    href="/uds-takserver/networking/"
+    description="See how gateways route browser traffic and TAK client connections."
   />
 </CardGrid>

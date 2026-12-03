@@ -3,7 +3,63 @@
 
 # Package reference
 
-Operational reference moved out of the top-level README: supported platforms, automated test suites, repository layout, and current known limitations.
+Look-up facts about the TAK Server on UDS package: the hostnames and ports it
+exposes, the `uds run` tasks, supported architectures, the automated test suites,
+the repository layout, and known limitations. This page lists facts and does not
+teach a procedure. To deploy, follow [Deploy a signed release](how-to/deploy-a-release.md);
+for package variables and values, see [Configuration](configuration.md); for how
+the parts fit together, read [Architecture](architecture.md).
+
+## Hosts and ports
+
+| Use | Host | Gateway | Service port |
+| --- | --- | --- | --- |
+| Browser UI (Keycloak sign-in) | `takserver.<domain>` | tenant, 443, re-encrypted to TAK | 8447 |
+| CloudTAK map (Keycloak sign-in) | `map.<domain>` | tenant, 443 | 5000 in namespace `cloudtak` |
+| Admin UI and API with a client certificate | `takserver-api.<domain>` | passthrough, 443 Server Name Indication (SNI) | 8443 |
+| Certificate enrollment | `takserver.<domain>` | passthrough, 443 SNI or 8446 | 8446 |
+| Streaming (ATAK, WinTAK) | `takserver-stream.<domain>` | passthrough, 443 SNI or 8089 | 8089 |
+| ATAK test device screen (optional) | `atak.<domain>` | tenant, 443 | 8000 in namespace `atak` |
+
+`<domain>` defaults to `uds.dev`. "443 SNI" means the passthrough gateway routes
+port 443 by the host name the client sends in TLS SNI. Ports 8443 and 8089
+require a client certificate. A client can enroll on `<host>:8446` and stream to
+the same `<host>:8089`, the way ATAK expects. QUIC on User Datagram Protocol
+(UDP) 8090 is off unless `quic.enabled` is set. When enabled, it uses the same
+client-certificate check through Envoy Gateway.
+
+**Browser sign-in.** Members of the Keycloak group `/UDS Core/Admin` get
+`ROLE_ADMIN`. Groups under `/TAK/` with a `_READ` or `_WRITE` suffix become TAK
+groups. For example, `/TAK/Operators_READ` becomes the TAK group `Operators`.
+Only `/UDS Core/Admin` can sign in to the TAK Server web UI. CloudTAK also lets in
+`/CloudTAK/Users`, a group for people who use the map but are not admins. See
+[CloudTAK](cloudtak.md#who-can-sign-in).
+
+**TAK clients.** The deploy-time Job writes the CA and an admin certificate to
+the ConfigMap `cert-migration`. Import the CA into the client trust store, then
+use the admin certificate or enroll a user certificate on 8446 with a bearer token
+from the browser session. On k3d, host port 443 is the tenant gateway, so
+passthrough hosts need a port-forward to `passthrough-ingressgateway` or a load
+balancer in front of it. See [Single sign-on](sso.md) and [Networking](networking.md).
+
+## Tasks
+
+`uds run --list` lists the build, deploy, test, and cleanup tasks. The main ones:
+
+| Task | What it does |
+| --- | --- |
+| `uds run test-install` | New k3d cluster, package, test bundle, and the full test suite (same as `uds run default`) |
+| `uds run dev` | Create the package and bundle, then deploy onto an existing cluster |
+| `uds run test-upgrade` | Install the latest published release, then upgrade to the current branch |
+| `uds run test-full-core` | New k3d cluster with the full UDS Core layers and the package, then the full-core checks. The layers are metrics, logging, runtime security, backup, monitoring, and Portal |
+| `uds run create-dev-package` | Create the Zarf package without an SBOM |
+| `uds run build-image` | Build the six TAK images from the public source (`PUSH_IMAGES=true` pushes them) |
+| `uds run publish-package` | Create the package with its SBOM, test it, and publish it |
+| `uds run lint:all` | YAML, shell, Zarf, Helm, and license-header checks |
+| `uds run cleanup` | Delete the k3d cluster and local package tarballs |
+
+`hk check` runs the pre-commit checks in [`hk.pkl`](../hk.pkl). Run `hk install`
+once to use them as a git hook.
 
 ## Supported architectures
 
@@ -12,9 +68,10 @@ Operational reference moved out of the top-level README: supported platforms, au
 | `amd64` (x86_64) | yes | yes | install and upgrade |
 | `arm64` (aarch64) | yes | yes | install and upgrade |
 
-The images are multi-arch: one tag serves both. Zarf packages are per architecture, and `uds run create-dev-package` builds for the machine you run it on. To build for the other one:
+The images are multi-arch: one tag serves both. Zarf packages are per architecture, and `uds run create-dev-package` builds for the machine you run it on. For a cross-architecture build, generate the Pepr admission chart before calling Zarf so package creation can include it.
 
 ```bash
+bash pepr/build.sh
 uds zarf package create . --flavor upstream --architecture arm64 --confirm
 ```
 
@@ -38,7 +95,7 @@ The EKS, RKE2, and AKS workflows are manual. They initialize and validate the Op
 
 | Path | Purpose |
 | --- | --- |
-| `zarf.yaml`, `common/zarf.yaml` | Package metadata, variables, images, and the `takserver` and `cloudtak` components |
+| `zarf.yaml`, `common/zarf.yaml`, `common/cloudtak/zarf.yaml` | Root package metadata, inputs and image pins, plus imported TAK Server and CloudTAK charts |
 | `charts/takserver/` | Config chart: UDS `Package`, ConfigMaps, standard TAK ports, and the certificate Job |
 | `charts/cloudtak/` | CloudTAK chart: Deployment, PostGIS, and its UDS `Package` |
 | `values/` | Values overlays for the upstream chart and the Pepr module |

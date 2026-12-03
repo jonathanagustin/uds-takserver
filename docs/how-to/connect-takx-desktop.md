@@ -1,8 +1,9 @@
 # Prepare a TAKX desktop connection
 
-Prepare a dedicated desktop-client identity and a repeatable compatibility check.
-TAKX interoperability with this deployment is **not yet verified**. This guide
-records the setup to test; it does not claim a working installer or import flow.
+Use this guide to test an existing TAKX desktop installation against TAK
+Server on Unified Defense Stack (UDS). You’ll prepare a dedicated test
+certificate and check which features work. TAKX interoperability is still
+unverified for this deployment.
 
 ## What you'll accomplish
 
@@ -12,7 +13,7 @@ Record the results in [the compatibility issue](https://github.com/jonathanagust
 
 ## Prerequisites
 
-- A working [Team Awareness Kit (TAK) deployment](../../README.md#install), the Unified Defense Stack (UDS) command-line interface (CLI), Python 3,
+- A working [Team Awareness Kit (TAK) deployment](deploy-a-release.md), the UDS command-line interface (CLI), Python 3,
   and permission to create `TakClient` resources and read their device Secrets.
 - An approved TAKX installation on a test workstation. Record its version,
   source, operating system and plugins. This repository supplies no installer.
@@ -31,8 +32,20 @@ checks do not supply a linked native Kernel, launchable TAKX desktop or Kasm ses
 
 Platform compiler probes still stop at missing native texture-rendering application programming interfaces (APIs);
 5.8 also has contour and vehicle-model gaps. [Native rendering](https://github.com/jonathanagustin/uds-takserver/issues/424)
-and live client/server interoperability remain unverified. Use an approved,
-working installation for the connection checks below.
+remains open. Use an approved, working installation for the connection checks below.
+
+In a [November 25 sandbox test](https://github.com/jonathanagustin/uds-takserver/issues/374#issuecomment-7176717279),
+a source-built TAKX `5.7.4-SNAPSHOT` (upstream commit `0b59a9bb`) used its
+connection form to load `client.p12` and `truststore.p12`. It connected over
+mutual TLS on port 8089 to TAK Server on UDS package `1.4.0-upstream` and
+exchanged synthetic markers with CloudTAK in both directions.
+
+The test used a sandbox-only hostname mapping to match the server certificate.
+The published streaming name failed hostname verification. Missions, data
+packages, and contacts still need HTTPS API validation, and the test did not
+establish a supported workstation build or plugin set. See the
+[gateway issue](https://github.com/jonathanagustin/uds-takserver/issues/940)
+before attempting a connection.
 
 ## Before you begin
 
@@ -199,3 +212,28 @@ CloudTAK's browser password or the server admin certificate.
 - [TAKX connection editor inspected at af54a3e](https://github.com/TAK-Product-Center/TAKX/blob/af54a3e1fe8796b6e109e2e5925dbef524ea7e31/Client/src/main/java/gov/takx/core/view/gui/takserver/TakServerConnectionDetailsPanel.java)
 - [TAKX data-package connection importer](https://github.com/TAK-Product-Center/TAKX/blob/af54a3e1fe8796b6e109e2e5925dbef524ea7e31/Platform/src/main/java/gov/tak/platform/datapackage/TakServerConnectionImporter.java)
 - [TAKX integration scope and remaining acceptance](https://github.com/jonathanagustin/uds-takserver/issues/372)
+
+### Opt-in desktop API on the streaming host
+
+The streaming keystore names both the legacy `takserver` host and the
+configured streaming gateway hostname. Verify the streaming connection
+with hostname checking enabled after the certificate job and workload rollout.
+
+Set `standardPorts.desktopApiEnabled: true`
+in the bundle's `takserver` package override for `uds-takserver-config`.
+Also append the following entry to the existing `service.ports` array in the
+Core `istio-passthrough-gateway` chart override. Keep its other entries.
+
+```yaml
+- name: tls-tak-desktop-api
+  port: 8443
+  protocol: TCP
+  targetPort: 8443
+```
+
+The route selects the configured streaming hostname by SNI and passes
+TLS through to TAK Server's client-certificate connector. Verify that a request
+without a certificate is rejected, then verify contacts, mission sync, and data
+package transfer with an enrolled desktop client. Check ATAK enrollment and
+streaming and CloudTAK sign-in on the same cluster before considering broader
+exposure. This route is disabled by default.

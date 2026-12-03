@@ -2,6 +2,11 @@
 
 Use values overlays to tune resources for Team Awareness Kit (TAK) services. This page describes two named values overlays, `small` and `production`. Neither is the package default. The nightly benchmark measures both (see [Benchmarks](benchmarks.md)), but only at 10 clients for 60 seconds. Neither is a sizing result yet. Package bytes per component are unmeasured too. CloudTAK is already an optional component (`required: false` in `zarf.yaml`). Small does not drop another one.
 
+This page is the reference for the two overlays: what each sets, how to apply
+one, and the plugins memory variables. To understand why the default limits are
+what they are, read [Memory sizing](memory-sizing.md). For every package variable,
+see [Configuration](configuration.md#values).
+
 The footprint below is the steady working set measured by `tests/usage.sh` via the kubelet Summary API at the end of a clean install (showing the higher of amd64 and arm64):
 
 | Container | central processing unit (CPU) | Working set |
@@ -21,7 +26,7 @@ The footprint below is the steady working set measured by `tests/usage.sh` via t
 
 Heaps stay `-Xmx512m` on api, messaging, and config. A 1Gi messaging cgroup ran out of memory and was killed when UserManager started, so neither profile sets a messaging memory limit under 1536Mi.
 
-[![Demo clip: TAK's resource use after install, then Kubernetes replaces a deleted messaging pod and ATAK reconnects](../docs-site/public/demo/demo-clip-self-healing.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-self-healing.mp4)
+[![Demo clip: TAK's resource use after install, then Kubernetes replaces a deleted messaging pod and ATAK reconnects](../docs-site/public/demo/demo-clip-self-healing.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-self-healing.mp4)
 
 ## Default
 

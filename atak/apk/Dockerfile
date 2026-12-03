@@ -23,13 +23,23 @@ RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ant apg autoconf automake autopoint bison bzip2 byacc ca-certificates cmake curl \
         dos2unix file flex g++ gettext git jq libtool libxml2-dev m4 make ninja-build \
-        patch patchelf pkg-config python3 python3-pip sqlite3 swig tcl unzip xz-utils zip zlib1g-dev \
+        patch patchelf pkg-config python3 python3-pip python3-setuptools python3-wheel sqlite3 swig tcl unzip xz-utils zip zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# takkernel requires Conan 1.x. requirements.txt pins it and its
-# dependencies by hash.
+# The native build still uses Conan 1. Verify its source before applying the
+# urllib3 compatibility patch, then check it against the hash-locked environment.
 COPY atak/apk/requirements.txt /tmp/conan-requirements.txt
-RUN pip3 install --no-cache-dir --require-hashes -r /tmp/conan-requirements.txt
+COPY atak/apk/conan-urllib3.patch /tmp/conan-urllib3.patch
+RUN curl --fail --silent --show-error --location \
+        https://files.pythonhosted.org/packages/source/c/conan/conan-1.66.0.tar.gz \
+        --output /tmp/conan-1.66.0.tar.gz \
+    && echo '04d2ad0f6ec6f055d95fa0a157b55fdea9328ae67f51b11e7d26e9d9d2f76ab9  /tmp/conan-1.66.0.tar.gz' | sha256sum --check \
+    && tar -xzf /tmp/conan-1.66.0.tar.gz -C /tmp \
+    && patch --batch --forward -d /tmp/conan-1.66.0 -p1 < /tmp/conan-urllib3.patch \
+    && pip3 install --no-cache-dir --require-hashes -r /tmp/conan-requirements.txt \
+    && pip3 install --no-cache-dir --no-deps --no-build-isolation /tmp/conan-1.66.0 \
+    && pip3 check \
+    && rm -rf /tmp/conan-1.66.0 /tmp/conan-1.66.0.tar.gz /tmp/conan-urllib3.patch
 
 ENV ANDROID_SDK_ROOT=/opt/android-sdk \
     ANDROID_HOME=/opt/android-sdk \
@@ -87,6 +97,10 @@ RUN mkdir -p /src/atak-civ/atak/ATAK/app/src/main/assets/wms \
 COPY atak/apk/build-apk.sh /build/build-apk.sh
 RUN /build/build-apk.sh \
     && cp "$(find /src/atak-civ/atak/ATAK/app/build/outputs/apk -name '*.apk' | head -1)" /atak-civ.apk
+# The build leaves out the proprietary MrSID Decode SDK (prebuild.sh). Fail if
+# a later change brings its library back into the APK.
+RUN if unzip -l /atak-civ.apk | grep -q 'libltidsdk\.so'; then \
+      echo "atak-civ.apk contains libltidsdk.so" >&2; exit 1; fi
 
 FROM scratch AS apk
 COPY --from=build /atak-civ.apk /atak-civ.apk

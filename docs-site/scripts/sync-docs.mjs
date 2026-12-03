@@ -44,25 +44,38 @@ const siteBase = `${assetBase}${args['url-prefix'] ? '/' + args['url-prefix'] : 
 // videos into public/demo/ and Pages serves them as video/mp4. The posters
 // in public/demo/ are committed. The copies are gitignored.
 // Preserve the published demo source and its historical provenance.
-const demoRelease = 'https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1';
+const demoRelease = 'https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1';
 const demoDir = path.resolve(import.meta.dirname, '../public/demo');
 
+const gettingStarted = existsSync(path.join(repoRoot, 'docs/getting-started.md'))
+  ? 'docs/getting-started.md'
+  : 'README.md';
 const pages = [
-  { src: 'README.md', slug: 'getting-started', label: 'Getting started' },
+  { src: gettingStarted, slug: 'getting-started', label: 'Getting started' },
+  { src: 'docs/tutorial.md', slug: 'tutorial', label: 'Tutorial: local test cluster' },
+  { src: 'docs/use-cases.md', slug: 'use-cases', label: 'Use cases' },
+  { src: 'docs/architecture.md', slug: 'architecture', label: 'Architecture' },
+  { src: 'docs/certificates.md', slug: 'certificates', label: 'Certificates' },
+  { src: 'docs/startup-order.md', slug: 'startup-order', label: 'Startup order' },
+  { src: 'docs/memory-sizing.md', slug: 'memory-sizing', label: 'Memory sizing' },
   { src: 'CONTRIBUTING.md', slug: 'contributing', label: 'Contributing' },
   { src: 'docs/networking.md', slug: 'networking', label: 'Networking' },
   { src: 'docs/sso.md', slug: 'sso', label: 'Single sign-on' },
   { src: 'docs/configuration.md', slug: 'configuration', label: 'TAK Server' },
   { src: 'docs/cloudtak.md', slug: 'cloudtak', label: 'CloudTAK' },
   { src: 'docs/atak-device.md', slug: 'atak-device', label: 'ATAK test device' },
+  { src: 'docs/federation-hub.md', slug: 'federation-hub', label: 'Federation Hub' },
+  { src: 'docs/helm-charts.md', slug: 'helm-charts', label: 'Helm charts' },
   { src: 'docs/building.md', slug: 'building', label: 'Building images' },
   { src: 'docs/data.md', slug: 'data', label: 'Data' },
   { src: 'docs/reference.md', slug: 'reference', label: 'Package reference' },
   { src: 'docs/profiles.md', slug: 'profiles', label: 'Values profiles' },
   { src: 'docs/ci.md', slug: 'ci', label: 'CI workflows' },
+  { src: 'docs/api-testing.md', slug: 'api-testing', label: 'API tests' },
   { src: 'docs/branch-protection.md', slug: 'branch-protection', label: 'Review rules for main' },
   { src: 'docs/benchmarks.md', slug: 'benchmarks', label: 'Benchmarks' },
   { src: 'SECURITY.md', slug: 'security', label: 'Reporting a vulnerability' },
+  { src: 'docs/licensing.md', slug: 'licensing', label: 'Licensing and export' },
   { src: 'docs/justifications.md', slug: 'justifications', label: 'Policy exemptions' },
   { src: 'CHANGELOG.md', slug: 'changelog', label: 'Changelog' },
 ];
@@ -330,7 +343,7 @@ function rewriteLinks(markdown, fromSrc, byPath) {
         const rewritten = rewriteDestination(fromSrc, destination, byPath);
         return rewritten === null ? full : `${before}${rewritten}${after}`;
       });
-    if (fromSrc === 'README.md') {
+    if (fromSrc === gettingStarted) {
       next = rewriteTestBadge(next);
     }
     return next;
@@ -366,11 +379,28 @@ async function howToPages() {
   }));
 }
 
+async function useCasePages() {
+  if (!existsSync(path.join(repoRoot, 'docs/use-cases'))) return [];
+  const names = (await readdir(path.join(repoRoot, 'docs/use-cases')))
+    .filter((name) => name.endsWith('.md') && !name.startsWith('_'))
+    .sort();
+  return names.map((name, index) => ({
+    src: `docs/use-cases/${name}`,
+    slug: `use-cases/${name.replace(/\.md$/, '')}`,
+    label: name.replace(/\.md$/, ''),
+    order: index + 1,
+  }));
+}
+
 async function writePage(page, byPath, videos, headings) {
   const raw = await readFile(path.join(repoRoot, page.src), 'utf8');
   const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
   const local = titleLinkLabels(dropGithubOnly(dropFirstHeading(body)), page.src, headings);
   let content = rewriteLinks(local, page.src, byPath);
+  if (page.src === 'README.md' && page.slug === 'getting-started') {
+    // Released READMEs linked this terminal still to the full demo below.
+    content = content.replace(/^\[!\[[^\]\r\n]*\]\([^()\r\n]*\/demo-clip-airgap\.jpg\)\]\(#operate-and-trust\)\r?\n(?:\r?\n)?/m, '');
+  }
   content = embedDemoVideos(content, videos, assetBase);
   const steps = unreleased && page.src.startsWith('docs/how-to/') ? howToSteps(content) : null;
   const markdown = `${frontmatter(page, body)}${steps ?? content}`;
@@ -400,13 +430,20 @@ ${items}
 
 const adrs = await adrPages();
 const howTos = await howToPages();
-for (const page of [...adrs, ...howTos]) {
+const useCases = await useCasePages();
+for (const page of [...adrs, ...howTos, ...useCases]) {
   const raw = await readFile(path.join(repoRoot, page.src), 'utf8');
   page.heading = firstHeading(raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')) || page.label;
   page.label = page.heading;
+  // The sidebar group already says "Use cases".
+  if (page.src.startsWith('docs/use-cases/')) {
+    const short = page.heading.replace(/^Use case: /, '');
+    page.label = short.charAt(0).toUpperCase() + short.slice(1);
+  }
 }
-const all = [...pages.filter((page) => existsSync(path.join(repoRoot, page.src))), ...adrs, ...howTos];
+const all = [...pages.filter((page) => existsSync(path.join(repoRoot, page.src))), ...adrs, ...howTos, ...useCases];
 const byPath = new Map(all.map((page) => [page.src, page.slug]));
+byPath.set('README.md', 'getting-started');
 const headings = new Map();
 for (const page of all) {
   const raw = await readFile(path.join(repoRoot, page.src), 'utf8');
@@ -445,7 +482,7 @@ sidebar:
 That page is not in these guides. The [home page](${siteHref('index', '')}) links to them.
 `,
 );
-// The splash page is site-only. README.md is Getting started. A hash on the
+// The splash page is site-only. Getting started comes from the versioned source. A hash on the
 // home URL is forwarded to that page so older links keep their section.
 // home.mdx imports LegacyHomeHash from the copied path, src/content/docs/.
 // A tag predating the splash page gets a small navigation shell; every guide

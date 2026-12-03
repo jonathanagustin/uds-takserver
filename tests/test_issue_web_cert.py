@@ -72,10 +72,10 @@ class FakeApi:
                 if self.path.endswith('/secrets') and api.secret_exists:
                     self.reply(409, {})
                     return
-                if self.path.endswith('/deployments/takserver-api') and api.fail_reload:
+                if '/deployments/' in self.path and api.fail_reload:
                     self.reply(403, {})
                     return
-                if self.path.endswith('/deployments/takserver-api') and not api.deployment:
+                if '/deployments/' in self.path and not api.deployment:
                     self.reply(404, {})
                     return
                 api.writes.append((self.path, body))
@@ -101,6 +101,7 @@ class FakeApi:
 
         self.server = HTTPServer(('127.0.0.1', 0), Handler)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(directory / 'server.pem', directory / 'server.key')
         self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -190,10 +191,10 @@ class WebCertificateTests(unittest.TestCase):
         self.addCleanup(api.server.shutdown)
         return api
 
-    def execute(self, api, name, ca_file=True):
+    def execute(self, api, name, ca_file=True, stream_host=""):
         result = subprocess.run(['bash', str(SCRIPTS / name)], text=True, capture_output=True, timeout=45,
                                 env={**os.environ, 'CAPASS': CAPASS, 'SA_DIR': str(self.sa),
-                                     'KUBE_API': api.url, 'WEB_SERVICE': 'takserver-web',
+                                     'KUBE_API': api.url, 'WEB_SERVICE': 'takserver-web', 'STREAM_TLS_HOST': stream_host,
                                      'CA_KEY_FILE': str(self.ca_key if ca_file else self.directory / 'absent')})
         self.assertNotIn(CAPASS, result.stdout + result.stderr)
         return result
@@ -203,15 +204,99 @@ class WebCertificateTests(unittest.TestCase):
             result = self.execute(api, name)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def certificate(self, api):
-        store, pem = self.directory / 'issued.p12', self.directory / 'issued.pem'
-        store.write_bytes(base64.b64decode(api.secret[KEY]))
-        pem.write_text(run(['keytool', '-exportcert', '-rfc', '-alias', 'takserver-web',
-                            '-keystore', str(store), '-storepass', CAPASS]).stdout)
-        run(['openssl', 'verify', '-CAfile', str(self.ca), '-purpose', 'sslserver',
-             '-verify_hostname', FQDN, str(pem)])
-        run(['openssl', 'x509', '-in', str(pem), '-noout', '-checkend', '2592000'])
-        return store, pem
+    def certificate(self, api, key=None):
+        pem = self.directory / 'issued.pem'
+        with os.fdopen(os.memfd_create('web-cert-keystore'), 'w+b') as archive:
+            archive.write(base64.b64decode(api.secret[KEY]))
+            archive.seek(0)
+            fd = archive.fileno()
+            store = f'/proc/self/fd/{fd}'
+            pem.write_text(run(['keytool', '-exportcert', '-rfc', '-alias', 'takserver-web',
+                                '-keystore', store, '-storepass', CAPASS], pass_fds=(fd,)).stdout)
+            run(['openssl', 'verify', '-CAfile', str(self.ca), '-purpose', 'sslserver',
+                 '-verify_hostname', FQDN, str(pem)])
+            run(['openssl', 'x509', '-in', str(pem), '-noout', '-checkend', '2592000'])
+            if key is not None:
+                run(['openssl', 'pkcs12', '-in', store, '-passin', f'pass:{CAPASS}',
+                     '-nocerts', '-nodes', '-out', str(key)], pass_fds=(fd,))
+            return pem
+
+    def test_streaming_keystore_names_the_external_and_legacy_hosts(self):
+        api = self.api()
+        host = 'takserver-stream.fixture.test'
+        for attempt in range(2):
+            result = self.execute(api, 'issue-web-cert.sh', stream_host=host)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            store = base64.b64decode(api.cm['binaryData']['takserver.jks'])
+            if attempt == 0:
+                first = store
+        self.assertEqual(first, store)
+        result = self.execute(api, 'split-key-material.sh', stream_host=host)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn('takserver.jks', api.cm['binaryData'])
+        self.assertEqual(base64.b64decode(api.secret['takserver.jks']), store)
+        patched = [path.rsplit('/', 1)[-1] for path, body in api.writes
+                   if 'uds.dev/stream-keystore-sha256' in
+                   body.get('spec', {}).get('template', {}).get('metadata', {}).get('annotations', {})]
+        self.assertEqual(patched, ['takserver-api', 'takserver-messaging'])
+        path = self.directory / 'stream.jks'
+        path.write_bytes(store)
+        cert = self.directory / 'stream.pem'
+        cert.write_text(run(['keytool', '-exportcert', '-rfc', '-alias', 'takserver',
+                             '-keystore', str(path), '-storepass', CAPASS]).stdout)
+        for name in (host, 'takserver'):
+            run(['openssl', 'verify', '-CAfile', str(self.ca), '-purpose', 'sslserver',
+                 '-verify_hostname', name, str(cert)])
+
+    def leaf(self, pem):
+        return subprocess.run(['openssl', 'x509', '-outform', 'DER'], input=pem, check=True,
+                              capture_output=True).stdout
+
+    def published(self, api, name):
+        """The certificates in a published file, leaf first, as DER."""
+        text = base64.b64decode(api.cm['binaryData'][name]).decode()
+        self.assertNotIn('PRIVATE KEY', text)
+        end = '-----END CERTIFICATE-----\n'
+        return [self.leaf((part + end).encode()) for part in text.split(end) if part.strip()]
+
+    def test_issued_certificates_are_published_without_their_keys(self):
+        ca = self.leaf(self.ca.read_bytes())
+        for host, name, alias in (('', 'takserver-web.pem', 'takserver-web'),
+                                  ('takserver-stream.fixture.test', 'takserver-stream.pem', 'takserver')):
+            with self.subTest(name=name):
+                api = self.api()
+                before = dict(api.cm['binaryData'])
+                result = self.execute(api, 'issue-web-cert.sh', stream_host=host)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                store = self.directory / 'issued.jks'
+                store.write_bytes(base64.b64decode(api.cm['binaryData'][KEY if not host else 'takserver.jks']))
+                served = self.leaf(run(['keytool', '-exportcert', '-rfc', '-alias', alias, '-keystore', str(store),
+                                        '-storepass', CAPASS]).stdout.encode())
+                self.assertEqual(self.published(api, name), [served, ca])
+                # Nothing TAK's own scripts issued is replaced.
+                for key, value in before.items():
+                    self.assertEqual(api.cm['binaryData'][key], value, key)
+                # The key material moves to the Secret; the public file stays
+                # where tak-health mounts it.
+                result = self.execute(api, 'split-key-material.sh', stream_host=host)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.published(api, name), [served, ca])
+
+    def test_a_current_keystore_gets_its_public_copy_once(self):
+        for location in ('ConfigMap', 'Secret'):
+            with self.subTest(location=location):
+                api = self.api(store=self.stores['current'], location=location)
+                self.assertNotIn('takserver-web.pem', api.cm['binaryData'])
+                for _ in range(2):
+                    result = self.execute(api, 'issue-web-cert.sh')
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                store = self.directory / 'current.jks'
+                store.write_bytes(base64.b64decode(self.stores['current']))
+                served = self.leaf(run(['keytool', '-exportcert', '-rfc', '-alias', 'takserver-web',
+                                        '-keystore', str(store), '-storepass', CAPASS]).stdout.encode())
+                self.assertEqual(self.published(api, 'takserver-web.pem')[0], served)
+                # The second run found the copy current and wrote nothing.
+                self.assertEqual(len(api.writes), 1)
 
     def test_current_keystore_is_preserved_in_both_locations(self):
         for location in ('ConfigMap', 'Secret'):
@@ -268,7 +353,9 @@ class WebCertificateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         result = self.execute(api, 'split-key-material.sh')
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(api.writes, [])
+        # The one write is the certificate without its key.
+        self.assertEqual([(path.rsplit('/', 1)[-1], sorted(body['binaryData'])) for path, body in api.writes],
+                         [('cert-migration', ['takserver-web.pem'])])
         self.assertEqual(base64.b64decode(api.secret['admin.pem']), b'preserve-admin')
 
     def test_reload_failure_is_retried_without_reissuing(self):
@@ -288,16 +375,15 @@ class WebCertificateTests(unittest.TestCase):
     def test_renewed_certificate_completes_a_verified_tls_handshake(self):
         api = self.api(store=self.stores['expired'])
         self.renew_and_publish(api)
-        store, pem = self.certificate(api)
         key = self.directory / 'issued.key'
-        run(['openssl', 'pkcs12', '-in', str(store), '-passin', f'pass:{CAPASS}',
-             '-nocerts', '-nodes', '-out', str(key)])
+        pem = self.certificate(api, key=key)
         server = socket.socket()
         self.addCleanup(server.close)
         server.bind(('127.0.0.1', 0))
         server.listen(1)
         server.settimeout(5)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(pem, key)
         errors = []
 
@@ -312,6 +398,7 @@ class WebCertificateTests(unittest.TestCase):
         thread = threading.Thread(target=serve)
         thread.start()
         client = ssl.create_default_context(cafile=str(self.ca))
+        client.minimum_version = ssl.TLSVersion.TLSv1_2
         # Exercise current Python TLS defaults on older Python runtimes, too.
         client.verify_flags |= ssl.VERIFY_X509_STRICT
         with socket.create_connection(server.getsockname(), timeout=5) as conn:

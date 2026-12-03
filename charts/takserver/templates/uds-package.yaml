@@ -121,7 +121,8 @@ spec:
         host: {{ .Values.api.web.host | quote }}
         port: {{ .Values.api.web.port }}
         annotations:
-          {{- toYaml (mergeOverwrite (dict "uds.dev/title" "TAK Server") .Values.exposeAnnotations) | nindent 10 }}
+          {{- $icon := printf "data:image/svg+xml;base64,%s" (.Files.Get "files/icon.svg" | b64enc) }}
+          {{- toYaml (mergeOverwrite (dict "uds.dev/title" "TAK Server" "uds.dev/icon" $icon) .Values.exposeAnnotations) | nindent 10 }}
         # The operator turns each path into a Blackbox probe of
         # https://<host>.<domain><path>. TAK's own controller serves /login
         # with 200 and no redirect, so a pass means TAK answered, not
@@ -396,6 +397,28 @@ spec:
         remoteServiceAccount: pepr-c72fcf944a4f43bbb386d22371aa640f-watcher
         port: {{ $port }}
         description: "Ingress {{ $port }} to TAK API from the TakClient watcher"
+      {{- end }}
+
+      {{- range $input := (include "takserver.inputs" $ | fromJson).inputs }}
+      {{- range $peer := $input.allowFrom }}
+      - direction: Ingress
+        selector:
+          {{- toYaml $.Values.messaging.selector | nindent 10 }}
+        {{- toYaml (omit $peer "direction" "selector" "port" "ports" "description") | nindent 8 }}
+        port: {{ $input.port }}
+        description: {{ printf "Ingress %d to TAK messaging for input %s" (int $input.port) $input.name | quote }}
+      {{- end }}
+      {{- end }}
+
+      {{- range $connector := (include "takserver.connectors" $ | fromJson).connectors }}
+      {{- range $peer := $connector.allowFrom }}
+      - direction: Ingress
+        selector:
+          {{- toYaml $.Values.api.selector | nindent 10 }}
+        {{- toYaml (omit $peer "direction" "selector" "port" "ports" "description") | nindent 8 }}
+        port: {{ $connector.port }}
+        description: {{ printf "Ingress %d to the TAK API for connector %s" (int $connector.port) $connector.name | quote }}
+      {{- end }}
       {{- end }}
 
       {{- with .Values.additionalNetworkAllow }}

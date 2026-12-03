@@ -4,9 +4,10 @@ Date: 2026-11-22
 
 ## Status
 
-Proposed (tracking issue [#852](https://github.com/jonathanagustin/uds-takserver/issues/852)).
-The candidate stays a draft pull request. `main` keeps the ADR 0025 runtime until
-every acceptance item below passes.
+Adopted for TAK Server in [#871](https://github.com/jonathanagustin/uds-takserver/pull/871).
+The digest-pinned DHI builder and runtime are on `main`. The outstanding
+qualification and evaluation items remain tracked in
+[#852](https://github.com/jonathanagustin/uds-takserver/issues/852).
 
 ## Context
 
@@ -18,9 +19,9 @@ variants are a paid tier.
 
 The spike in #856 built `takserver-api` on `17-jdk-debian13-dev` on native amd64
 and arm64 and ran a toolchain smoke (`java`, `keytool`, `curl`, `nc`, `ps`,
-`openssl`). That is the only evidence so far.
+`openssl`). The later qualification run is described below.
 
-## Proposal
+## Decision
 
 Use `dhi.io/eclipse-temurin:17-jdk-debian13-dev`, pinned by index digest, for the
 builder and runtime stages. The `-dev` variant keeps a shell and apt, which the
@@ -35,12 +36,7 @@ authenticated image comparisons, signature verification, and the native install
 and upgrade matrix including airgap. Additionally: confirm the PKCS#8 key
 normalization still interoperates with the Pepr runtime on Debian 13 OpenSSL, and
 decide how fork pull requests (no secrets) and airgap mirroring obtain DHI bases.
-Do not weaken gates to pass. If it fails, keep this draft or close it.
-
-## Not established
-
-No fresh install, upgrade, airgap, Copa, or Pepr interoperability result exists for
-this base yet. Whether the free Community catalog stays free is outside our control.
+The outstanding checks use the same acceptance criteria.
 
 ## First native qualification
 
@@ -57,6 +53,30 @@ Run [45078250033](https://github.com/jonathanagustin/uds-takserver/actions/runs/
   the PKCS#8 keys, but there is no separate Pepr key interoperability control for
   Debian 13 OpenSSL.
 
-Still open before acceptance: a second clean arm64 upgrade run, the full-core
-run, signature verification evidence, and the fork pull request and airgap
-mirroring decision.
+## Qualification on main
+
+On the DHI adoption commit `005dacdf1f4bb555892b4bf636d2190a09fcbc00`,
+the [Test run](https://github.com/jonathanagustin/uds-takserver/actions/runs/45336196259)
+passed AMD64, ARM64, and AMD64 airgap installs, ordinary upgrades on both
+architectures, and PostgreSQL 15 upgrades on both architectures. The explicit
+[Full Core run](https://github.com/jonathanagustin/uds-takserver/actions/runs/45347394048)
+passed on AMD64 and ARM64.
+
+## Pepr key interoperability
+
+[`tests/pepr-key-interop.sh`](../tests/pepr-key-interop.sh) is the dedicated
+control. It makes a CA in the published config image, runs that image's own key
+normalization, and loads the key with the operator's code inside the Pepr
+controller image of the pinned Pepr version. On 2026-11-30 the config image had
+OpenSSL 3.5.9 and Pepr controller 2.0.7 had Node 26.12.1 with OpenSSL 4.0.3:
+
+- The controller loaded the normalized key and issued a certificate with it.
+- A wrong passphrase was refused.
+- The same key in the traditional 3DES format was refused with OpenSSL's
+  `unsupported` error. That is the format the normalization replaces.
+
+The `pepr-key-interop` workflow repeats it weekly and when either end changes.
+
+Vendor signature verification, and a decision on base-image mirroring for fork
+pull requests and airgap builds, remain open in
+[#852](https://github.com/jonathanagustin/uds-takserver/issues/852).

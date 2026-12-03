@@ -145,7 +145,7 @@ jobs:
           version: v5.8.0
 
       - name: Install UDS CLI
-        uses: defenseunicorns/setup-uds@d6add59d4c2ca789ed7c92741e91bd340b4e950b # v1.0.2
+        uses: ./.github/actions/install-uds-cli
         with:
           # renovate: datasource=github-tags depName=defenseunicorns/uds-cli versioning=semver
           version: v0.42.0
@@ -156,10 +156,17 @@ jobs:
         env:
           TRIM_SKIP_ABOVE_GB: "60"
 
+      - name: Install k3d and uds-pk
+        id: runner-deps
+        uses: ./.github/actions/install-runner-deps
+
       - name: Environment setup
+        env:
+          UPSTREAM_INSTALL: ${{ steps.runner-deps.outputs.upstream-install }}
         run: |
           echo "MARU_AUTH=\"{\"raw.githubusercontent.com\": \"${{ secrets.GITHUB_TOKEN }}\"}\"" >> "$GITHUB_ENV"
           uds run actions:setup-environment \
+          --set INSTALL_DEPENDENCIES="${UPSTREAM_INSTALL}" \
           --set REGISTRY1_USERNAME="${{ secrets.IRON_BANK_ROBOT_USERNAME }}" \
           --set REGISTRY1_PASSWORD="${{ secrets.IRON_BANK_ROBOT_PASSWORD }}" \
           --set GH_TOKEN="${{ secrets.GITHUB_TOKEN }}" \
@@ -192,12 +199,40 @@ jobs:
           git init -q "${RUNNER_TEMP}/tak-load"
           git -C "${RUNNER_TEMP}/tak-load" remote add origin https://github.com/TAK-Product-Center/Server.git
           git -C "${RUNNER_TEMP}/tak-load" sparse-checkout init --cone
-          git -C "${RUNNER_TEMP}/tak-load" sparse-checkout set src/testing/load_test
+          git -C "${RUNNER_TEMP}/tak-load" sparse-checkout set src/testing/load_test src/takserver-protobuf/src/main/proto
           git -C "${RUNNER_TEMP}/tak-load" fetch --depth 1 origin 5187abd46d827d37cfc5708805eced197a837e49
           git -C "${RUNNER_TEMP}/tak-load" checkout --detach FETCH_HEAD
+          bash bench/regenerate-protobuf.sh "${RUNNER_TEMP}/tak-load"
           python3 -m venv "${RUNNER_TEMP}/bench-venv"
           "${RUNNER_TEMP}/bench-venv/bin/pip" install --disable-pip-version-check --require-hashes \
             -r bench/load-test-requirements.txt
+
+      - name: Generate and verify the load tester protobuf bindings
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          # Match the protobuf runtime version in the benchmark lockfile.
+          version=36.2
+          case "${ARCH}" in
+            amd64) platform=x86_64; sha=121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278 ;;
+            arm64) platform=aarch_64; sha=8b8f18bd2b30346efbc698dd5a73dd7c805f3ef8380f6dfc95c768f3f1852f6a ;;
+            *) echo "Unsupported protoc architecture: ${ARCH}" >&2; exit 1 ;;
+          esac
+          archive="${RUNNER_TEMP}/benchmark-protoc.zip"
+          curl --fail --silent --show-error --location --retry 3 -o "${archive}" \
+            "https://github.com/protocolbuffers/protobuf/releases/download/v${version}/protoc-${version}-linux-${platform}.zip"
+          echo "${sha}  ${archive}" | sha256sum -c -
+          unzip -q "${archive}" -d "${RUNNER_TEMP}/benchmark-protoc"
+
+          upstream="${RUNNER_TEMP}/tak-load"
+          schema="${upstream}/src/takserver-protobuf/src/main/proto"
+          tester="${upstream}/src/testing/load_test"
+          bindings="${tester}/protobuf_msg"
+          "${RUNNER_TEMP}/benchmark-protoc/bin/protoc" -I "${schema}" --python_out="${bindings}" "${schema}"/*.proto
+          # protoc emits absolute sibling imports for these flat schema paths.
+          sed -i -E 's/^import ([a-z0-9_]+_pb2) as /from . import \1 as /' "${bindings}"/*_pb2.py
+          "${RUNNER_TEMP}/bench-venv/bin/python" "${tester}/tak_tester.py" --help >/dev/null
 
       - name: Run the sweep
         id: sweep
@@ -236,15 +271,7 @@ jobs:
         id: sanitize
         if: failure() && !cancelled()
         timeout-minutes: 3
-        shell: bash
-        run: |
-          set -euo pipefail
-          dest="${RUNNER_TEMP}/sanitized-logs"
-          ./.github/scripts/stage-sanitized-logs.sh "${dest}" \
-            /tmp/zarf-*.log /tmp/uds-*.log /tmp/maru-*.log /tmp/debug-*.log \
-            /tmp/uds-containerd-logs /tmp/k3d-uds-*.log
-          echo "ok=true" >> "${GITHUB_OUTPUT}"
-          echo "dir=${dest}" >> "${GITHUB_OUTPUT}"
+        uses: ./.github/actions/stage-runtime-logs
 
       - name: Print sanitized logs
         if: failure() && !cancelled() && steps.sanitize.outputs.ok == 'true'

@@ -2,6 +2,20 @@
 
 [CloudTAK](https://github.com/dfpc-coe/CloudTAK) is a browser map client for TAK Server in the Team Awareness Kit (TAK) ecosystem. The optional `cloudtak` component runs it at `https://map.<domain>/`, next to the TAK web user interface (UI), and connects it to the TAK Server in the `takserver` namespace. The component adds three Ingress rules to TAK Server's `Package` custom resource (CR).
 
+This page is the reference for the CloudTAK component: what it deploys, how its
+image is built, how sign-in works, what it provides and what it does not, and its
+network rules, basemap, and tests. Each section stands on its own.
+
+- To let a person use the map, follow [Give people access](how-to/manage-access.md).
+- To see what teams use the map for, read [Use cases](use-cases.md).
+- For the sign-in design it builds on, read [Single sign-on](sso.md).
+
+In short, the map, Cursor on Target (CoT) data from TAK, and the admin pages
+work. Features that store files do not, because the component deploys no S3
+store. See [What is deployed](#what-is-deployed).
+
+![The CloudTAK map at map.uds.dev, showing the position of the ATAK test device](../docs-site/public/demo/screens/cloudtak-atak-marker.webp)
+
 ## What is deployed
 
 | Object | Namespace | Purpose |
@@ -22,7 +36,7 @@ The image is built from the `upstream/cloudtak` git submodule, pinned to tag `v1
 [`.github/container-and-chart/cloudtak/`](../.github/container-and-chart/cloudtak/) holds the build:
 
 - `docker-bake.hcl` builds CloudTAK's own `Dockerfile` from the submodule with no changes. Its first stage downloads the CloudTAK-Data `v1.2.0` release zip, which upstream pins in that file.
-- `Dockerfile` copies the built API and web app from that image. `docker-bake.hcl` passes it in as the `cloudtak-upstream` build context, and the Dockerfile copies from that context. The context is not a registry image, so it has no digest to pin on a `FROM` line. `npm prune --omit=dev` runs on `node:26-alpine3.24`, the Node tag upstream copies in, pinned by digest. The runtime stage is the same `nginx:alpine3.24` base with `nodejs-current`, `bash`, and `openssl`. The upstream image is about 2.2 GB because it keeps its compilers and build dependencies. This one is about 600 MB.
+- `Dockerfile` copies the built API and web app from that image. `docker-bake.hcl` passes it in as the `cloudtak-upstream` build context, and the Dockerfile copies from that context. The context is not a registry image, so it has no digest to pin on a `FROM` line. `npm prune --omit=dev` runs on `node:26-alpine3.24`, the Node tag upstream copies in, pinned by digest. The runtime stage is `dhi.io/nginx:1-alpine3.24-dev`, a Docker Hardened Image on the same Alpine release, pinned by digest, with `nodejs-current`, `bash`, and `openssl` added. Upstream's own Dockerfile uses `nginx:alpine3.24` from Docker Hub. The upstream image is about 2.2 GB because it keeps its compilers and build dependencies. This one is about 600 MB.
 - `start.sh` replaces upstream `api/start`. It renders the same `nginx.conf`, drops the `user` directive, and moves the pid file, logs, and temp paths under `/tmp`. The container runs as uid 101 with a read-only root filesystem.
 - `sso.mjs` is the `sso` container's Keycloak sign-in. `nginx-sso.conf` and `nginx-sso-head.conf` are the two nginx fragments `start.sh` adds for it. See [Sign-in](#sign-in).
 - `bootstrap.mjs` is the bootstrap container's script. See below.
@@ -83,7 +97,9 @@ variables:
 
 `bundle/uds-bundle.yaml` and `bundle/full/uds-bundle.yaml` show the override (`cloudtak` component, `uds-cloudtak` chart, path `sso.groups`). A bundle of your own needs the same `overrides` entry. Group paths are case-sensitive.
 
-[![Demo clip: a member of /CloudTAK/Users signs in to CloudTAK and is refused at the TAK web UI](../docs-site/public/demo/demo-clip-cloudtak-user.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-cloudtak-user.mp4)
+[![Demo clip: a member of /CloudTAK/Users signs in to CloudTAK and is refused at the TAK web UI](../docs-site/public/demo/demo-clip-cloudtak-user.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-cloudtak-user.mp4)
+
+![A member of /CloudTAK/Users signed in to CloudTAK: the map, with no server settings](../docs-site/public/demo/screens/cloudtak-user-map.webp)
 
 ![Keycloak refuses a /CloudTAK/Users member at the TAK Server web UI](../docs-site/public/demo/screens/tak-admin-refused.webp)
 
@@ -224,7 +240,7 @@ script with two local CAs.
 
 `webtak` is 8447, the connector the tenant gateway uses, rather than 8446. 8447 has a certificate whose SANs are the `takserver-web` Service names, so CloudTAK verifies it against the deploy-time CA (`NODE_EXTRA_CA_CERTS`). TAK's generated 8443 and 8089 server certificate names no in-cluster host. CloudTAK's TAK library does not verify the server certificate on its certificate-authenticated connections, as upstream ships it. The bootstrap container checks the 8443 chain against the CA and skips only the host name.
 
-[![Demo clip: the ATAK device's marker shows in CloudTAK, then a marker and a chat message sent from CloudTAK arrive on the device](../docs-site/public/demo/demo-clip-sync.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-sync.mp4)
+[![Demo clip: the ATAK device's marker shows in CloudTAK, then a marker and a chat message sent from CloudTAK arrive on the device](../docs-site/public/demo/demo-clip-sync.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-sync.mp4)
 
 ![The TEST MARKER placed in CloudTAK, shown in ATAK on the test device](../docs-site/public/demo/screens/atak-test-marker.webp)
 

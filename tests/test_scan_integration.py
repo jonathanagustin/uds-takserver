@@ -233,7 +233,11 @@ class WorkflowPolicyTests(unittest.TestCase):
         parser = next(step for step in job['steps'] if step['name'] == 'Install strict comparison parser')
         self.assertEqual(python['uses'], 'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0')
         self.assertEqual(python['with']['python-version'], '3.12')
-        self.assertEqual(parser['run'], 'python3 -m pip install --disable-pip-version-check PyYAML==6.0.3')
+        self.assertEqual(
+            parser['run'],
+            'python3 -m pip --isolated install --disable-pip-version-check '
+            '--no-deps --only-binary=:all: --require-hashes -r .github/test-infra/scan-requirements.txt',
+        )
         self.assertLess(job['steps'].index(python), job['steps'].index(parser))
         self.assertLess(job['steps'].index(parser), next(i for i, step in enumerate(job['steps']) if step.get('id') == 'compare-scans'))
         cleanup = job['steps'][-1]
@@ -246,7 +250,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         units = (ROOT / '.github/workflows/unit-tests.yaml').read_text()
         self.assertIn('tests.test_strict_scan_compare tests.test_scan_integration', units)
         self.assertEqual(units.count('tests.test_copa_evidence'), 1)
-        for path in ('.github/scripts/strict-scan-compare.py', '.github/scripts/candidate-scan-mappings.py'):
+        for path in ('.github/scripts/strict-scan-compare.py', '.github/scripts/candidate-*.py'):
             self.assertIn(path, document[True]['pull_request']['paths'])
 
     def test_missing_receipt_retention_and_comparison_bypass_are_rejected(self):

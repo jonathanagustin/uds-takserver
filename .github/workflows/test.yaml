@@ -171,19 +171,9 @@ concurrency:
 
 jobs:
   image-keys:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      cloudtak: ${{ steps.keys.outputs.cloudtak }}
-      postgis: ${{ steps.keys.outputs.postgis }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Resolve immutable image keys
-        id: keys
-        run: |
-          echo "cloudtak=$(./.github/container-and-chart/cloudtak/build.sh --tag)" >> "$GITHUB_OUTPUT"
-          echo "postgis=$(./.github/container-and-chart/postgis/build.sh --tag)" >> "$GITHUB_OUTPUT"
+    uses: ./.github/workflows/image-keys.yaml
+    permissions:
+      contents: read
 
   images:
     runs-on: ubuntu-24.04
@@ -296,6 +286,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to dhi.io
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DHI_USERNAME }}
+          password: ${{ secrets.DHI_TOKEN }}
 
       - name: Build the CloudTAK image if its inputs changed
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -492,34 +490,13 @@ jobs:
         run: python3 .github/scripts/candidate-consumer.py ready --group postgis
 
   check-flavor:
-    timeout-minutes: 10
-    runs-on: ubuntu-24.04
+    uses: ./.github/workflows/test-plan.yaml
     permissions:
       contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Plan validation mode
-        id: validation-mode
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          TRUST_BUNDLE: ${{ inputs.trust_bundle && 'true' || 'false' }}
-          DIAGNOSTIC_CASE: ${{ inputs.diagnostic_case || 'none' }}
-          # Temporary older-kernel comparison for #300; keep the override.
-          RUNNER_PROFILE: ${{ inputs.runner_profile }}
-          TEST_RUNNER: ${{ vars.TEST_RUNNER || 'ubuntu-22.04' }}
-        run: python3 .github/scripts/test-validation-mode.py plan
-
-      - name: test-flavor
-        uses: defenseunicorns/uds-common/.github/actions/test-flavor@807de6f4efca9f51ee5e8d3e466d5f089c9eaab8 # v1.34.1
-        id: test-flavor
-    outputs:
-      upgrade-flavors: ${{ steps.test-flavor.outputs.upgrade-flavors }}
-      install-matrix: ${{ steps.validation-mode.outputs.install-matrix }}
-      upgrade-matrix: ${{ steps.validation-mode.outputs.upgrade-matrix }}
-      pg15-matrix: ${{ steps.validation-mode.outputs.pg15-matrix }}
-      diagnostic-case: ${{ steps.validation-mode.outputs.diagnostic-case }}
+    with:
+      trust_bundle: ${{ inputs.trust_bundle || false }}
+      diagnostic_case: ${{ inputs.diagnostic_case || 'none' }}
+      runner_profile: ${{ inputs.runner_profile || '' }}
 
   # Install and upgrade do not need each other, so they run at the same time.
   # Upgrade must resolve a released baseline; the first-release bootstrap is reported explicitly.
@@ -555,6 +532,7 @@ jobs:
       # Fork pull requests cannot publish one, so they create at once.
       DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '600' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      CANDIDATE_API_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
       TEST_FLAVOR: upstream
     steps: &validate-steps
@@ -629,7 +607,7 @@ jobs:
 
       - name: Install UDS CLI
         if: (env.TEST_TYPE == 'install' || steps.baseline.outputs.available == 'true')
-        uses: defenseunicorns/setup-uds@d6add59d4c2ca789ed7c92741e91bd340b4e950b # v1.0.2
+        uses: ./.github/actions/install-uds-cli
         with:
           # renovate: datasource=github-tags depName=defenseunicorns/uds-cli versioning=semver
           version: v0.42.0
@@ -709,6 +687,44 @@ jobs:
         # A normal install test takes about 20 minutes. This fires before the
         # job limit so the log and dump steps below still run.
         timeout-minutes: 40
+
+      # The install cluster is created for this job and discarded after it,
+      # so the suite's writes cannot reach a deployment anyone keeps.
+      - name: TAK Server API suite on the disposable cluster
+        if: steps.install-execution.outcome == 'success' && matrix.arch == 'amd64'
+        env:
+          RUN_TAK_API_MUTATION_E2E: "1"
+        run: uds run test:api-crud --no-progress
+        shell: bash
+        timeout-minutes: 20
+
+      # VR-TAK's client library, built from the ATAK submodule, against the
+      # same disposable cluster. The build is cached on its inputs.
+      - name: Resolve the ATAK submodule commit
+        id: atak-src
+        if: steps.install-execution.outcome == 'success' && matrix.arch == 'amd64'
+        shell: bash
+        run: echo "sha=$(git ls-tree HEAD upstream/atak-civ | awk '{print $3}')" >> "${GITHUB_OUTPUT}"
+
+      - name: Restore the VR-TAK probe build
+        if: steps.install-execution.outcome == 'success' && matrix.arch == 'amd64'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tests/.playwright/vrtak
+          key: vrtak-probe-${{ runner.os }}-${{ runner.arch }}-${{ steps.atak-src.outputs.sha }}-${{ hashFiles('tests/vrtak/build.sh', 'tests/vrtak/vrtak-probe.cpp') }}
+
+      - name: VR-TAK client library against the deployed package
+        if: steps.install-execution.outcome == 'success' && matrix.arch == 'amd64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 upstream/atak-civ
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq autoconf automake libtool pkg-config libxml2-dev libmicrohttpd-dev \
+            libcurl4-openssl-dev libprotobuf-dev protobuf-compiler >/dev/null
+          ./tests/vrtak/build.sh
+          uds run test:vrtak --no-progress
+        timeout-minutes: 25
 
       - name: Install and test without node internet egress
         id: airgap-execution
@@ -824,15 +840,7 @@ jobs:
         # script exits 0. A timeout or cancel leaves ok unset, so the uploads
         # below do not run and the raw /tmp logs are not published.
         timeout-minutes: 3
-        shell: bash
-        run: |
-          set -euo pipefail
-          dest="${RUNNER_TEMP}/sanitized-logs"
-          ./.github/scripts/stage-sanitized-logs.sh "${dest}" \
-            /tmp/zarf-*.log /tmp/uds-*.log /tmp/maru-*.log /tmp/debug-*.log \
-            /tmp/uds-containerd-logs /tmp/k3d-uds-*.log
-          echo "ok=true" >> "${GITHUB_OUTPUT}"
-          echo "dir=${dest}" >> "${GITHUB_OUTPUT}"
+        uses: ./.github/actions/stage-runtime-logs
 
       - name: Print sanitized logs
         if: (env.TEST_TYPE == 'install' || steps.baseline.outputs.available == 'true') && !cancelled() && steps.sanitize.outputs.ok == 'true'
@@ -932,6 +940,7 @@ jobs:
       # Fork pull requests cannot publish one, so they create at once.
       DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '600' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      CANDIDATE_API_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
       TEST_FLAVOR: upstream
     steps: *validate-steps
@@ -962,6 +971,7 @@ jobs:
       UPGRADE_BASELINE_TAG: v0.6.0
       DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '600' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      CANDIDATE_API_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
       TEST_FLAVOR: upstream
     steps: *validate-steps
