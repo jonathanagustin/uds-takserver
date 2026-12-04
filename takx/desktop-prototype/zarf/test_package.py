@@ -81,7 +81,7 @@ ALL_VALUES = {
     "identity": {"expectHost": "takserver-stream.example.test", "connectHost": "tak.example.test"},
     "tak": {
         "gateway": {"ip": "10.43.0.99"},
-        "egress": {"streaming": True, "api": True},
+        "egress": {"streaming": True, "api": True, "desktopApi": True},
         "hostAliases": [{"ip": "10.43.0.98", "hostnames": ["extra.example.test"]}],
     },
     "egress": {"hosts": ["tiles.example.test"]},
@@ -1233,6 +1233,8 @@ class Chart(unittest.TestCase):
             {**KEYS, "remoteNamespace": "idp", "remoteSelector": {"app": "idp"}, "port": 8443},
             {"direction": "Egress", "selector": SELECTOR, **GATEWAY, "port": 8089, "description": "TAKX to TAK streaming"},
             {"direction": "Egress", "selector": SELECTOR, **GATEWAY, "port": 443, "description": "TAKX to TAK API by SNI"},
+            {"direction": "Egress", "selector": SELECTOR, **GATEWAY, "port": 8443,
+             "description": "TAKX to TAK API on the streaming host"},
             {"direction": "Egress", "selector": SELECTOR, "serviceAccount": "takx-desktop",
              "remoteHost": "tiles.example.test", "remoteProtocol": "TLS", "port": 443,
              "description": "TAKX to tiles.example.test"}])

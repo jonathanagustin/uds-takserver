@@ -134,7 +134,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["streaming", "api"],
-          "properties": {"streaming": {"type": "boolean"}, "api": {"type": "boolean"}}
+          "properties": {"streaming": {"type": "boolean"}, "api": {"type": "boolean"}, "desktopApi": {"type": "boolean"}}
         },
         "hostAliases": {
           "type": "array",

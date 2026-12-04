@@ -141,6 +141,12 @@ tak:
     # not serve, and it sends the dialled name as SNI, so 443 would not
     # answer it either. See ../STATUS.md, "HTTPS API from TAKX".
     api: false
+    # TCP 8443, the API on the streaming host, which TAKX 5.7 calls for
+    # missions, data packages and contacts. Needs a takserver package with
+    # standardPorts.desktopApiEnabled (release 1.8.0 and later, #972) and the
+    # gateway Service port 8443 of the core bundle. Off by default because the
+    # gateway of an older deployment does not serve it.
+    desktopApi: false
   # Further hosts entries of the pod: [{ip: 10.0.0.1, hostnames: [name]}].
   hostAliases: []
 

@@ -86,6 +86,16 @@ spec:
         port: 443
         description: TAKX to TAK API by SNI
       {{- end }}
+      {{- if .Values.tak.egress.desktopApi }}
+      - direction: Egress
+        selector:
+          {{- include "takx-desktop.selectorLabels" . | nindent 10 }}
+        remoteNamespace: {{ .Values.tak.gateway.namespace | quote }}
+        remoteSelector:
+          {{- toYaml .Values.tak.gateway.selector | nindent 10 }}
+        port: 8443
+        description: TAKX to TAK API on the streaming host
+      {{- end }}
       {{- range .Values.egress.hosts }}
       - direction: Egress
         selector:
