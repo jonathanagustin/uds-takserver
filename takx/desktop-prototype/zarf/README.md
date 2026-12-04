@@ -94,7 +94,7 @@ The sign-in path through the gateway worked with the DENY policy in place, so `n
 
 In the deploy (before the Keycloak rule existed) the operator made of this: Keycloak client `uds-takx-desktop`, a waypoint (`uds-takx-desktop-waypoint`, one more pod in the namespace) that carries the Authservice check, eleven NetworkPolicies and four AuthorizationPolicies. From the desktop container, a TLS handshake to `takserver:8089` verified the server certificate against the staged CA. Nothing else answered: the Kubernetes API (ClusterIP, name and node address), the kubelet, `1.1.1.1:443`, `example.com:443`, `tak.gov:443`, the metadata address, the same gateway on 443 and 8446, the TAK Server Services directly, Keycloak, CloudTAK, the tenant gateway, the Zarf registry and Authservice. DNS resolves, external names included. For each of these the pod's ztunnel accepts the TCP connection and resets it, so a client sees "connection reset", not a timeout.
 
-`tak.egress.desktopApi` is off because the published 1.4.0 package does not serve 8443. On 2026-12-04 the API answered on `takserver-stream.<domain>:8443` with a client certificate (HTTP 200) after the TAK Server was upgraded to the published 1.8.1 (issue #940); TAKX itself has not been run against it yet. `tak.egress.api` is off because it would not help: TAKX 5.7 asks `https://<address>:8443` for missions and contacts, the gateway does not serve 8443, and on 443 it routes by an SNI name TAKX does not send ([STATUS.md](../STATUS.md), "HTTPS API from TAKX"). Without `egress.hosts` there are no online map tiles, only the built-in base map.
+`tak.egress.desktopApi` is off because the published 1.4.0 package does not serve 8443. On 2026-12-04 the API answered on `takserver-stream.<domain>:8443` with a client certificate (HTTP 200) after the TAK Server was upgraded to the published 1.8.1 (issue #940); TAKX itself, with `tak.certName: takserver-stream.<domain>`, connected under that name on 8089 and its API call to 8443 worked once the gateway pod's own ingress `NetworkPolicy` allowed 8443 too (it listed only 80, 443, 8446 and 8089; added by hand; see the #940 comment of 2026-12-04). `tak.egress.api` is off because it would not help: TAKX 5.7 asks `https://<address>:8443` for missions and contacts, the gateway does not serve 8443, and on 443 it routes by an SNI name TAKX does not send ([STATUS.md](../STATUS.md), "HTTPS API from TAKX"). Without `egress.hosts` there are no online map tiles, only the built-in base map.
 
 ### The bridge's own check
 
@@ -280,7 +280,7 @@ Done in the pod on 2026-11-26, twice (first pod, and its replacement after a del
 
 The staged files in `/run/takx/identity` are in memory in every case. The memory volume counts against the desktop container's limit; see [the requirements](#onto-a-cluster-that-already-runs-uds-core-and-tak-server).
 
-Expect the toast "Failed to query Contact List" every 30 seconds while connected: TAKX asks `https://takserver:8443`, and neither the gateway nor the pod's egress rule offers that port. With a TAK Server package that serves 8443 and `tak.egress.desktopApi: true` the rule exists; whether the toast then stops is not yet checked.
+Expect the toast "Failed to query Contact List" every 30 seconds while connected: TAKX asks `https://takserver:8443`, and neither the gateway nor the pod's egress rule offers that port. With a TAK Server package that serves 8443, `tak.egress.desktopApi: true` and 8443 allowed by the gateway pod's ingress policy the toast stopped (2026-12-04).
 
 ## Checked without a cluster
 
