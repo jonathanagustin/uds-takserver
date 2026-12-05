@@ -20,6 +20,12 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=takx/desktop-prototype/server/env.sh
 . "${here}/env.sh"
 
+# Docker is not started by anything in a sandbox without systemd; the Java
+# truststore step of 70-takclients.sh and the image builds need it.
+if ! docker info >/dev/null 2>&1; then
+  (nohup dockerd >/tmp/dockerd.log 2>&1 &)
+  for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
+fi
 "${here}/10-k3s.sh"
 kubectl -n zarf rollout status deployment/zarf-docker-registry --timeout=600s
 kubectl -n zarf rollout status deployment/agent-hook --timeout=300s

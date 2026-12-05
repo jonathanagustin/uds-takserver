@@ -45,6 +45,13 @@ for pair in "$@"; do
   mkdir -p "${out}"
   chmod 700 "${out}"
   python3 -I "${here}/export_takclient.py" "${name}" "${group}" "${out}" "${DOMAIN}"
+  # The Java truststore needs Docker (the runtime image's keytool). A missing
+  # Docker must not stop the export of the remaining identities, which is what
+  # a restarted sandbox looks like before its Docker daemon is started again.
+  if ! docker info >/dev/null 2>&1; then
+    echo "70-takclients: Docker is not running; ${out}/truststore-java.p12 not refreshed" >&2
+    continue
+  fi
   # The package's truststore.p12 carries the CA without the attribute the JDK
   # needs to treat a certificate as trusted: JDK 17 keytool lists 0 entries
   # in it, OpenSSL reads the CA. truststore-java.p12 is the same CA, written
