@@ -234,7 +234,7 @@ Package values are set with `--set-values`: `global.domain`, `identity.name`, `i
 
 ### As a bundle
 
-`../bundle/uds-bundle.yaml` lists the whole stack for an empty cluster: Zarf init `v1.0.1`, `core-base` and `core-identity-authorization` `1.16.0-upstream` (the two layers of the `k3d-core-slim-dev` checkpoint), `takserver` `1.4.0-upstream` with CloudTAK, and this package with both optional components.
+`../bundle/uds-bundle.yaml` lists the whole stack for an empty cluster: Zarf init `v1.0.1`, `core-base` and `core-identity-authorization` `1.16.1-upstream` (since 2026-12-06; 1.16.0 ships default gateway certificates that expired on 2026-12-04, repository issue #1075; the two layers of the `k3d-core-slim-dev` checkpoint), `takserver` `1.4.0-upstream` with CloudTAK, and this package with both optional components.
 
 ```bash
 # Only this package: for a cluster that already has the rest. Nothing is pulled.

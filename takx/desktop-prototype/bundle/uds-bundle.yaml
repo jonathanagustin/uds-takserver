@@ -49,7 +49,7 @@ packages:
   # gateway is what the desktop dials: TAK streaming on 8089.
   - name: core-base
     repository: ghcr.io/defenseunicorns/packages/uds/core-base
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     optionalComponents:
       - istio-passthrough-gateway
     keylessVerification:
@@ -120,7 +120,7 @@ packages:
   # Keycloak and Authservice: the sign-in in front of the desktop.
   - name: core-identity-authorization
     repository: ghcr.io/defenseunicorns/packages/uds/core-identity-authorization
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     keylessVerification:
       certificateIdentityRegexp: "^https://github\\.com/defenseunicorns/uds-core/\\.github/workflows/publish\\.yaml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$"
       certificateOIDCIssuer: https://token.actions.githubusercontent.com

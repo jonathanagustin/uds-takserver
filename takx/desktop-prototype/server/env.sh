@@ -19,7 +19,7 @@ DOMAIN="${DOMAIN:-uds.dev}"
 # Pinned in mise.toml ("aqua:defenseunicorns/uds-cli").
 UDS_VERSION="${UDS_VERSION:-0.42.0}"
 # Same UDS Core version as bundle/uds-bundle.yaml.
-CORE_VERSION="${CORE_VERSION:-1.16.0-upstream}"
+CORE_VERSION="${CORE_VERSION:-1.16.1-upstream}"
 # Published package for the current release (release-please manifest).
 TAK_PACKAGE_VERSION="${TAK_PACKAGE_VERSION:-1.4.0-upstream}"
 # Addresses MetalLB hands to the three Istio gateway Services. They sit in
