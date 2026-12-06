@@ -44,7 +44,7 @@ const siteBase = `${assetBase}${args['url-prefix'] ? '/' + args['url-prefix'] : 
 // videos into public/demo/ and Pages serves them as video/mp4. The posters
 // in public/demo/ are committed. The copies are gitignored.
 // Preserve the published demo source and its historical provenance.
-const demoRelease = 'https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1';
+const demoRelease = 'https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1';
 const demoDir = path.resolve(import.meta.dirname, '../public/demo');
 
 const gettingStarted = existsSync(path.join(repoRoot, 'docs/getting-started.md'))
@@ -65,6 +65,7 @@ const pages = [
   { src: 'docs/cloudtak.md', slug: 'cloudtak', label: 'CloudTAK' },
   { src: 'docs/atak-device.md', slug: 'atak-device', label: 'ATAK test device' },
   { src: 'docs/federation-hub.md', slug: 'federation-hub', label: 'Federation Hub' },
+  { src: 'docs/helm-charts.md', slug: 'helm-charts', label: 'Helm charts' },
   { src: 'docs/building.md', slug: 'building', label: 'Building images' },
   { src: 'docs/data.md', slug: 'data', label: 'Data' },
   { src: 'docs/reference.md', slug: 'reference', label: 'Package reference' },

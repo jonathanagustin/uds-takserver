@@ -27,6 +27,10 @@ The upstream chart's nginx ingress stays off. The Package exposes the same three
 
 Ports 8444, 9000, and 9001 stay on the Services and have no gateway host. TLS on 8089, 8443, 8444, 8446, 9000, and 9001 is not terminated by the tenant gateway.
 
+TAK Server's own inputs page lists the listeners behind those routes. This one is from the test bundle, which also turns on the QUIC input on 8090 and two test inputs on 8189 and 8190:
+
+![TAK Server's inputs page: the streaming input on 8089, the QUIC input on 8090 and two test inputs](../docs-site/public/demo/screens/tak-inputs.webp)
+
 Messaging also binds plaintext 8080, and the actuator is on that port. No Service in this package publishes 8080, and AuthorizationPolicy `takserver-deny-plaintext-8080` denies it to messaging, the application programming interface (API), and Ignite.
 
 API and messaging also listen on plaintext 9100 for Prometheus (the Java Management Extensions (JMX) exporter javaagent). That port is not published. The Package monitor is what lets Prometheus scrape it.
@@ -165,6 +169,8 @@ The same VirtualService sends 8089 to `takserver-messaging-service:8089` and mat
 The gateway Service publishes the two ports through the bundle override `istio-passthrough-gateway.gateway` `service.ports` in `bundle/uds-bundle.yaml`. The Istio gateway chart's NetworkPolicy opens every port in that list. Traffic to TAK uses the same Service ports as the Package expose entries, so the operator's ingress rules for 8446 and 8089 already cover it and no rule is added. Set `standardPorts.enabled: false` to drop the listeners. Without the Service ports they are inert.
 
 Inside the cluster, `takserver.<domain>` resolves to the tenant gateway (see [In-cluster Domain Name System (DNS)](#in-cluster-dns)), so in-cluster clients use `takserver-stream.<domain>:8446` and `:8089`. Outside the cluster, point the TAK host at the passthrough gateway's load balancer. On k3d, host ports 8446 and 8089 are not mapped. Tests port-forward them.
+
+Desktop and VR clients such as VR-TAK and TAKX also call the API on 8443 of the host they stream to, for data packages and file transfers. `standardPorts.desktopApiEnabled` adds a TLS passthrough listener for `takserver-stream.<domain>` on 8443, routed by SNI to `takserver-api-service:8443`. It is off by default. When it is on, the gateway Service must list 8443 as well. The test bundles turn it on, and `tests/vrtak/cluster.sh` reads the API through it with a `TakClient` certificate and requires a refusal without one.
 
 `uds run test:gateway` writes `/tmp/tak-std-ports`. `tests/api-smoke.sh` enrolls a certificate on 8446, streams a CoT event on 8089 with it, and waits for the client in `/Marti/api/clientEndPoints` as seen by that user. That list only shows clients that share a group with the caller, and the admin certificate has none.
 

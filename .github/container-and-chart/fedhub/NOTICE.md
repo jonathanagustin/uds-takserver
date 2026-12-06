@@ -41,8 +41,29 @@ BSD, Eclipse and GNU Lesser General Public licenses.
 ## Modifications
 
 The Federation Hub jars and default configuration files are the output of
-upstream's `constructFedhubDockerZip` task, unchanged. The uds-takserver
-project added one file on 2026-11-30:
+upstream's `constructFedhubDockerZip` task. The uds-takserver project changed
+the source that task builds from on 2026-12-01:
+
+- `dependency-security-updates.patch`, the same file the TAK Server image
+  applies, changes `src/gradle.properties`. It raises the versions of
+  libraries the build pins there to a later release that fixes published
+  vulnerabilities, so the jars bundle those versions. It changes no Federation
+  Hub code. The patch is in the repository in the
+  `org.opencontainers.image.source` label, under
+  `.github/container-and-chart/docker/`.
+- `netty-openssl-classes.patch`, also the same file the TAK Server image
+  applies, changes TAK Server's own copies of three Netty classes under
+  `src/takserver-fig-core/src/main/java/io/netty/handler/ssl/`, which the
+  hub's jars include. It brings them from Netty 4.1.130 to Netty 4.1.137 and
+  keeps the changes TAK Server made to them. Netty is licensed Apache-2.0.
+- `transitive-library-floors.patch`, also the same file the TAK Server image
+  applies, changes `src/build.gradle`. It adds Bouncy Castle
+  (`bcprov-jdk15on`, `bcpkix-jdk15on`) 1.70 and JUnit 4.13.1 to the version
+  override that file already has, so the build uses those releases where
+  other libraries ask for older ones. The project made this change on
+  2026-12-02.
+
+The uds-takserver project added one file on 2026-11-30:
 
 - `supervise.sh` replaces upstream's `configureInDocker.sh` as the entry point.
   It starts the policy manager first, waits for its Ignite listener, starts the

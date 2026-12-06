@@ -11,8 +11,8 @@
 # The builder runs upstream's own packaging task,
 # :takserver-package:federation-hub:constructFedhubDockerZip, and the runtime
 # stage takes the jars and default configuration from what that task produced.
-# The fedhub-image workflow publishes the image from main. No Zarf package
-# deploys it yet; charts/federation-hub installs it.
+# The fedhub-image workflow publishes the image from main. fedhub/zarf.yaml
+# packages it with charts/federation-hub.
 #
 # Both stages use the Temurin 17 image the TAK Server images use, pinned by
 # the same digest. dhi.io needs a registry login to pull.
@@ -62,6 +62,35 @@ RUN test -n "${UPSTREAM_SHA}" && test -n "${UPSTREAM_TREE}" \
         tag -a -m "${UPSTREAM_REF}" "${UPSTREAM_REF}" \
     && git -C /src checkout -q --detach \
     && test "$(git -C /src describe --exact-match HEAD)" = "${UPSTREAM_REF}"
+
+# The same library version patch as the TAK Server image, from that build's
+# directory, so there is one copy. It raises version pins in
+# src/gradle.properties that have published security fixes, and changes one
+# unit test this build does not run. ../docker/PATCHES.md is the record.
+#
+# netty-openssl-classes.patch goes with it. The version patch raises Netty to
+# 4.1.137, and the hub compiles takserver-fig-core, which carries its own
+# copies of three Netty TLS classes that do not compile against it. The patch
+# brings those three to 4.1.137.
+#
+# transitive-library-floors.patch adds Bouncy Castle 1.70 and JUnit 4.13.1 to
+# the version override in src/build.gradle, which covers every subproject,
+# the hub's included. The remaining TAK Server patches change server code the
+# hub does not use and are not applied here.
+COPY --from=tak-build-support dependency-security-updates.patch netty-openssl-classes.patch transitive-library-floors.patch /tmp/
+RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/dependency-security-updates.patch \
+    && git -C /src -c apply.whitespace=nowarn apply /tmp/dependency-security-updates.patch \
+    && git -C /src -c apply.whitespace=nowarn apply --check /tmp/netty-openssl-classes.patch \
+    && git -C /src -c apply.whitespace=nowarn apply /tmp/netty-openssl-classes.patch \
+    && git -C /src -c apply.whitespace=nowarn apply --check /tmp/transitive-library-floors.patch \
+    && git -C /src -c apply.whitespace=nowarn apply /tmp/transitive-library-floors.patch \
+    && test "$(git -C /src diff --name-only)" = "$(printf '%s\n' \
+        src/build.gradle \
+        src/gradle.properties \
+        src/takserver-core/src/test/java/tak/server/KMLMissionServletTests.java \
+        src/takserver-fig-core/src/main/java/io/netty/handler/ssl/OpenSslServerContext.java \
+        src/takserver-fig-core/src/main/java/io/netty/handler/ssl/ReferenceCountedOpenSslClientContext.java \
+        src/takserver-fig-core/src/main/java/io/netty/handler/ssl/ReferenceCountedOpenSslEngine.java)"
 
 WORKDIR /src/src
 
