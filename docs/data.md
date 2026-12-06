@@ -10,7 +10,7 @@ and the log queries. Each section stands on its own.
 - To upgrade an existing 0.6 install, follow [Upgrade from 0.6 to 0.7](how-to/upgrade-from-0-6.md).
 - For the storage-class variables, see [Configuration](configuration.md#values).
 
-[![Demo clip: deploy the last signed release, upgrade it in place, and check that TAK's CA, keystore, a database row and its volume are unchanged](../docs-site/public/demo/demo-clip-upgrade.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-upgrade.mp4)
+[![Demo clip: deploy the last signed release, upgrade it in place, and check that TAK's CA, keystore, a database row and its volume are unchanged](../docs-site/public/demo/demo-clip-upgrade.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-upgrade.mp4)
 
 ## Postgres
 
@@ -80,7 +80,7 @@ The native image smoke checks exercise both normal migration and restart after P
 For a step-by-step recovery procedure, see
 [Back up and restore TAK Server](how-to/backup-and-restore.md).
 
-Slim (`k3d-core-slim-dev`) does not install Velero. The full bundle does. `core-backup-restore` at `1.16.0-upstream` is a required package there, not an optional component.
+Slim (`k3d-core-slim-dev`) does not install Velero. The full bundle does. `core-backup-restore` at `1.16.1-upstream` is a required package there, not an optional component.
 
 Velero's default schedule is `velero-udsbackup`, daily at 03:00 Coordinated Universal Time (UTC), kept for 240h, `snapshotVolumes: false`. Unified Defense Stack (UDS) Core 1.16.0 does not deploy a node-agent, and k3d local-path has no snapshot application programming interface (API), so the default backup is API objects only. The Postgres files on the volume are not in it.
 

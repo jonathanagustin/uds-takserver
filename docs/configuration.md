@@ -24,7 +24,7 @@ resource locator (URL). The chart version in that tag is `4.5.0`. It has no
 `production-values.yaml`. The flavor is `upstream`, and
 `uds run create-dev-package` passes `--flavor upstream`.
 
-[![Demo clip: the Package custom resource reaches Ready after the deploy](../docs-site/public/demo/demo-clip-package-ready.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-44802574418-attempt-1/demo-clip-package-ready.mp4)
+[![Demo clip: the Package custom resource reaches Ready after the deploy](../docs-site/public/demo/demo-clip-package-ready.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-package-ready.mp4)
 
 To check the package phase in your cluster, follow
 [the post-install check](how-to/deploy-a-release.md#verification).
@@ -114,7 +114,7 @@ The overlay turns the chart's nginx ingress off. Instead, the UDS Package in `ch
 
 `quic.enabled` is `false` by default. When it is `true`, TAK listens for QUIC on User Datagram Protocol (UDP) 8090 and the Package exposes that port with `protocol: UDP`. That traffic goes through Envoy Gateway, not Istio. Only the test bundle turns the flag on. See [Networking](networking.md#quic) and [ADR 20](../adr/0020-quic-through-envoy-gateway.md).
 
-`k3d-core-slim-dev` does not select `istio-passthrough-gateway`. `bundle/uds-bundle.yaml` lists `core-base` `1.16.0-upstream` with that optional component, so the test deploy upgrades the slim install and turns the gateway on. `bundle/test-values.yaml` is applied only by that bundle.
+`k3d-core-slim-dev` does not select `istio-passthrough-gateway`. `bundle/uds-bundle.yaml` lists `core-base` `1.16.1-upstream` with that optional component, so the test deploy upgrades the slim install and turns the gateway on. `bundle/test-values.yaml` is applied only by that bundle.
 
 Named overlays are in [Profiles](profiles.md). The package default stays `values/common-values.yaml`.
 
@@ -382,15 +382,25 @@ available or ready pod fires after ten minutes. A container that restarts more
 than three times in fifteen minutes raises a warning after five minutes.
 
 `tak-health` exposes `tak_certificate_not_after_seconds` and
-`tak_certificate_read_success` on `/metrics`. It reads only the public
-`ca.pem` and `takserver.pem` files projected from `cert-migration`, and receives
-no server private key or extra Kubernetes API permission. The latter PEM's
-first certificate is the generated server leaf used by the passthrough
-connectors on 8443, 8446 and 8089. The alerts fire after five minutes below
-30 days (warning) and 7 days (critical), including already expired certificates.
-A malformed or missing file raises `TAKCertificateReadFailed` instead of
-silently retaining an old expiry timestamp. Projected certificate updates are
-read on each scrape.
+`tak_certificate_read_success` on `/metrics`. It reads only public
+certificate files projected from `cert-migration`, and receives no server
+private key or extra Kubernetes API permission. The `certificate` label says
+which one:
+
+| Label | File | Certificate |
+| --- | --- | --- |
+| `ca` | `ca.pem` | The deploy-time CA. |
+| `server` | `takserver-stream.pem`, or `takserver.pem` while that file does not exist yet | The leaf the passthrough connectors on 8443, 8446 and 8089 serve. The chart issues that certificate itself for the streaming host name; `takserver.pem` keeps the one TAK's scripts first issued, which has a different expiry. |
+| `web` | `takserver-web.pem` | The leaf the 8447 web connector serves to the tenant gateway. |
+
+The certificate hook writes `takserver-stream.pem` and `takserver-web.pem`
+each time it issues or renews a keystore. A release installed before the hook
+wrote them gets them on its next upgrade; until then `server` reads
+`takserver.pem` and `web` is not reported. The alerts fire after five minutes
+below 30 days (warning) and 7 days (critical), including already expired
+certificates. A malformed file, or a missing `ca.pem` or server file, raises
+`TAKCertificateReadFailed` instead of silently retaining an old expiry
+timestamp. Projected certificate updates are read on each scrape.
 
 These metrics describe the generated certificate files. A custom connector
 keystore must be monitored separately if it uses another certificate. The

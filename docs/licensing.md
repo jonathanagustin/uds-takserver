@@ -44,6 +44,8 @@ for a given release.
 | PostgreSQL | PostgreSQL License |
 | PostGIS | GPL-2.0-or-later |
 | Apache Ignite | Apache-2.0 |
+| BusyBox, in every TAK image except `takserver-config` | GPL-2.0-only |
+| GNU Bash, in the `takserver-ignite` image | GPL-3.0-or-later |
 | NATS server and config reloader | Apache-2.0 |
 | Velero, when file-system backup is on | Apache-2.0 |
 | ws-scrcpy, in the test device viewer | MIT |
@@ -56,14 +58,15 @@ licenses apply to you. In particular:
 
 - The corresponding source for the TAK and CloudTAK images is the pinned
   upstream tag plus the build files and patches in this repository, under
-  `.github/container-and-chart/`. The TAK image build applies five patches to
+  `.github/container-and-chart/`. The TAK image build applies six patches to
   the TAK Server source: `cacheconfig-listener.patch`,
   `mission-route-paths.patch`, `dependency-security-updates.patch`, which
   raises library versions and adjusts one unit test to match,
   `netty-openssl-classes.patch`, which brings TAK Server's copies of three
-  Netty classes to the raised Netty version, and
+  Netty classes to the raised Netty version,
   `logback-access-appender.patch`, which fixes the logging configuration the
-  raised Logback rejects.
+  raised Logback rejects, and `transitive-library-floors.patch`, which raises
+  two libraries that other libraries bring in.
 - CloudTAK is under the AGPL-3.0, which also covers offering a modified version
   to users over a network. This package replaces CloudTAK's start script, adds
   sign-in, bootstrap, and basemap scripts next to it, and patches one
