@@ -127,7 +127,11 @@ packages:
 
   - name: core-backup-restore
     repository: ghcr.io/defenseunicorns/packages/uds/core-backup-restore
-    ref: 1.16.1-upstream
+    # Stays on 1.16.0: the Velero ownership experiment and the restore-policy
+    # derivative under .github/test-infra/core-restore-source are built on this
+    # package. 1.16.1 changes the gateway certificates and Keycloak (core-base
+    # and core-identity-authorization), not backup-restore, per its notes.
+    ref: 1.16.0-upstream
     keylessVerification: *core-keyless
     # The node-agent lives in the velero namespace, so the TAK Package
     # cannot allow it. This is the Velero Package's extra allow list.
