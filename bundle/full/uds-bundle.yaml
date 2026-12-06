@@ -19,7 +19,7 @@ metadata:
 packages:
   - name: core-base
     repository: ghcr.io/defenseunicorns/packages/uds/core-base
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     optionalComponents:
       - istio-passthrough-gateway
     keylessVerification:
@@ -75,24 +75,30 @@ packages:
                   port: 8089
                   protocol: TCP
                   targetPort: 8089
+                # The API on the streaming host, for clients that call 8443
+                # there (standardPorts.desktopApiEnabled).
+                - name: tls-tak-desktop-api
+                  port: 8443
+                  protocol: TCP
+                  targetPort: 8443
             - path: autoscaling.enabled
               value: false
 
   - name: core-metrics-server
     repository: ghcr.io/defenseunicorns/packages/uds/core-metrics-server
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     keylessVerification: &core-keyless
       certificateIdentityRegexp: "^https://github\\.com/defenseunicorns/uds-core/\\.github/workflows/publish\\.yaml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$"
       certificateOIDCIssuer: https://token.actions.githubusercontent.com
 
   - name: core-logging
     repository: ghcr.io/defenseunicorns/packages/uds/core-logging
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     keylessVerification: *core-keyless
 
   - name: core-runtime-security
     repository: ghcr.io/defenseunicorns/packages/uds/core-runtime-security
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     keylessVerification: *core-keyless
     # One custom rule. No disabledRules entry and no exception: in the
     # falco-events artifacts (for example Full Core run 41595868023, amd64 and
@@ -121,6 +127,10 @@ packages:
 
   - name: core-backup-restore
     repository: ghcr.io/defenseunicorns/packages/uds/core-backup-restore
+    # Stays on 1.16.0: the Velero ownership experiment and the restore-policy
+    # derivative under .github/test-infra/core-restore-source are built on this
+    # package. 1.16.1 changes the gateway certificates and Keycloak (core-base
+    # and core-identity-authorization), not backup-restore, per its notes.
     ref: 1.16.0-upstream
     keylessVerification: *core-keyless
     # The node-agent lives in the velero namespace, so the TAK Package
@@ -156,7 +166,7 @@ packages:
 
   - name: core-monitoring
     repository: ghcr.io/defenseunicorns/packages/uds/core-monitoring
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     keylessVerification: *core-keyless
     overrides:
       grafana:
@@ -169,7 +179,7 @@ packages:
 
   - name: core-portal
     repository: ghcr.io/defenseunicorns/packages/uds/core-portal
-    ref: 1.16.0-upstream
+    ref: 1.16.1-upstream
     keylessVerification: *core-keyless
 
   - name: takserver
@@ -184,6 +194,10 @@ packages:
         # the slim bundle and is not the place for this switch.
         uds-takserver-config:
           values:
+            # The API on the streaming host's 8443, which VR-TAK and TAKX
+            # call. tests/vrtak/cluster.sh reads it back through the gateway.
+            - path: standardPorts.desktopApiEnabled
+              value: true
             - path: backup.dump.enabled
               value: true
             # The same non-default TAK Server settings as the slim bundle;
