@@ -94,7 +94,7 @@ jobs:
         run: python3 -B -m unittest tests.test_trust_bundle_live tests.test_validation_mode tests.test_trust_fixture -v
 
       - name: Demo chapter caption contracts
-        run: python3 -B -m unittest tests.test_demo_sync_assets -v
+        run: python3 -B -m unittest tests.test_demo_sync_assets tests.test_docs_visuals -v
 
       - name: Install execution receipt producers
         run: python3 -B -m unittest tests.test_install_receipt tests.test_checkpoint_identity tests.test_install_artifact_inputs tests.test_collect_install_receipt tests.test_install_reuse_shadow -v
@@ -165,8 +165,8 @@ jobs:
       - name: Package records after OS patching
         run: python3 -B -m unittest tests.test_dpkg_status_sync -v
 
-      - name: CI tool fetch from the registry or the release
-        run: python3 -B -m unittest tests.test_ci_tool -v
+      - name: CI tool fetch from the registry or the release, and image load into k3d
+        run: python3 -B -m unittest tests.test_ci_tool tests.test_k3d_load_image -v
 
       - name: CloudTAK library overrides
         run: python3 -B -m unittest tests.test_cloudtak_overrides -v
@@ -174,7 +174,7 @@ jobs:
       # The image build itself runs "git apply --check" on each patch against
       # the pinned source. These check what each patch is allowed to change.
       - name: TAK source patches
-        run: python3 -B -m unittest tests.test_dependency_security_patch tests.test_mission_route_patch tests.test_image_license_notices tests.test_patch_ledger -v
+        run: python3 -B -m unittest tests.test_dependency_security_patch tests.test_mission_route_patch tests.test_image_license_notices tests.test_patch_ledger tests.test_service_images -v
 
       - name: CoreConfig cache listener
         run: python3 -B -m unittest tests.test_cacheconfig_patch -v

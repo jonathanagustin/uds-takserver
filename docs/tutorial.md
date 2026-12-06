@@ -53,18 +53,32 @@ cluster, use [Deploy a release](how-to/deploy-a-release.md) instead.
    The package build downloads container images from GHCR and Docker Hub, so the
    first run takes the longest. Wait for the task to finish without errors.
 
+   [![Demo clip: UDS Core on a new k3d cluster, the Zarf package build, and the deploy](../docs-site/public/demo/demo-clip-deploy.jpg)](https://github.com/jonathanagustin/uds-takserver/releases/download/demo-run-46824494049-attempt-1/demo-clip-deploy.mp4)
+
+   When the deploy is done, every UDS `Package` in the cluster is `Ready`:
+
+   ![kubectl get packages lists the UDS Core packages, cloudtak and takserver, all Ready](../docs-site/public/demo/screens/packages-ready.webp)
+
 4. Open `https://takserver.uds.dev/` in your browser. The test domain `uds.dev`
    points at your own computer, and the cluster serves it on port 443.
 
    Keycloak shows a sign-in page. Sign in as `doug` with the password
    `unicorn123!@#UN`. This user and password exist only on your test cluster.
 
+   ![The Keycloak sign-in page that TAK Server redirects to](../docs-site/public/demo/screens/keycloak-sign-in.webp)
+
    TAK Server opens on its `/Marti/` page. You are signed in as an
    administrator, because `doug` belongs to the Keycloak group `/UDS Core/Admin`.
+
+   ![The TAK Server metrics dashboard after a Keycloak sign-in](../docs-site/public/demo/screens/tak-dashboard.webp)
 
 5. Open `https://map.uds.dev/`. CloudTAK signs you in with the same Keycloak
    session. On your first visit it asks for a callsign. Enter any name, and the
    map appears.
+
+   ![CloudTAK asks a new user for a callsign on first sign-in](../docs-site/public/demo/screens/cloudtak-callsign.webp)
+
+   ![The CloudTAK map after sign-in, with the callsign in the bottom left corner](../docs-site/public/demo/screens/cloudtak-user-map.webp)
 
    CloudTAK is now connected to the same TAK Server you opened in the previous
    step.

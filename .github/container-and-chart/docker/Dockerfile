@@ -17,6 +17,13 @@
 
 ARG BUILDER_IMAGE=dhi.io/eclipse-temurin:17-jdk-debian13-dev@sha256:ba4e18dd9a9854f57689a9f59169453df5ef5e8005ea72e5ac4a3222c9c37de5
 ARG RUNTIME_IMAGE=dhi.io/eclipse-temurin:17-jdk-debian13-dev@sha256:ba4e18dd9a9854f57689a9f59169453df5ef5e8005ea72e5ac4a3222c9c37de5
+# The api, messaging and plugins images run on the variant with no shell and
+# no package manager. See the service-base stage.
+# It is a Java runtime, not a JDK: keytool is there, jcmd, jstack and jmap are
+# not. Pinned by index digest (amd64 and arm64), like the two above.
+ARG SERVICE_RUNTIME_IMAGE=dhi.io/eclipse-temurin:17-debian13@sha256:37a2b2d6b17fa42897b0b2f199d7b071fbe77526901891e32620d868daca8a6f
+
+FROM ${SERVICE_RUNTIME_IMAGE} AS service-runtime
 
 FROM ${BUILDER_IMAGE} AS builder
 
@@ -84,7 +91,7 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/mission-route-path
 
 # 5.7-RELEASE-14 pins library versions in src/gradle.properties that have
 # published fixes for vulnerabilities the image scan reports. The patch moves
-# thirteen of those pins to a later release, ten of them on the same
+# sixteen of those pins to a later release, ten of them on the same
 # major.minor line (for example Tomcat 10.1.52 to 10.1.62).
 # tests/test_dependency_security_patch.py holds the list.
 #
@@ -107,15 +114,23 @@ RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/mission-route-path
 # profile. Logback 1.5.19 and later report a wrapper with nothing attached as
 # an error and Spring Boot stops the server. The patch moves the wrapper and
 # its logger into the api profile.
-COPY dependency-security-updates.patch netty-openssl-classes.patch logback-access-appender.patch /tmp/
+#
+# transitive-library-floors.patch. Bouncy Castle 1.64 and JUnit 4.10 are not
+# pinned in gradle.properties: other libraries bring them in. The patch adds
+# them to the version override src/build.gradle already has, so the build
+# resolves Bouncy Castle 1.70 and JUnit 4.13.1.
+COPY dependency-security-updates.patch netty-openssl-classes.patch logback-access-appender.patch transitive-library-floors.patch /tmp/
 RUN git -C /src -c apply.whitespace=nowarn apply --check /tmp/dependency-security-updates.patch \
     && git -C /src -c apply.whitespace=nowarn apply /tmp/dependency-security-updates.patch \
     && git -C /src -c apply.whitespace=nowarn apply --check /tmp/netty-openssl-classes.patch \
     && git -C /src -c apply.whitespace=nowarn apply /tmp/netty-openssl-classes.patch \
     && git -C /src -c apply.whitespace=nowarn apply --check /tmp/logback-access-appender.patch \
     && git -C /src -c apply.whitespace=nowarn apply /tmp/logback-access-appender.patch \
+    && git -C /src -c apply.whitespace=nowarn apply --check /tmp/transitive-library-floors.patch \
+    && git -C /src -c apply.whitespace=nowarn apply /tmp/transitive-library-floors.patch \
     && changed_paths="$(git -C /src diff --name-only)" \
     && test "$changed_paths" = "$(printf '%s\n' \
+        src/build.gradle \
         src/gradle.properties \
         src/takserver-common/src/main/java/com/bbn/marti/remote/config/DistributedConfiguration.java \
         src/takserver-core/src/main/resources/logback-spring.xml \
@@ -340,7 +355,86 @@ RUN chmod 0755 /opt/tak/certs/*.sh \
     && chmod 0777 /opt/tak/certs
 CMD ["sh", "/takserver-config-cluster.sh"]
 
-FROM cluster-base AS takserver-messaging
+# The api, messaging and plugins containers run one JVM each. Their start
+# scripts and probes use a shell, cat, grep, sleep, touch, rm and a port
+# check. They never call curl, openssl or ncat: the init containers and Jobs
+# that do run from the takserver-config image. So these three images do not
+# carry those packages, or apt, or the rest of the -dev variant.
+#
+# service-tools builds, in a stage that has apt, the small tree that goes on
+# top of the bare runtime: a static BusyBox, links for the commands above,
+# port-open for the probes' port check, and the package record scanners read.
+#
+# libgcc-s1 goes along. TAK's streaming listeners use Netty's native TLS
+# library, which is linked against libgcc_s.so.1, and the bare runtime does
+# not carry it: without it messaging stops at start with UnsatisfiedLinkError.
+FROM ${RUNTIME_IMAGE} AS service-tools
+USER 0
+COPY service-tools.sh port-open.sh /tmp/
+RUN --mount=from=service-runtime,target=/runtime-root \
+    sh /tmp/service-tools.sh /runtime-root /staging /tmp/port-open.sh "libgcc-s1"
+
+# The files cluster-base prepared, gathered so one COPY carries them with
+# their modes. The list is everything cluster-base adds to its base image.
+FROM cluster-base AS service-files
+RUN mkdir /service-root \
+    && cp -a --parents \
+        /takserver.war \
+        /setenv.sh \
+        /UserManager.jar \
+        /CoreConfig.xml \
+        /logging-restrictsize.xml \
+        /takserver.sh \
+        /takserver-api-cluster.sh \
+        /takserver-messaging-cluster.sh \
+        /takserver-plugins-cluster.sh \
+        /UserAuthenticationFile.xml \
+        /enable_admin.sh \
+        /messaging-readiness.sh \
+        /api-readiness.sh \
+        /takserver-pm.jar \
+        /ignite-extensions.jar \
+        /opt/tak \
+        /certs \
+        /logs \
+        /conf \
+        /work \
+        /licenses \
+        /service-root/ \
+    && sed -i 's/nc -z -w 3 /port-open 3 /' /service-root/api-readiness.sh \
+    && sed -i 's/nc -zw3 /port-open 3 /' /service-root/messaging-readiness.sh \
+    && test "$(grep -c 'port-open 3 ' /service-root/api-readiness.sh)" = 2 \
+    && grep -q '^port-open 3 \$POSTGRES_HOST \$POSTGRES_PORT$' /service-root/messaging-readiness.sh \
+    && ! grep -qw nc /service-root/api-readiness.sh /service-root/messaging-readiness.sh
+
+FROM ${SERVICE_RUNTIME_IMAGE} AS service-base
+USER 0
+COPY --from=service-tools /staging/ /
+COPY --from=service-files /service-root/ /
+WORKDIR /
+ENV PLUGIN_MANAGER_MAX_HEAP=128
+# A runtime-only Java image may start `java` as its entrypoint, and the CMD of
+# each service would then be handed to it as arguments.
+ENTRYPOINT []
+# The first RUN this stage can do: the shell arrived with the COPY above.
+# It fails the build if a start script, the JVM or a probe's command is
+# missing, and if curl, openssl or a package manager came along.
+RUN chmod 1777 / \
+    && java -version \
+    && for file in /takserver-api-cluster.sh /takserver-messaging-cluster.sh /takserver-plugins-cluster.sh \
+           /api-readiness.sh /messaging-readiness.sh /enable_admin.sh; do test -x "$file" || exit 1; done \
+    && test "$(busybox stat -c %a /opt/tak)" = 777 \
+    && test "$(busybox stat -c %a /opt/tak/UserAuthenticationFile.xml)" = 666 \
+    && test -s /takserver.war && test -s /takserver-pm.jar \
+    && ls /usr/lib/*-linux-gnu/libgcc_s.so.1 \
+    && ! port-open 1 127.0.0.1 9 \
+    && for absent in curl openssl ncat apt apt-get dpkg bash; do \
+           for dir in /bin /usr/bin /usr/local/bin /usr/sbin /sbin; do \
+               if [ -e "$dir/$absent" ]; then echo "$dir/$absent is in the service image" >&2; exit 1; fi; \
+           done; \
+       done
+
+FROM service-base AS takserver-messaging
 ARG UPSTREAM_REF=5.7-RELEASE-14
 ARG UPSTREAM_SHA
 ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver
@@ -351,7 +445,7 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 CMD ["sh", "/takserver-messaging-cluster.sh"]
 
-FROM cluster-base AS takserver-api
+FROM service-base AS takserver-api
 ARG UPSTREAM_REF=5.7-RELEASE-14
 ARG UPSTREAM_SHA
 ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver
@@ -362,7 +456,7 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 CMD ["sh", "/takserver-api-cluster.sh"]
 
-FROM cluster-base AS takserver-plugins
+FROM service-base AS takserver-plugins
 ARG UPSTREAM_REF=5.7-RELEASE-14
 ARG UPSTREAM_SHA
 ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver
@@ -373,15 +467,18 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 CMD ["sh", "/takserver-plugins-cluster.sh"]
 
-FROM ${RUNTIME_IMAGE} AS takserver-database-setup
+# The schema Job runs one script and SchemaManager.jar, so it gets the same
+# bare runtime and BusyBox as the three services. Upstream's script is written
+# for bash, ncat and curl. It uses nothing bash-only, so it runs under
+# BusyBox's shell; its port wait becomes port-open, and its two curl calls,
+# which tell an Istio sidecar to exit when there is one, become BusyBox's
+# wget. Each replacement is checked, so an upstream change to those lines
+# fails the build here.
+FROM ${SERVICE_RUNTIME_IMAGE} AS takserver-database-setup
 
 USER 0
 
-RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        ca-certificates curl ncat procps \
-    && rm -rf /var/lib/apt/lists/* \
-    && ln -sf "$(command -v ncat)" /usr/local/bin/nc
+COPY --from=service-tools /staging/ /
 
 WORKDIR /
 
@@ -406,26 +503,42 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO}" \
       org.opencontainers.image.title="takserver-database-setup" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 
-RUN chmod 0755 /generic-cluster-database-configuration.sh
+RUN chmod 0755 /generic-cluster-database-configuration.sh \
+    && sed -i \
+        -e '1s|^#!/bin/bash$|#!/bin/sh|' \
+        -e 's|nc -zw3 \${POSTGRES_HOST} \${POSTGRES_PORT}|port-open 3 ${POSTGRES_HOST} ${POSTGRES_PORT}|' \
+        -e 's|curl -sL --fail http://localhost:15021/healthz/ready -o /dev/null|busybox wget -q -T 5 -O /dev/null http://localhost:15021/healthz/ready 2>/dev/null|' \
+        -e "s|curl -fsI -X POST http://localhost:15020/quitquitquit|busybox wget -q -T 5 -O /dev/null --post-data= http://localhost:15020/quitquitquit|" \
+        /generic-cluster-database-configuration.sh \
+    && test "$(head -n 1 /generic-cluster-database-configuration.sh)" = '#!/bin/sh' \
+    && grep -q '^    port-open 3 \${POSTGRES_HOST} \${POSTGRES_PORT}$' /generic-cluster-database-configuration.sh \
+    && test "$(grep -c 'busybox wget ' /generic-cluster-database-configuration.sh)" = 2 \
+    && ! grep -qw -e curl -e nc -e bash /generic-cluster-database-configuration.sh \
+    && java -version \
+    && test -s /SchemaManager.jar \
+    && for absent in curl openssl ncat apt apt-get dpkg bash; do \
+           for dir in /bin /usr/bin /usr/local/bin /usr/sbin /sbin; do \
+               if [ -e "$dir/$absent" ]; then echo "$dir/$absent is in the database-setup image" >&2; exit 1; fi; \
+           done; \
+       done
 
+ENTRYPOINT []
 CMD ["./generic-cluster-database-configuration.sh"]
 
-FROM ${RUNTIME_IMAGE} AS takserver-ignite
+# Ignite's files are fetched and unpacked in a stage that has curl and unzip.
+# The image itself is the bare runtime: see takserver-ignite below.
+FROM ${RUNTIME_IMAGE} AS ignite-files
 
 USER 0
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        ca-certificates curl ncat procps unzip \
-    && rm -rf /var/lib/apt/lists/* \
-    && ln -sf "$(command -v ncat)" /usr/local/bin/nc
+        ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG IGNITE_VERSION=2.17.0
 ARG IGNITE_URL=https://archive.apache.org/dist/ignite/2.17.0/apache-ignite-2.17.0-bin.zip
 ARG IGNITE_SHA512=cd14c9344cc91e9d328a4c4478d9686edc9e1065a0b558e345389a6241afcdfc29f927644cecaf1243a0db7e02113e4dd81ba2df44b65c75c8ec08cab3d405a1
-ARG UPSTREAM_REF=5.7-RELEASE-14
-ARG UPSTREAM_SHA
-ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver
 
 WORKDIR /opt
 
@@ -443,6 +556,29 @@ RUN curl -fsSL -o /tmp/ignite.zip "${IGNITE_URL}" \
 # 0777 matches the chmod -R a+rwx above.
 COPY --from=takserver-src --chmod=0777 src/takserver-cluster/docker-files/scripts/takserver-ignite/ignite.sh /opt/ignite/bin/ignite.sh
 
+# Ignite's launcher and the scripts it sources are written for bash: a
+# here-string and `type -p`, which BusyBox's shell does not have. So this image
+# gets bash and the one library bash needs beyond the base, next to BusyBox
+# for the commands the scripts call (sed, awk, dirname, uname, rm).
+FROM ${RUNTIME_IMAGE} AS ignite-tools
+USER 0
+COPY service-tools.sh port-open.sh /tmp/
+RUN --mount=from=service-runtime,target=/runtime-root \
+    sh /tmp/service-tools.sh /runtime-root /staging /tmp/port-open.sh \
+        "bash libtinfo6" "dirname basename uname expr tr cut readlink"
+
+FROM ${SERVICE_RUNTIME_IMAGE} AS takserver-ignite
+
+USER 0
+
+COPY --from=ignite-tools /staging/ /
+COPY --from=ignite-files /opt/ignite /opt/ignite
+
+ARG IGNITE_VERSION=2.17.0
+ARG UPSTREAM_REF=5.7-RELEASE-14
+ARG UPSTREAM_SHA
+ARG SOURCE_REPO=https://github.com/jonathanagustin/uds-takserver
+
 # The upstream license files and this project's notice of modification travel
 # with the image: GPL-3.0 section 4 asks for a copy of the license with the
 # program, and section 5(a) for a notice that the work was modified.
@@ -458,6 +594,18 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO}" \
 
 ENV IGNITE_HOME=/opt/ignite
 WORKDIR /opt/ignite
+
+# The launcher has to parse and find Java under the bash that is here, and
+# Ignite's work directory has to stay writable for any user.
+RUN bash -n ./bin/ignite.sh \
+    && bash -c 'set -e; source ./bin/include/functions.sh; checkJava; test -x "$JAVA"; echo "ignite launcher: java ${version}"' \
+    && test "$(busybox stat -c %a /opt/ignite/work)" = 777 \
+    && test -x ./bin/ignite.sh \
+    && for absent in curl openssl ncat apt apt-get dpkg unzip; do \
+           for dir in /bin /usr/bin /usr/local/bin /usr/sbin /sbin; do \
+               if [ -e "$dir/$absent" ]; then echo "$dir/$absent is in the ignite image" >&2; exit 1; fi; \
+           done; \
+       done
 
 EXPOSE 10800 47100 47500 49112
 

@@ -32,7 +32,7 @@ UNIT_TEST = "src/takserver-core/src/test/java/tak/server/KMLMissionServletTests.
 EXPECTED = {
     "commons_lang_version": ("3.12.0", "3.18.0"),
     "log4j_api_version": ("2.23.1", "2.25.5"),
-    "postgres_version": ("42.7.3", "42.7.11"),
+    "postgres_version": ("42.7.3", "42.7.12"),
     "spring_version": ("6.2.11", "6.2.19"),
     "spring_ldap_version": ("3.2.0", "3.2.8"),
     "spring_security_version": ("6.5.9", "6.5.11"),
@@ -46,12 +46,15 @@ EXPECTED = {
     "netty_handler_version": ("4.1.130.Final", "4.1.137.Final"),
     # 1.5.19 and later need logback-access-appender.patch.
     "logback_version": ("1.5.6", "1.5.34"),
+    "guava_version": ("33.3.0-jre", "33.7.2-jre"),
+    "httpcomponents_version": ("5.4.3", "5.6.3"),
+    "antisamy_version": ("1.5.3", "1.7.5"),
 }
 # Libraries whose version is a date have no line to stay on.
 DATED = {"json_org_version"}
-# These two publish fixes only in a newer minor release, so the minor moves.
+# These publish fixes only in a newer minor release, so the minor moves.
 # Every other pin keeps upstream's major.minor.
-MINOR = {"commons_lang_version", "log4j_api_version"}
+MINOR = {"commons_lang_version", "log4j_api_version", "guava_version", "httpcomponents_version", "antisamy_version"}
 LINE = re.compile(r"^([-+])([a-z0-9_]+)[ \t]*=[ \t]*(\S+)[ \t]*$")
 
 
@@ -124,6 +127,7 @@ class DependencySecurityPatchTests(unittest.TestCase):
 
 
 NETTY_PATCH = DOCKER / "netty-openssl-classes.patch"
+FLOORS_PATCH = DOCKER / "transitive-library-floors.patch"
 LOGBACK_PATCH = DOCKER / "logback-access-appender.patch"
 NETTY_DIR = "src/takserver-fig-core/src/main/java/io/netty/handler/ssl/"
 
@@ -194,7 +198,8 @@ class FederationHubTests(unittest.TestCase):
 
     def test_the_hub_build_applies_the_one_copy_of_the_patch(self):
         self.assertIn(
-            "COPY --from=tak-build-support dependency-security-updates.patch netty-openssl-classes.patch /tmp/",
+            "COPY --from=tak-build-support dependency-security-updates.patch netty-openssl-classes.patch"
+            " transitive-library-floors.patch /tmp/",
             self.dockerfile,
         )
         self.assertIn("apply --check /tmp/dependency-security-updates.patch", self.dockerfile)
@@ -204,7 +209,7 @@ class FederationHubTests(unittest.TestCase):
         self.assertLess(self.dockerfile.index("apply --check"), self.dockerfile.index("./gradlew --no-daemon"))
 
     def test_the_hub_build_checks_exactly_the_files_the_patch_changes(self):
-        for path in (SOURCE, UNIT_TEST, *files_in(NETTY_PATCH)):
+        for path in (SOURCE, UNIT_TEST, *files_in(NETTY_PATCH), *files_in(FLOORS_PATCH)):
             self.assertIn(path, self.dockerfile)
 
     def test_the_hub_gets_the_netty_classes_patch_because_it_compiles_them(self):
@@ -219,6 +224,15 @@ class FederationHubTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
         self.assertEqual(workflow.count(".github/container-and-chart/docker/netty-openssl-classes.patch"), 2)
 
+    def test_the_hub_gets_the_library_floors_because_the_override_covers_its_subprojects(self):
+        netty = self.dockerfile.index("apply --check /tmp/netty-openssl-classes.patch")
+        floors = self.dockerfile.index("apply --check /tmp/transitive-library-floors.patch")
+        self.assertLess(netty, floors)
+        self.assertLess(floors, self.dockerfile.index("./gradlew --no-daemon"))
+        self.assertIn("`transitive-library-floors.patch`", (self.fedhub / "NOTICE.md").read_text(encoding="utf-8"))
+        workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
+        self.assertEqual(workflow.count(".github/container-and-chart/docker/transitive-library-floors.patch"), 2)
+
     def test_the_hub_notice_and_the_ledger_say_so(self):
         self.assertIn("`dependency-security-updates.patch`", (self.fedhub / "NOTICE.md").read_text(encoding="utf-8"))
         self.assertIn("../fedhub/Dockerfile", (DOCKER / "PATCHES.md").read_text(encoding="utf-8"))
@@ -226,6 +240,32 @@ class FederationHubTests(unittest.TestCase):
     def test_a_patch_change_rebuilds_the_hub_image(self):
         workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
         self.assertEqual(workflow.count(".github/container-and-chart/docker/dependency-security-updates.patch"), 2)
+
+
+class TransitiveFloorTests(unittest.TestCase):
+    """Libraries no pin names are raised in build.gradle's version override."""
+
+    def test_it_only_adds_floors_to_the_build_file(self):
+        self.assertEqual(files_in(FLOORS_PATCH), ["src/build.gradle"])
+        self.assertEqual(changed_lines(FLOORS_PATCH, "-"), [])
+        added = "\n".join(changed_lines(FLOORS_PATCH, "+"))
+        floors = dict(re.findall(r'^\s*"([\w.-]+:[\w.-]+)": "([\d.]+)",$', added, flags=re.M))
+        self.assertEqual(floors, {
+            "org.bouncycastle:bcprov-jdk15on": "1.70",
+            "org.bouncycastle:bcpkix-jdk15on": "1.70",
+            "junit:junit": "4.13.1",
+        })
+
+    def test_it_applies_after_the_version_patch(self):
+        dockerfile = (DOCKER / "Dockerfile").read_text(encoding="utf-8")
+        self.assertLess(dockerfile.index("apply --check /tmp/dependency-security-updates.patch"),
+                        dockerfile.index("apply --check /tmp/transitive-library-floors.patch"))
+        self.assertIn("!transitive-library-floors.patch", (DOCKER / ".dockerignore").read_text(encoding="utf-8"))
+        if not (UPSTREAM / SOURCE).is_file():
+            self.skipTest("the upstream/takserver submodule is not checked out")
+        result = subprocess.run(["git", "-C", str(UPSTREAM), "apply", "--check", str(FLOORS_PATCH)],
+                                capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
