@@ -344,6 +344,10 @@ sso() {
     for pod in $(k get pods -n pepr-system -o name 2>/dev/null | grep -i watcher || true); do
       k logs -n pepr-system "${pod}" --tail=400 2>&1 | "${root}/.github/scripts/redact-then-filter.sh" --ignore-case --grep 'takserver|authservice|sso' --tail 30 >&2 || echo "omitted unsanitizable log" >&2
     done
+    for pod in $(k get pods -n takserver -o name 2>/dev/null | grep -i -E 'takserver-(api|messaging|web)' || true); do
+      echo "log lines of ${pod} about OIDC or TLS trust (${phase}):" >&2
+      k logs -n takserver "${pod}" --all-containers --tail=600 2>&1 | "${root}/.github/scripts/redact-then-filter.sh" --ignore-case --grep 'oidc|pkix|sso\.uds|SSLHandshake|unable to find valid|openid' --tail 12 >&2 || echo "omitted unsanitizable log" >&2
+    done
     return "${status}"
   }
 }
