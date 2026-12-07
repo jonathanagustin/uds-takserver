@@ -152,6 +152,10 @@ if ! UDS_CONFIG="${work}/bundle/uds-config.yaml" uds deploy "${bundles[0]}" --co
   ./tests/upgrade-agent-diagnostics.sh released-bundle
   exit 1
 fi
+# The released bundle deploys its own core-base, which puts back that release's
+# default gateway certificates, expired ones for an old baseline. Replace them
+# again before anything verifies the gateway (the Keycloak user setup below).
+REFRESH_EXPIRED_GATEWAY_CERTS=true ./.github/scripts/refresh-expired-gateway-certs.sh
 # The released package and bundle files are not used again. The bundle's
 # uds-bundle.yaml stays: the core-base comparison below reads it.
 rm -f "${bundles[0]}" "${released}"
