@@ -331,7 +331,7 @@ sso() {
     for context in "${root}"/tests/.playwright/output/*/error-context.md; do
       [[ -f "${context}" ]] || continue
       echo "browser page snapshot at the failure (${phase}): ${context##*/tests/}" >&2
-      sed -n '/^# Page snapshot/,\$p' "${context}" | head -c 4000 >&2 || true
+      tail -c 3000 "${context}" >&2 || true
     done
     return "${status}"
   }
