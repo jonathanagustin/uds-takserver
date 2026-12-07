@@ -333,6 +333,11 @@ sso() {
       echo "browser page snapshot at the failure (${phase}): ${context##*/tests/}" >&2
       tail -c 3000 "${context}" >&2 || true
     done
+    # What the gateway answers without a browser, and what the SSO filter says.
+    echo "gateway answer for https://takserver.uds.dev/ (${phase}):" >&2
+    curl -sk -m 20 -D - -o /dev/null https://takserver.uds.dev/ 2>&1 | head -n 15 >&2 || true
+    echo "authservice log (${phase}), last lines:" >&2
+    k logs -n authservice deploy/authservice --tail=30 2>&1 | "${root}/.github/scripts/redact-then-filter.sh" --tail 30 >&2 || echo "omitted unsanitizable log" >&2
     return "${status}"
   }
 }
