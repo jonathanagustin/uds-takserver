@@ -32,7 +32,7 @@ Not tested: the VR-TAK user interface, map rendering, the Import Manager's own f
 
 | Item | Value |
 | --- | --- |
-| VR-TAK source | [TAK-Product-Center/VR](https://github.com/TAK-Product-Center/VR) at `4bd38497`, tags `5.4-RELEASE-7` and `5.5-RELEASE-0` |
+| VR-TAK source | [TAK-Product-Center/VR](https://github.com/TAK-Product-Center/VR) at `4bd38497`, tags `5.7-RELEASE-14` and `5.7-RELEASE-14` |
 | Build prerequisites, from its README | Unreal Engine 5.3.2 source with the repository's `EnginePatch` copied over it, and Visual Studio 2022 |
 | Network library in VR-TAK | `commoncommo` 1.17.1, shipped as a Windows library |
 | Network library tested | `commoncommo` 1.17.2 from `upstream/atak-civ`. The public headers differ from 1.17.1 in the patch number and two parameter names |
