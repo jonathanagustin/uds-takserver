@@ -347,17 +347,10 @@ sso() {
       echo "browser page snapshot at the failure (${phase}): ${context##*/tests/}" >&2
       tail -c 3000 "${context}" >&2 || true
     done
-    # What the gateway answers without a browser, and what the SSO filter says.
+    # What the gateway answers without a browser, and what TAK logged about trust.
     echo "gateway answer for https://takserver.uds.dev/ (${phase}):" >&2
     curl -sk -m 20 -D - -o /dev/null https://takserver.uds.dev/ 2>&1 | head -n 15 >&2 || true
-    echo "authservice log (${phase}), last lines:" >&2
-    k logs -n authservice deploy/authservice --tail=30 2>&1 | "${root}/.github/scripts/redact-then-filter.sh" --tail 30 >&2 || echo "omitted unsanitizable log" >&2
-    echo "takserver Package status and the pepr watcher lines about it (${phase}):" >&2
-    k get package takserver -n takserver -o jsonpath='{.status}' 2>&1 | "${root}/.github/scripts/redact-then-filter.sh" --tail 20 >&2 || echo "omitted unsanitizable log" >&2
     local pod
-    for pod in $(k get pods -n pepr-system -o name 2>/dev/null | grep -i watcher || true); do
-      k logs -n pepr-system "${pod}" --tail=400 2>&1 | "${root}/.github/scripts/redact-then-filter.sh" --ignore-case --grep 'takserver|authservice|sso' --tail 30 >&2 || echo "omitted unsanitizable log" >&2
-    done
     for pod in $(k get pods -n takserver -o name 2>/dev/null | grep -i -E 'takserver-(api|messaging|web)' || true); do
       echo "log lines of ${pod} about OIDC or TLS trust (${phase}):" >&2
       k logs -n takserver "${pod}" --all-containers --tail=600 2>&1 | "${root}/.github/scripts/redact-then-filter.sh" --ignore-case --grep 'oidc|pkix|sso\.uds|SSLHandshake|unable to find valid|openid' --tail 12 >&2 || echo "omitted unsanitizable log" >&2
