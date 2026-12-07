@@ -155,7 +155,9 @@ fi
 # The released bundle deploys its own core-base, which puts back that release's
 # default gateway certificates, expired ones for an old baseline. Replace them
 # again before anything verifies the gateway (the Keycloak user setup below).
-REFRESH_EXPIRED_GATEWAY_CERTS=true ./.github/scripts/refresh-expired-gateway-certs.sh
+gateway_cert_marker="${work}/gateway-cert-replaced"
+REFRESH_EXPIRED_GATEWAY_CERTS=true REFRESH_EXPIRED_GATEWAY_CERTS_MARKER="${gateway_cert_marker}" \
+  ./.github/scripts/refresh-expired-gateway-certs.sh
 # The released package and bundle files are not used again. The bundle's
 # uds-bundle.yaml stays: the core-base comparison below reads it.
 rm -f "${bundles[0]}" "${released}"
@@ -169,6 +171,18 @@ fi
 disk_report "after the released install and the deletes"
 
 k() { uds zarf tools kubectl "$@"; }
+# TAK imports the certificate the gateway presents when its pod starts. The
+# released bundle started TAK behind the expired default certificate, so after
+# the replacement the pods must start again to import the one now served.
+if [[ -e "${gateway_cert_marker}" ]]; then
+  echo "upgrade: restarting the TAK workloads so they import the replacement gateway certificate"
+  for workload in $(k get deployments,statefulsets -n takserver -o name); do
+    k rollout restart "${workload}" -n takserver
+  done
+  for workload in $(k get deployments,statefulsets -n takserver -o name); do
+    k rollout status "${workload}" -n takserver --timeout=600s
+  done
+fi
 health() { uds run test:health-check --no-progress; }
 gateway() { uds run test:gateway --no-progress; }
 stream() {
