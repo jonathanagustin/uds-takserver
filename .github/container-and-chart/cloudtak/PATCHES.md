@@ -41,3 +41,23 @@ could change behavior and each needs its own look:
 | Patch | File it changes | Why | Remove when |
 | --- | --- | --- | --- |
 | `patch-node-tak.mjs` | `@tak-ps/node-tak/dist/index.js` | Keeps the TLS error listener, so a TLS error does not end the process. | Upstream `@tak-ps/node-tak` keeps the listener. |
+
+## Moving to a new CloudTAK major
+
+Renovate holds a CloudTAK major (a rule in `renovate.json`), so a major is a deliberate port, not a bump.
+The same steps apply each time:
+
+1. Read the upstream changelog for the major and list what this image or chart depends on: the
+   file store, the basemap tile route (`/uds-basemap/tiles/...` and the bootstrap basemap record),
+   the glyph endpoint, the `apply-overrides.mjs` guard against upstream `overrides`, and the paths the
+   `Dockerfile` copies.
+2. Apply the version change as one commit: the `upstream/cloudtak` submodule and its `.gitmodules`
+   tag, `docker-bake.hcl`, `charts/cloudtak/Chart.yaml` and `values.yaml`, `zarf.yaml`, and
+   `tests/test_cloudtak_overrides.py`. The `# cloudtak-version` comments mark the strings that move.
+3. Let the pull request's checks decide: the image build, the install and retained-state upgrade
+   jobs on both architectures, and `tests/cloudtak.spec.ts`, which fetches tiles through the
+   bootstrap basemap and checks the server basemap record.
+4. Run the retained-state upgrade from the previous major's release before merging, and say in the
+   pull request what the checks do not cover.
+5. Remove the `matchUpdateTypes: major` rule from `renovate.json` once the port has merged.
+
