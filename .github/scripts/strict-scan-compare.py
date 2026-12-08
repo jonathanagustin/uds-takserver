@@ -259,7 +259,7 @@ def validate_candidate_source(path):
     return module.validate_state(path)
 
 
-def released_sboms(archive_path, destination, architecture):
+def released_sboms(archive_path, destination, architecture, unscannable=()):
     """Read a previously digest-verified archive without filesystem extraction."""
     require(not archive_path.is_symlink() and archive_path.is_file(), 'regular_sbom_archive_required')
     require(1024 <= archive_path.stat().st_size <= ARCHIVE_LIMIT
@@ -279,9 +279,17 @@ def released_sboms(archive_path, destination, architecture):
             require(len(raw) == member.size, 'truncated_sbom')
             value = decode(raw)
             packages = value.get('artifacts')
-            require(type(packages) is list and packages and all(type(package) is dict
+            # A binary-only image has an SBOM with no packages. That is accepted only for a
+            # repository listed in .github/scan-unscannable-repositories.txt, and the entry
+            # is marked so the comparison does not treat it as a baseline.
+            empty_by_exception = (packages == [] and type(value.get('source')) is dict
+                                  and type(value['source'].get('metadata')) is dict
+                                  and type(value['source']['metadata'].get('userInput')) is str
+                                  and reference(value['source']['metadata']['userInput'])['repository']
+                                  in set(unscannable))
+            require(empty_by_exception or (type(packages) is list and packages and all(type(package) is dict
                     and type(package.get('purl')) is str and package['purl'].startswith('pkg:')
-                    for package in packages), 'empty_or_unidentified_sbom_catalog')
+                    for package in packages)), 'empty_or_unidentified_sbom_catalog')
             package_ids = [package.get('id') for package in packages]
             require(all(type(identity) is str and identity for identity in package_ids)
                     and len(package_ids) == len(set(package_ids)), 'ambiguous_sbom_package_ids')
@@ -305,6 +313,8 @@ def released_sboms(archive_path, destination, architecture):
                 output.write(raw)
             result[repository] = {'ref': image['ref'], 'path': target, 'sha256': digest,
                                   'image_config_sha256': sha(config_raw)}
+            if empty_by_exception:
+                result[repository]['no_package_catalog'] = True
         archive.fileobj.seek(archive.offset)
         tail = archive.fileobj.read(ARCHIVE_LIMIT + 1)
         require(len(tail) >= 1024 and not any(tail), 'incomplete_or_trailing_tar_data')
@@ -572,6 +582,11 @@ def compare_inventory(images, mappings, baseline, directory, db_directory, archi
         require(repository not in repositories, 'ambiguous_current_repository')
         repositories.add(repository)
         released = baseline.get(repository)
+        if released is not None and released.get('no_package_catalog'):
+            # The released image has no package catalog, so there is nothing to compare with:
+            # it is scanned on its own, like a declared addition.
+            require(repository in declared and repository in unscannable, 'unsupported_new_image_repository')
+            released = None
         require(released is not None or repository in declared, 'unsupported_new_image_repository')
         pairs.append((canonical, actual, released))
     require(pairs, 'empty_comparison_inventory')
@@ -965,7 +980,7 @@ def main():
             phase = 'released package and SBOM acquisition'
             archive, release = acquire_release(args.architecture, work, release_tag=args.release_tag)
             sboms = work / 'sboms'; sboms.mkdir()
-            baseline = released_sboms(archive, sboms, args.architecture)
+            baseline = released_sboms(archive, sboms, args.architecture, args.unscannable_repository)
             repositories = {reference(image)['repository'] for image in canonical}
             declared = set(args.new_repository)
             require(repositories - baseline.keys() <= declared, 'unsupported_new_image_repository')

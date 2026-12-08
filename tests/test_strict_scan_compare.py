@@ -250,6 +250,43 @@ class ArchiveTests(unittest.TestCase):
             result = S.released_sboms(self.archive(root, [self.member()]), out, 'amd64')
             self.assertEqual(set(result), {'registry.example/team/image'})
 
+    def empty_member(self, image='registry.example/new/binary-only:1'):
+        document = sbom(image)
+        document['artifacts'] = []
+        raw = json.dumps(document).encode()
+        member = tarfile.TarInfo('empty.json'); member.size = len(raw)
+        return member, raw
+
+    def test_an_empty_released_sbom_is_accepted_only_for_an_unscannable_repository(self):
+        repository = 'registry.example/new/binary-only'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); out = root / 'out'; out.mkdir()
+            result = S.released_sboms(self.archive(root, [self.member(), self.empty_member()]), out, 'amd64',
+                                      unscannable=[repository])
+            self.assertTrue(result[repository]['no_package_catalog'])
+            self.assertNotIn('no_package_catalog', result['registry.example/team/image'])
+        for unscannable in ((), ['registry.example/other/image']):
+            with self.subTest(unscannable=unscannable), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory); out = root / 'out'; out.mkdir()
+                with self.assertRaisesRegex(S.Rejected, '^empty_or_unidentified_sbom_catalog$'):
+                    S.released_sboms(self.archive(root, [self.empty_member()]), out, 'amd64',
+                                     unscannable=unscannable)
+
+    def test_a_missing_or_malformed_artifacts_value_is_not_an_empty_catalog_even_for_an_unscannable_repository(self):
+        repository = 'registry.example/new/binary-only'
+        for artifacts in (None, {}, 'none'):
+            with self.subTest(artifacts=artifacts), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory); out = root / 'out'; out.mkdir()
+                document = sbom(repository + ':1')
+                if artifacts is None:
+                    del document['artifacts']
+                else:
+                    document['artifacts'] = artifacts
+                raw = json.dumps(document).encode()
+                member = tarfile.TarInfo('x.json'); member.size = len(raw)
+                with self.assertRaisesRegex(S.Rejected, '^empty_or_unidentified_sbom_catalog$'):
+                    S.released_sboms(self.archive(root, [(member, raw)]), out, 'amd64', unscannable=[repository])
+
     def test_traversal_links_sparse_duplicate_wrong_arch_and_missing_end_blocks_refuse(self):
         cases = []
         cases.append(([self.member('../image.json')], False))
@@ -486,6 +523,37 @@ class ComparisonTests(unittest.TestCase):
             self.assertTrue((root / lock['report']).is_file())
             self.assertEqual(len(wrapped.calls), 1)
             self.assertEqual(Path(wrapped.calls[0][-1][4:], 'Cargo.lock').read_bytes(), b'version = 4\n')
+
+    def test_a_released_image_without_a_catalog_is_scanned_on_its_own_not_compared(self):
+        repository = 'registry.example/new/binary-only'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db, scans, baseline, _, run = self.fixture(root)
+            baseline[repository] = {'ref': repository + ':0', 'path': root / 'empty-sbom.json',
+                                    'sha256': 'e' * 64, 'no_package_catalog': True}
+            wrapped = self.lockfile_run(run, repository)
+            markdown, receipt = S.compare_inventory(
+                [IMAGE, repository + ':1'], {}, baseline, scans, db, 'amd64', wrapped,
+                new_repositories=[repository], unscannable_repositories=[repository],
+                report_directory=root, lockfiles={repository: self.lockfile_entry()})
+            self.assertEqual(len(receipt['comparisons']), 1)
+            addition, = receipt['new_images']
+            self.assertEqual(addition['lockfile_scan']['vulnerability_count'], 1)
+            self.assertIn('upstream lockfile', markdown)
+            self.assertEqual(len(wrapped.calls), 1)
+
+    def test_a_released_image_without_a_catalog_still_needs_both_declarations(self):
+        repository = 'registry.example/new/binary-only'
+        for declared, unscannable in (([], []), ([repository], [])):
+            with self.subTest(declared=declared), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                db, scans, baseline, _, run = self.fixture(root)
+                baseline[repository] = {'ref': repository + ':0', 'path': root / 'empty-sbom.json',
+                                        'sha256': 'e' * 64, 'no_package_catalog': True}
+                with self.assertRaisesRegex(S.Rejected, '^unsupported_new_image_repository$'):
+                    S.compare_inventory([IMAGE, repository + ':1'], {}, baseline, scans, db, 'amd64', run,
+                                        new_repositories=declared, unscannable_repositories=unscannable,
+                                        report_directory=root)
 
     def test_a_lockfile_for_another_version_than_the_image_is_rejected(self):
         repository = 'registry.example/new/binary-only'
