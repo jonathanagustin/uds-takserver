@@ -1,0 +1,85 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Garage image
+
+# Builds Garage from upstream/garage with cargo-auditable and checks that the
+# binary is static and carries its dependency list. It publishes nothing: the
+# image that ships is still upstream's until the package switches to this one.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - upstream/garage
+      - .gitmodules
+      - .github/container-and-chart/garage/**
+      - .github/workflows/garage-image.yaml
+  push:
+    branches:
+      - main
+    paths:
+      - upstream/garage
+      - .github/container-and-chart/garage/**
+      - .github/workflows/garage-image.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    name: build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+
+      - name: Fetch the Garage source
+        run: git submodule update --init --depth 1 upstream/garage
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the image
+        run: |
+          docker buildx build --load --tag garage-from-source:ci \
+            --file .github/container-and-chart/garage/Dockerfile .
+
+      - name: Check the binary is static and carries its dependency list
+        run: |
+          set -euo pipefail
+          container="$(docker create garage-from-source:ci)"
+          trap 'docker rm -f "${container}" >/dev/null' EXIT
+          docker cp "${container}:/garage" "${RUNNER_TEMP}/garage"
+          file "${RUNNER_TEMP}/garage"
+          if readelf -d "${RUNNER_TEMP}/garage" 2>/dev/null | grep -q NEEDED; then
+            echo "the binary links shared libraries" >&2; exit 1
+          fi
+          readelf -S "${RUNNER_TEMP}/garage" | grep -q '\.dep-v0' \
+            || { echo "no cargo-auditable dependency section in the binary" >&2; exit 1; }
+          echo "static, with a dependency section"
+
+      - name: Check it runs and is the tag the submodule is pinned to
+        run: |
+          set -euo pipefail
+          tag="$(git config -f .gitmodules submodule.upstream/garage.branch)"
+          reported="$(docker run --rm garage-from-source:ci /garage --version | head -1)"
+          echo "pinned tag: ${tag}; the binary says: ${reported}"
+          case "${reported}" in
+            *"${tag#v}"*) ;;
+            *) echo "the binary does not report the pinned version" >&2; exit 1 ;;
+          esac

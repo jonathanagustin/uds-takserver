@@ -18,3 +18,8 @@
 	path = upstream/takx
 	url = https://github.com/TAK-Product-Center/TAKX.git
 	branch = develop
+[submodule "upstream/garage"]
+	path = upstream/garage
+	url = https://github.com/deuxfleurs-org/garage
+	shallow = true
+	branch = v2.6.0
