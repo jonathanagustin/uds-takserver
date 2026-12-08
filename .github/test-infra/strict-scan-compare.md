@@ -137,6 +137,11 @@ otherwise reject it as `empty_scan_catalog`. Such a repository may also be liste
 - it never applies to an image that has a released baseline;
 - if the image later has a catalog, the entry is stale and the run fails
   (`unscannable_repository_has_a_catalog`), so the exception cannot linger;
+- once such an image has been released, its released SBOM has no packages either. An empty
+  `artifacts` list is accepted for a repository named in the file and nowhere else
+  (`empty_or_unidentified_sbom_catalog`), the entry is marked `no_package_catalog`, and the image is
+  scanned on its own like a declared addition instead of being compared with that SBOM. Both
+  declarations are still required (`unsupported_new_image_repository`);
 - the result is reported as `NOT SCANNED`, with `no_package_catalog` in the
   receipt, and never as a clean result: the image's vulnerabilities are unknown.
 
