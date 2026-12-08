@@ -60,6 +60,7 @@ jobs:
             --file .github/container-and-chart/garage/Dockerfile .
 
       - name: Check the binary is static and carries its dependency list
+        shell: bash
         run: |
           set -euo pipefail
           container="$(docker create garage-from-source:ci)"
@@ -74,6 +75,7 @@ jobs:
           echo "static, with a dependency section"
 
       - name: Check it runs and is the tag the submodule is pinned to
+        shell: bash
         run: |
           set -euo pipefail
           tag="$(git config -f .gitmodules submodule.upstream/garage.branch)"

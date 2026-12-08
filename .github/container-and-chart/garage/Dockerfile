@@ -20,12 +20,16 @@ RUN cargo install --locked --version 0.7.8 cargo-auditable
 WORKDIR /src
 COPY upstream/garage /src
 # A static musl binary, with the lockfile enforced and Garage's default features
-# (bundled libraries, metrics, lmdb, sqlite, k2v).
-ENV RUSTFLAGS="-C target-feature=+crt-static"
+# (bundled libraries, metrics, lmdb, sqlite, k2v). The explicit --target keeps
+# crt-static to the final binary: without it the flag also reaches build scripts
+# and proc-macros, which have to be dynamic ("cannot produce proc-macro").
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,sharing=locked \
-    cargo auditable build --release --locked --bin garage \
- && install -D target/release/garage /out/garage
+    set -eu; \
+    triple="$(rustc -vV | sed -n 's/^host: //p')"; \
+    RUSTFLAGS="-C target-feature=+crt-static" \
+    cargo auditable build --release --locked --bin garage --target "${triple}"; \
+    install -D "target/${triple}/release/garage" /out/garage
 
 FROM scratch
 COPY --from=build /out/garage /garage
