@@ -59,5 +59,5 @@ The same steps apply each time:
    bootstrap basemap and checks the server basemap record.
 4. Run the retained-state upgrade from the previous major's release before merging, and say in the
    pull request what the checks do not cover.
-5. Remove the `matchUpdateTypes: major` rule from `renovate.json` once the port has merged.
+5. Keep the `matchUpdateTypes: major` rule in `renovate.json`: it stops Renovate raising the next major as a bump, so the next one is also a deliberate port.
 
