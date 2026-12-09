@@ -1,0 +1,32 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Extended validation pull request
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+# Reusable workflows receive this read-only token and no repository secrets.
+permissions:
+  actions: read
+  contents: read
+  packages: read
+  pull-requests: read
+
+jobs:
+  benchmark:
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+    uses: ./.github/workflows/benchmark.yaml
+
+  full-core:
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+    uses: ./.github/workflows/full-core.yaml

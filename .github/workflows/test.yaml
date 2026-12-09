@@ -4,6 +4,7 @@
 name: Test
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       trust_bundle:
@@ -20,12 +21,12 @@ on:
         type: choice
         default: none
         options: [none, upgrade-amd64, pg15-amd64, pg15-both, airgap-amd64]
-  pull_request:
-    types: [opened, reopened, synchronize]
-    # Anything not listed is relevant and starts the install and upgrade
-    # matrices, including charts, Pepr, network policies, values, bundles,
-    # tasks, image builds, dependency pins, and the scripts those jobs run.
-    # The list is .github/scripts/runtime-paths.sh. A chart SVG is not docs.
+  # Anything not listed is relevant and starts the install and upgrade
+  # matrices, including charts, Pepr, network policies, values, bundles,
+  # tasks, image builds, dependency pins, and the scripts those jobs run.
+  # The list is .github/scripts/runtime-paths.sh. A chart SVG is not docs.
+  push:
+    branches: [main]
     paths-ignore: &ci-ignore
       - "docs/**"
       - "adr/**"
@@ -151,11 +152,6 @@ on:
       - "tests/zarf_beta_contract.py"
       - "tests/fixtures/zarf-beta-contract/**"
 
-  # The same install runs again after a relevant pull request merges.
-  push:
-    branches: [main]
-    paths-ignore: *ci-ignore
-
 permissions:
   contents: read
   packages: read
@@ -251,7 +247,7 @@ jobs:
     # Shared by Test and the dedicated image workflow. Recheck the tag only
     # after this key's previous producer has finished. FIFO retains waiters.
     concurrency:
-      group: image-cloudtak-${{ needs.image-keys.outputs.cloudtak }}-${{ matrix.arch }}${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && format('-consumer-{0}', github.run_id) || '' }}
+      group: image-cloudtak-${{ needs.image-keys.outputs.cloudtak }}-${{ matrix.arch }}${{ github.event_name == 'pull_request' && format('-consumer-{0}', github.run_id) || '' }}
       queue: max
       cancel-in-progress: false
     strategy:
@@ -288,7 +284,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to dhi.io
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: dhi.io
@@ -296,21 +292,21 @@ jobs:
           password: ${{ secrets.DHI_TOKEN }}
 
       - name: Build the CloudTAK image if its inputs changed
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         env:
           PUSHED_REFS: ${{ runner.temp }}/pushed-refs.txt
           PUSH_IMAGES: "true"
           ARCH: ${{ matrix.arch }}
         run: ./.github/container-and-chart/cloudtak/build.sh --if-changed
 
-      - name: Load the canonical native fork candidate
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Load the canonical native pull-request candidate
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/candidate-consumer.py load --group cloudtak --architecture "${{ matrix.arch }}"
 
       - name: Attest the pushed images
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         uses: ./.github/actions/attest-images
         with:
           refs-file: ${{ runner.temp }}/pushed-refs.txt
@@ -349,20 +345,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Write the multi-arch CloudTAK index
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         env:
           PUSHED_REFS: ${{ runner.temp }}/pushed-refs.txt
         run: ./.github/container-and-chart/cloudtak/build.sh --merge
 
       - name: Attest the pushed images
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         uses: ./.github/actions/attest-images
         with:
           refs-file: ${{ runner.temp }}/pushed-refs.txt
           include-platforms: "false"
 
-      - name: Require both native fork candidates
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Require both native pull-request candidates
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/candidate-consumer.py ready --group cloudtak
@@ -376,7 +372,7 @@ jobs:
     # Shared by Test and the dedicated image workflow. Recheck the tag only
     # after this key's previous producer has finished. FIFO retains waiters.
     concurrency:
-      group: image-postgis-${{ needs.image-keys.outputs.postgis }}-${{ matrix.arch }}${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && format('-consumer-{0}', github.run_id) || '' }}
+      group: image-postgis-${{ needs.image-keys.outputs.postgis }}-${{ matrix.arch }}${{ github.event_name == 'pull_request' && format('-consumer-{0}', github.run_id) || '' }}
       queue: max
       cancel-in-progress: false
     strategy:
@@ -412,15 +408,15 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the PostGIS image if its inputs changed
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         env:
           PUSHED_REFS: ${{ runner.temp }}/pushed-refs.txt
           PUSH_IMAGES: "true"
           ARCH: ${{ matrix.arch }}
         run: ./.github/container-and-chart/postgis/build.sh --if-changed
 
-      - name: Load the canonical native fork candidate
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Load the canonical native pull-request candidate
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/candidate-consumer.py load --group postgis --architecture "${{ matrix.arch }}"
@@ -434,7 +430,7 @@ jobs:
             "ghcr.io/jonathanagustin/uds-takserver/postgis:${tag}-${ARCH}"
 
       - name: Attest the pushed images
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         uses: ./.github/actions/attest-images
         with:
           refs-file: ${{ runner.temp }}/pushed-refs.txt
@@ -471,20 +467,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Write the multi-arch PostGIS index
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         env:
           PUSHED_REFS: ${{ runner.temp }}/pushed-refs.txt
         run: ./.github/container-and-chart/postgis/build.sh --merge
 
       - name: Attest the pushed images
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         uses: ./.github/actions/attest-images
         with:
           refs-file: ${{ runner.temp }}/pushed-refs.txt
           include-platforms: "false"
 
-      - name: Require both native fork candidates
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Require both native pull-request candidates
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/candidate-consumer.py ready --group postgis
@@ -529,8 +525,8 @@ jobs:
       TEST_TYPE: install
       AIRGAP_TEST: ${{ matrix.airgap && 'true' || 'false' }}
       # Pull the Package workflow's build (same key) instead of creating it.
-      # Fork pull requests cannot publish one, so they create at once.
-      DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '600' || '0' }}
+      # Pull requests cannot publish one, so they create at once.
+      DEV_PACKAGE_WAIT_SECONDS: ${{ github.event_name == 'push' && '600' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       CANDIDATE_API_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
@@ -551,9 +547,9 @@ jobs:
         run: python3 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version; print(sys.version)'
 
       # Capture the real synthetic/branch checkout before image pinning edits files.
-      # Forks, trust and focused diagnostics omit this optional evidence.
+      # Pull requests, trust and focused diagnostics omit this optional evidence.
       - name: Capture install receipt source
-        if: env.TEST_TYPE == 'install' && needs.check-flavor.outputs.diagnostic-case == 'none' && !(github.event_name == 'workflow_dispatch' && inputs.trust_bundle) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: env.TEST_TYPE == 'install' && needs.check-flavor.outputs.diagnostic-case == 'none' && !(github.event_name == 'workflow_dispatch' && inputs.trust_bundle) && github.event_name != 'pull_request'
         timeout-minutes: 1
         continue-on-error: true
         env:
@@ -852,7 +848,7 @@ jobs:
       # Evidence production/upload is best effort and cannot change app acceptance.
       - name: Collect optional install receipt
         id: install-receipt
-        if: success() && env.TEST_TYPE == 'install' && needs.check-flavor.outputs.diagnostic-case == 'none' && !(github.event_name == 'workflow_dispatch' && inputs.trust_bundle) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && steps.sanitize.outputs.ok == 'true'
+        if: success() && env.TEST_TYPE == 'install' && needs.check-flavor.outputs.diagnostic-case == 'none' && !(github.event_name == 'workflow_dispatch' && inputs.trust_bundle) && github.event_name != 'pull_request' && steps.sanitize.outputs.ok == 'true'
         timeout-minutes: 3
         continue-on-error: true
         env:
@@ -865,7 +861,7 @@ jobs:
 
       - name: Authenticate optional install receipt
         id: attest-install-receipt
-        if: success() && env.TEST_TYPE == 'install' && steps.install-receipt.outputs.ready == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: success() && env.TEST_TYPE == 'install' && steps.install-receipt.outputs.ready == 'true' && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 2
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -873,7 +869,7 @@ jobs:
           subject-path: ${{ steps.install-receipt.outputs.path }}
 
       - name: Upload authenticated install receipt
-        if: success() && env.TEST_TYPE == 'install' && steps.install-receipt.outputs.ready == 'true' && steps.attest-install-receipt.outcome == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: success() && env.TEST_TYPE == 'install' && steps.install-receipt.outputs.ready == 'true' && steps.attest-install-receipt.outcome == 'success' && github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 2
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -912,7 +908,7 @@ jobs:
         run: python3 tests/prepare-trust-fixture.py cleanup --parent "${RUNNER_TEMP}" --directory "${PRIVATE_FIXTURE}"
 
       - name: Remove this job's candidate source registry
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        if: always() && github.event_name == 'pull_request'
         timeout-minutes: 1
         run: python3 .github/scripts/candidate-consumer.py cleanup --state "${RUNNER_TEMP}/uds-candidate/state.json"
 
@@ -938,8 +934,8 @@ jobs:
     env:
       TEST_TYPE: upgrade
       # Pull the Package workflow's build (same key) instead of creating it.
-      # Fork pull requests cannot publish one, so they create at once.
-      DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '600' || '0' }}
+      # Pull requests cannot publish one, so they create at once.
+      DEV_PACKAGE_WAIT_SECONDS: ${{ github.event_name == 'push' && '600' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       CANDIDATE_API_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
@@ -970,7 +966,7 @@ jobs:
     env:
       TEST_TYPE: upgrade
       UPGRADE_BASELINE_TAG: v0.6.0
-      DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '600' || '0' }}
+      DEV_PACKAGE_WAIT_SECONDS: ${{ github.event_name == 'push' && '600' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       CANDIDATE_API_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,30 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: PostGIS image pull request
+
+on:
+  pull_request:
+    paths:
+      - .github/container-and-chart/postgis/**
+      - .github/workflows/postgis-image.yaml
+      - .github/workflows/postgis-image-pr.yaml
+      - .github/workflows/image-keys.yaml
+      - .github/actions/attest-images/**
+      - .github/scripts/candidate-*.py
+
+# The called workflow cannot elevate this token or receive unpassed secrets.
+permissions:
+  actions: read
+  contents: read
+  packages: read
+  pull-requests: read
+
+jobs:
+  candidate:
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+    uses: ./.github/workflows/postgis-image.yaml

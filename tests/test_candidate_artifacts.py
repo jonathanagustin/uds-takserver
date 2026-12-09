@@ -30,8 +30,8 @@ class FakeGitHub:
         self.extra_jobs = []
         self.run = {'id': 42, 'run_attempt': 2, 'repository': {'full_name': self.repository},
                     'head_repository': {'full_name': 'contributor/repo'}, 'head_sha': 'a' * 40,
-                    'event': 'pull_request', 'path': '.github/workflows/postgis-image.yaml', 'status': 'completed'}
-        self.job = {'name': 'build (arm64)', 'status': 'completed', 'conclusion': 'success'}
+                    'event': 'pull_request', 'path': '.github/workflows/postgis-image-pr.yaml', 'status': 'completed'}
+        self.job = {'name': 'candidate / build (arm64)', 'status': 'completed', 'conclusion': 'success'}
         self.artifact = {'name': 'candidate-postgis-arm64-2', 'id': 56, 'expired': False,
                          'workflow_run': {'id': 42, 'head_sha': 'a' * 40}}
 
@@ -83,7 +83,7 @@ class ArtifactIdentityTests(unittest.TestCase):
         self.assertEqual(artifact['id'], 56)
         self.assertEqual(expected['producer']['run_id'], 42)
         self.assertEqual(expected['producer']['run_attempt'], 2)
-        self.assertEqual(expected['producer']['workflow'], '.github/workflows/postgis-image.yaml')
+        self.assertEqual(expected['producer']['workflow'], '.github/workflows/postgis-image-pr.yaml')
 
     def test_wrong_head_repository_event_or_workflow_never_supplies_an_artifact(self):
         for key, value in [('repository', {'full_name': 'other/repo'}),
@@ -113,7 +113,7 @@ class ArtifactIdentityTests(unittest.TestCase):
                 api.artifact[key] = value
                 with self.assertRaises(ValueError):
                     CANDIDATE.resolve_once(api, self.context, 'postgis', 'arm64')
-        self.api.job['name'] = 'build (amd64)'
+        self.api.job['name'] = 'candidate / build (amd64)'
         with self.assertRaisesRegex(ValueError, 'did not finish successfully'):
             CANDIDATE.resolve_once(self.api, self.context, 'postgis', 'arm64')
 
@@ -124,13 +124,13 @@ class ArtifactIdentityTests(unittest.TestCase):
             CANDIDATE.resolve_once(self.api, self.context, 'postgis', 'arm64')
 
     def test_pre_expansion_skipped_matrix_requires_the_successful_plan_and_exact_cache_artifact(self):
-        self.api.run['path'] = '.github/workflows/container.yaml'
-        self.api.job = {'name': 'build (${{ matrix.arch }})', 'status': 'completed', 'conclusion': 'skipped'}
-        self.api.extra_jobs = [{'name': 'plan', 'status': 'completed', 'conclusion': 'success'}]
+        self.api.run['path'] = '.github/workflows/container-pr.yaml'
+        self.api.job = {'name': 'candidate / build (${{ matrix.arch }})', 'status': 'completed', 'conclusion': 'skipped'}
+        self.api.extra_jobs = [{'name': 'candidate / plan', 'status': 'completed', 'conclusion': 'success'}]
         self.api.artifact['name'] = 'candidate-cache-takserver-2'
         artifact, _ = CANDIDATE.resolve_once(self.api, self.context, 'takserver', 'arm64')
         self.assertEqual(artifact['name'], 'candidate-cache-takserver-2')
-        self.api.extra_jobs.append({'name': 'build (amd64)', 'status': 'completed', 'conclusion': 'failure'})
+        self.api.extra_jobs.append({'name': 'candidate / build (amd64)', 'status': 'completed', 'conclusion': 'failure'})
         with self.assertRaisesRegex(ValueError, 'failed native build'):
             CANDIDATE.resolve_once(self.api, self.context, 'takserver', 'arm64')
 

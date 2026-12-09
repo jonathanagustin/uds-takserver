@@ -1,0 +1,158 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Runtime pull request
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    # Shared by Test and Package. Anything not listed starts both reusable
+    # workflows, including the scripts that their jobs execute.
+    paths-ignore:
+      - "docs/**"
+      - "adr/**"
+      - "docs-site/**"
+      - "dev/**"
+      - "assets/**"
+      - "atak/**"
+      - "bench/**"
+      - "demo/**"
+      - "upstream/atak-civ"
+      - "takx/**"
+      - "upstream/takx"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+      - ".github/test-infra/**"
+      - ".github/actionlint.yaml"
+      - ".github/workflows/docs.yaml"
+      - ".github/workflows/lint.yaml"
+      - ".github/workflows/lula.yaml"
+      - ".github/workflows/lula-crawl.yaml"
+      - ".github/scripts/lula-crawl-preflight.py"
+      - ".github/lula/README.md"
+      - ".github/lula/official/LICENSE"
+      - ".github/lula/official/crawl-0.9.5.js"
+      - ".github/lula/patch_crawl.py"
+      - ".github/lula/source.lock.json"
+      - "compliance/README.md"
+      - ".github/workflows/commitlint.yaml"
+      - ".github/workflows/codeql.yaml"
+      - ".github/workflows/native-sanitizers.yaml"
+      - ".github/workflows/dependency-review.yaml"
+      - ".github/workflows/scorecard.yaml"
+      - ".github/workflows/scorecard-analysis.yaml"
+      - ".github/workflows/release-please.yaml"
+      - ".github/workflows/release.yaml"
+      - ".github/workflows/charts.yaml"
+      - ".github/scripts/publish-charts.py"
+      - ".github/workflows/cosign.yaml"
+      - ".github/workflows/demo.yaml"
+      - ".github/workflows/benchmark.yaml"
+      - ".github/workflows/startup.yaml"
+      - ".github/workflows/full-core.yaml"
+      - ".github/workflows/unit-tests.yaml"
+      - ".github/workflows/mutation.yaml"
+      - ".github/workflows/ui-reel.yaml"
+      - ".github/workflows/civilian-trailer.yaml"
+      - ".github/workflows/atak.yaml"
+      - ".github/workflows/atak-vm.yaml"
+      - ".github/workflows/atak-e2e.yaml"
+      - ".github/workflows/mirror-checkpoint.yaml"
+      - ".github/workflows/migrate-packages.yaml"
+      - ".github/workflows/native-cache.yaml"
+      - ".github/workflows/native-cache-pr.yaml"
+      - ".github/workflows/geos-local-qualification.yaml"
+      - ".github/workflows/takx-gl-qualification.yaml"
+      - ".github/workflows/takx-gl-runner-image.yaml"
+      - ".github/workflows/proj-cache.yaml"
+      - ".github/workflows/gles-cache.yaml"
+      - ".github/workflows/mdbtools-cache.yaml"
+      - ".github/workflows/takx-native-caches.yaml"
+      - ".github/workflows/takx-desktop-prototype.yaml"
+      - ".github/scripts/migrate-ghcr.py"
+      - ".github/workflows/test-aks.yaml"
+      - ".github/workflows/test-eks.yaml"
+      - ".github/workflows/test-rke2.yaml"
+      - ".github/workflows/scan.yaml"
+      - ".github/scripts/full-core-paths.sh"
+      - ".github/scripts/runtime-paths.sh"
+      - ".github/scripts/runner-wedge-probe.sh"
+      - ".github/scripts/runner-wedge-kernel.py"
+      - ".github/scripts/install-reuse-shadow.py"
+      - ".github/scripts/collect-install-receipt.py"
+      - ".github/scripts/ci-apt.py"
+      - ".github/scripts/check-docs-browser.py"
+      - ".github/scripts/docs-browser-smoke.cjs"
+      - ".github/scripts/demo-failure-diagnostics.sh"
+      - ".github/scripts/select-demo-app-ref.sh"
+      - ".github/workflows/staged-migrations.yaml"
+      - ".github/scripts/staged-migrations.py"
+      - ".github/scripts/staged-migrations.sh"
+      - ".github/scripts/ci-concurrency.sh"
+      - ".gitignore"
+      - ".gitleaks.toml"
+      - ".hadolint.yaml"
+      - ".yamllint"
+      - ".license_config.yaml"
+      - ".codespellrc"
+      - ".adr-dir"
+      - "LICENSE"
+      - "CODEOWNERS"
+      - "README.md"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
+      - "CODE_OF_CONDUCT.md"
+      - "CHANGELOG.md"
+      - "renovate.json"
+      - ".release-please-manifest.json"
+      - "release-please-config.json"
+      - "commitlint.config.js"
+      - "hk.pkl"
+      - "tests/workload-identities/drive.py"
+      - "tests/workload-identities/retained_state.py"
+      - "tests/workload-identities/render_inputs.py"
+      - "tests/workload-identities/package_roundtrip.py"
+      - "tests/workload-identities/phase_evidence.py"
+      - "tests/workload-identities/failure_evidence.py"
+      - "tests/workload-identities/README.md"
+      - "tests/test_package_identity_driver.py"
+      - "tests/test_identity_phase_evidence.py"
+      - "tests/test_identity_failure_evidence.py"
+      - "tests/demo/**"
+      - "tests/test_*"
+      - "tests/playwright.demo.config.ts"
+      - "pepr/capabilities/*.test.ts"
+      - "pepr/mutation/**"
+      - "pepr/scripts/coverage-summary.mjs"
+      - ".github/workflows/codeql-extended.yaml"
+      - ".github/workflows/codeql-language.yaml"
+      - ".github/scripts/codeql-languages.py"
+      - ".github/workflows/zarf-next-qualification.yaml"
+      - ".github/workflows/dhi-takserver-spike.yaml"
+      - "tests/zarf_next_live_qualification.py"
+      - "tests/zarf_beta_contract.py"
+      - "tests/fixtures/zarf-beta-contract/**"
+
+# Reusable workflows receive this read-only token and no repository secrets.
+permissions:
+  actions: read
+  contents: read
+  packages: read
+  pull-requests: read
+
+jobs:
+  package:
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+    uses: ./.github/workflows/package.yaml
+
+  test:
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+    uses: ./.github/workflows/test.yaml

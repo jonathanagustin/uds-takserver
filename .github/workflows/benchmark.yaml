@@ -7,6 +7,7 @@
 name: Benchmark
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       architecture:
@@ -48,8 +49,6 @@ on:
         type: boolean
   schedule:
     - cron: "41 9 * * 1"
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -112,7 +111,7 @@ jobs:
       BENCH_NATIVE_ARCH: ${{ matrix.arch }}
       # Test's package job publishes the dev package for these inputs; pull
       # it instead of creating it (.github/scripts/dev-package.sh).
-      DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '900' || '0' }}
+      DEV_PACKAGE_WAIT_SECONDS: ${{ github.event_name != 'pull_request' && '900' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -305,7 +304,7 @@ jobs:
           retention-days: 14
 
       - name: Remove this job's candidate source registry
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        if: always() && github.event_name == 'pull_request'
         timeout-minutes: 1
         run: python3 .github/scripts/candidate-consumer.py cleanup --state "${RUNNER_TEMP}/uds-candidate/state.json"
 

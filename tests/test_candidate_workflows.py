@@ -121,11 +121,13 @@ def require_container_plan(documents):
     fork = environment(document, plan, context())
     fork['steps.image.outputs.build'] = 'false'
     building = {**fork, 'steps.image.outputs.build': 'true'}
-    trusted = environment(document, plan, context(fork=False))
+    same_repository = environment(document, plan, context(fork=False))
+    same_repository['steps.image.outputs.build'] = 'false'
+    trusted = environment(document, plan, context(fork=False, event='push'))
     trusted['steps.image.outputs.build'] = 'false'
     require(active(cache, fork) and not active(cache, building)
-            and not active(cache, trusted),
-            'fork cache reuse has no producer decision or bypasses the native build')
+            and active(cache, same_repository) and not active(cache, trusted),
+            'PR cache reuse has no producer decision or bypasses the native build')
     must_gate(cache, fork)
     uploads = [(index, step) for index, step in enumerate(plan['steps'])
                if step.get('with', {}).get('name', '').startswith('candidate-cache-takserver-')]
@@ -147,15 +149,18 @@ def require_exports(documents):
             require(('arm' in item['runner']) == (item['arch'] == 'arm64'), 'candidate build uses the wrong native runner')
         require(job.get('continue-on-error', False) is False, 'producer failure is ignored')
         fork = environment(document, job, context())
-        trusted = environment(document, job, context(fork=False))
+        same_repository = environment(document, job, context(fork=False))
+        trusted = environment(document, job, context(fork=False, event='push'))
         require(active(job, fork), 'fork candidate producer job is skipped')
-        require(fork.get('env.PUSH_IMAGES') == 'false' and trusted.get('env.PUSH_IMAGES') == 'true',
-                'fork and trusted image publication modes are confused')
+        require(fork.get('env.PUSH_IMAGES') == 'false' and same_repository.get('env.PUSH_IMAGES') == 'false'
+                and trusted.get('env.PUSH_IMAGES') == 'true',
+                'pull requests and trusted image publication modes are confused')
         for event in ('push', 'workflow_dispatch'):
             require(environment(document, job, context(event=event)).get('env.PUSH_IMAGES') == 'true',
                     'authorized main/manual image publication was disabled')
         export_index, export = one_step(job, f'candidate-artifacts.py export --group {group}')
-        require(active(export, fork) and not active(export, trusted), 'fork export is absent or runs for trusted publication')
+        require(active(export, fork) and active(export, same_repository) and not active(export, trusted),
+                'PR export is absent or runs for trusted publication')
         require(not active(export, fork, success=False), 'failed native gates can export a candidate')
         require(export.get('continue-on-error', False) is False, 'candidate export failure is ignored')
         require('${{ matrix.arch }}' in export['run'], 'export loses its native architecture binding')
@@ -188,16 +193,19 @@ def require_test_consumption(documents):
         native = document['jobs'][group + '-image']
         producer = documents[group + '-image.yaml']['jobs']['build']
         fork = environment(document, native, context())
-        trusted = environment(document, native, context(fork=False))
+        same_repository = environment(document, native, context(fork=False))
+        trusted = environment(document, native, context(fork=False, event='push'))
         require(active(native, fork), 'fork native validation job is skipped')
         require(native.get('continue-on-error', False) is False, 'fork native validation failure is ignored')
         require(group + '-index' not in native.get('needs', []), 'native consumer depends on its own index gate')
         load_index, load = one_step(native, f'candidate-consumer.py load --group {group}')
         must_gate(load, fork)
         must_read_candidates(document, native, load)
-        require(not active(load, trusted) and '${{ matrix.arch }}' in load['run'], 'fork load loses its event/platform binding')
+        require(active(load, same_repository) and not active(load, trusted) and '${{ matrix.arch }}' in load['run'],
+                'PR load loses its event/platform binding')
         _, build = one_step(native, f'container-and-chart/{group}/build.sh --if-changed')
-        require(not active(build, fork) and active(build, trusted), 'fork consumer duplicates a publishing producer')
+        require(not active(build, fork) and not active(build, same_repository) and active(build, trusted),
+                'pull-request consumer duplicates a publishing producer')
         if group == 'postgis':
             smoke_index, smoke = one_step(native, 'container-and-chart/postgis/smoke.sh')
             require(smoke_index > load_index, 'PostGIS smoke runs before the candidate is loaded')
@@ -220,8 +228,10 @@ def require_test_consumption(documents):
             must_read_candidates(index_document, index, ready)
             require('--architecture' not in ready['run'], 'index validates only one native architecture')
             _, merge = one_step(index, f'container-and-chart/{group}/build.sh --merge')
-            require(not active(merge, values) and active(merge, environment(index_document, index, context(fork=False))),
-                    'fork index publishes or trusted index no longer publishes')
+            same_repository = environment(index_document, index, context(fork=False))
+            trusted_index = environment(index_document, index, context(fork=False, event='push'))
+            require(not active(merge, values) and not active(merge, same_repository) and active(merge, trusted_index),
+                    'PR index publishes or trusted index no longer publishes')
             dependencies = index.get('needs', [])
             require((group + '-image' if filename == 'test.yaml' else 'build') in dependencies,
                     'index validation does not depend on its native jobs')
@@ -232,9 +242,16 @@ def require_test_consumption(documents):
 
 
 def fork_jobs(documents):
+    reusable = {
+        Path(job['uses']).name
+        for document in documents.values()
+        if 'pull_request' in document.get('on', document.get(True, {}))
+        for job in document.get('jobs', {}).values()
+        if isinstance(job.get('uses'), str) and job['uses'].startswith('./.github/workflows/')
+    }
     for filename, document in documents.items():
         events = document.get('on', document.get(True, {}))
-        if 'pull_request' not in events:
+        if 'pull_request' not in events and filename not in reusable:
             continue
         for name, job in document.get('jobs', {}).items():
             values = environment(document, job, context())

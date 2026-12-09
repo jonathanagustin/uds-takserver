@@ -2,7 +2,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Prepare verified fork images for native checks and job-local Zarf pulls."""
+"""Prepare verified PR images for native checks and job-local Zarf pulls."""
 
 import argparse
 import csv
@@ -43,11 +43,8 @@ def native_architecture():
     return 'amd64' if machine == 'x86_64' else 'arm64'
 
 
-def is_fork():
-    if os.environ.get('GITHUB_EVENT_NAME') != 'pull_request':
-        return False
-    event = IMAGES.read_metadata(Path(os.environ['GITHUB_EVENT_PATH']))
-    return event['pull_request']['head']['repo']['full_name'] != os.environ['GITHUB_REPOSITORY']
+def is_untrusted_pull_request():
+    return os.environ.get('GITHUB_EVENT_NAME') == 'pull_request'
 
 
 def identity(group, arch, context):
@@ -466,7 +463,7 @@ def scan_manifest(state_path, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('is-fork', 'ready', 'load', 'prepare', 'options', 'cleanup', 'cache-decision', 'scan-manifest'))
+    parser.add_argument('command', choices=('is-untrusted-pr', 'ready', 'load', 'prepare', 'options', 'cleanup', 'cache-decision', 'scan-manifest'))
     parser.add_argument('--group', choices=ARTIFACTS.PRODUCERS)
     parser.add_argument('--architecture', choices=('amd64', 'arm64'))
     parser.add_argument('--state', type=Path, default=Path(os.environ.get('RUNNER_TEMP', tempfile.gettempdir())) / 'uds-candidate' / 'state.json')
@@ -481,8 +478,8 @@ def main():
     if args.command == 'cache-decision':
         export_cache(args.state.parent / 'cache-decision')
         return
-    if args.command == 'is-fork':
-        print('true' if is_fork() else 'false')
+    if args.command == 'is-untrusted-pr':
+        print('true' if is_untrusted_pull_request() else 'false')
         return
     if args.command == 'options':
         print(create_options(args.state, args.extra))

@@ -14,8 +14,8 @@
 set -euo pipefail
 
 if [[ "${GITHUB_EVENT_NAME:-}" = "pull_request" && "${CANDIDATE_PRODUCER:-false}" != "true" ]]; then
-  fork="$(python3 .github/scripts/candidate-consumer.py is-fork)"
-  if [[ "${fork}" = "true" ]]; then
+  untrusted_pr="$(python3 .github/scripts/candidate-consumer.py is-untrusted-pr)"
+  if [[ "${untrusted_pr}" = "true" ]]; then
     exec python3 .github/scripts/candidate-consumer.py ready --group takserver
   fi
 fi

@@ -4,24 +4,13 @@
 name: Container
 
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       push:
         description: Push the tags to GHCR
         default: false
         type: boolean
-  pull_request:
-    paths:
-      - .github/container-and-chart/**
-      - .github/workflows/container.yaml
-      - .github/scripts/merge-image-manifests.sh
-      - .github/scripts/copa-patch.sh
-      - .github/scripts/copa-evidence.py
-      - tests/test_copa_evidence.py
-      - .github/actions/attest-images/**
-      - .github/scripts/candidate-*.py
-      - .gitmodules
-      - upstream/takserver
   push:
     branches:
       - takserver-scaffold
@@ -51,7 +40,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
-  PUSH_IMAGES: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.push) }}
+  PUSH_IMAGES: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
   IMAGE_REPO: ghcr.io/jonathanagustin/uds-takserver
 
 jobs:
@@ -102,12 +91,12 @@ jobs:
           echo "build=true" >> "${GITHUB_OUTPUT}"
           echo "${tag} is not published yet. Building it."
 
-      - name: Record exact immutable cache reuse for the fork
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && steps.image.outputs.build == 'false'
+      - name: Record exact immutable cache reuse for the pull request
+        if: github.event_name == 'pull_request' && steps.image.outputs.build == 'false'
         run: python3 .github/scripts/candidate-consumer.py cache-decision
 
-      - name: Upload the fork cache decision
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && steps.image.outputs.build == 'false'
+      - name: Upload the pull-request cache decision
+        if: github.event_name == 'pull_request' && steps.image.outputs.build == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-cache-takserver-${{ github.run_attempt }}
@@ -160,6 +149,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to dhi.io
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: dhi.io
@@ -244,7 +234,7 @@ jobs:
         run: ./.github/scripts/scan-local-images.sh
 
       - name: Generate SBOMs from the local images
-        if: env.PUSH_IMAGES == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
+        if: env.PUSH_IMAGES == 'true' || github.event_name == 'pull_request'
         env:
           IMAGE_TAG: ${{ needs.plan.outputs.tag }}-${{ matrix.arch }}
           SYFT_IMAGE: anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
@@ -263,21 +253,21 @@ jobs:
           done
 
       - name: Upload SBOMs
-        if: env.PUSH_IMAGES == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
+        if: env.PUSH_IMAGES == 'true' || github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: takserver-sbom-${{ matrix.arch }}
           path: build/sbom/**
           if-no-files-found: error
 
-      - name: Preserve the scanned native fork candidates
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Preserve the scanned native pull-request candidates
+        if: github.event_name == 'pull_request'
         env:
           IMAGE_TAG: ${{ needs.plan.outputs.tag }}-${{ matrix.arch }}
         run: python3 .github/scripts/candidate-artifacts.py export --group takserver --architecture "${{ matrix.arch }}" --source-tag "${IMAGE_TAG}" --directory "${{ runner.temp }}/candidate"
 
-      - name: Upload the six native fork candidates
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Upload the six native pull-request candidates
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: candidate-takserver-${{ matrix.arch }}-${{ github.run_attempt }}
@@ -302,7 +292,7 @@ jobs:
       always() && needs.plan.result == 'success'
       && (needs.build.result == 'success' || (needs.plan.outputs.build == 'false' && github.ref == 'refs/heads/main'))
       && (github.event_name != 'workflow_dispatch' || inputs.push)
-      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout

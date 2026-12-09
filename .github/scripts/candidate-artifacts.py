@@ -29,14 +29,20 @@ SPEC = importlib.util.spec_from_file_location('candidate_images', Path(__file__)
 IMAGES = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(IMAGES)
 require = IMAGES.require
-PRODUCERS = {'postgis': 'postgis-image.yaml', 'cloudtak': 'cloudtak-image.yaml', 'takserver': 'container.yaml'}
+PRODUCERS = {'postgis': 'postgis-image-pr.yaml', 'cloudtak': 'cloudtak-image-pr.yaml',
+             'takserver': 'container-pr.yaml'}
+IMPLEMENTATIONS = {'postgis': 'postgis-image.yaml', 'cloudtak': 'cloudtak-image.yaml',
+                   'takserver': 'container.yaml'}
 HELPERS = {'postgis': 'postgis', 'cloudtak': 'cloudtak', 'takserver': 'docker'}
 PRODUCER_PATHS = {
     'postgis': ['.github/container-and-chart/postgis/**', '.github/workflows/postgis-image.yaml',
+                '.github/workflows/postgis-image-pr.yaml',
                 '.github/actions/attest-images/**', '.github/scripts/candidate-*.py'],
     'cloudtak': ['.gitmodules', 'upstream/cloudtak', '.github/container-and-chart/cloudtak/**',
-                 '.github/workflows/cloudtak-image.yaml', '.github/actions/attest-images/**', '.github/scripts/candidate-*.py'],
+                 '.github/workflows/cloudtak-image.yaml', '.github/workflows/cloudtak-image-pr.yaml',
+                 '.github/actions/attest-images/**', '.github/scripts/candidate-*.py'],
     'takserver': ['.github/container-and-chart/**', '.github/workflows/container.yaml',
+                  '.github/workflows/container-pr.yaml',
                   '.github/scripts/merge-image-manifests.sh', '.github/scripts/copa-patch.sh',
                   '.github/scripts/copa-evidence.py', 'tests/test_copa_evidence.py',
                   '.github/actions/attest-images/**', '.gitmodules', 'upstream/takserver', '.github/scripts/candidate-*.py'],
@@ -243,7 +249,6 @@ def context_from_environment():
                'head_sha': pull['head']['sha'], 'base_sha': pull['base']['sha'],
                'pull_number': event['number']}
     require(context['repository'] == pull['base']['repo']['full_name'], 'candidate repository does not match the PR base')
-    require(context['head_repository'] != context['repository'], 'candidate transfer is only for read-only fork PRs')
     require(re.fullmatch(r'[0-9a-f]{40}', context['head_sha']) is not None, 'invalid candidate source head')
     require(re.fullmatch(r'[0-9a-f]{40}', context['base_sha']) is not None and
             type(context['pull_number']) is int and context['pull_number'] > 0, 'invalid candidate PR base identity')
@@ -285,6 +290,11 @@ def artifact_name(group, arch, attempt):
     return f'candidate-{group}-{arch}-{attempt}'
 
 
+def reusable_job_name(job):
+    """Return the called job's name without GitHub's reusable-workflow prefix."""
+    return job.get('name', '').rsplit(' / ', 1)[-1]
+
+
 def select_run(api, context, group):
     workflow = PRODUCERS[group]
     query = urlencode({'event': 'pull_request', 'head_sha': context['head_sha']})
@@ -306,11 +316,13 @@ def select_run(api, context, group):
 def resolve_once(api, context, group, arch):
     run = select_run(api, context, group)
     jobs = list(api.pages(f'/repos/{api.repository}/actions/runs/{run["id"]}/attempts/{run["run_attempt"]}/jobs', 'jobs'))
-    matching = [job for job in jobs if job.get('name') == f'build ({arch})']
+    expected_name = f'build ({arch})'
+    matching = [job for job in jobs if reusable_job_name(job) == expected_name]
     if not matching and group == 'takserver':
         # GitHub skips a job-level false condition before expanding its
         # strategy, exposing this literal name rather than native job rows.
-        matching = [job for job in jobs if job.get('name') == 'build (${{ matrix.arch }})' and
+        expected_name = 'build (${{ matrix.arch }})'
+        matching = [job for job in jobs if reusable_job_name(job) == expected_name and
                     job.get('status') == 'completed' and job.get('conclusion') == 'skipped']
     if not matching or any(job.get('status') != 'completed' for job in matching):
         if run.get('status') == 'completed':
@@ -319,9 +331,10 @@ def resolve_once(api, context, group, arch):
     require(len(matching) == 1, 'duplicate canonical native candidate jobs')
     cache = group == 'takserver' and matching[0].get('conclusion') == 'skipped'
     if cache:
-        plan = [job for job in jobs if job.get('name') == 'plan']
+        plan = [job for job in jobs if reusable_job_name(job) == 'plan']
         require(len(plan) == 1 and plan[0].get('conclusion') == 'success', 'canonical candidate cache plan failed')
-        require(all(job.get('conclusion') == 'skipped' for job in jobs if job.get('name', '').startswith('build (')),
+        require(all(job.get('conclusion') == 'skipped' for job in jobs
+                    if reusable_job_name(job).startswith('build (')),
                 'a failed native build cannot become a candidate cache decision')
     else:
         require(matching[0].get('conclusion') == 'success', 'canonical native candidate build failed')
@@ -360,7 +373,9 @@ def export(group, arch, directory, source_tag):
 def producer_context(group):
     context = context_from_environment()
     workflow = os.environ['GITHUB_WORKFLOW_REF'].split('@', 1)[0]
-    require(workflow == context['repository'] + '/.github/workflows/' + PRODUCERS[group], 'noncanonical candidate producer')
+    allowed = {PRODUCERS[group], IMPLEMENTATIONS[group]}
+    require(workflow.removeprefix(context['repository'] + '/.github/workflows/') in allowed,
+            'noncanonical candidate producer')
     producer = {'repository': context['repository'], 'head_sha': context['head_sha'], 'checkout_sha': context['checkout_sha'],
                 'workflow': '.github/workflows/' + PRODUCERS[group],
                 'run_id': int(os.environ['GITHUB_RUN_ID']), 'run_attempt': int(os.environ['GITHUB_RUN_ATTEMPT'])}

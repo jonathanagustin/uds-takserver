@@ -37,7 +37,7 @@ class PollingTests(unittest.TestCase):
                         'head_sha': 'a' * 40, 'base_sha': 'b' * 40, 'checkout_sha': 'c' * 40, 'pull_number': 5}
         self.run = {'id': 42, 'run_attempt': 1, 'repository': {'full_name': 'upstream/repo'},
                     'head_repository': {'full_name': 'contributor/repo'}, 'head_sha': 'a' * 40,
-                    'event': 'pull_request', 'path': '.github/workflows/postgis-image.yaml',
+                    'event': 'pull_request', 'path': '.github/workflows/postgis-image-pr.yaml',
                     'status': 'in_progress', 'conclusion': None}
         self.clock = 0
         self.requests, self.sleeps = [], []
@@ -56,9 +56,9 @@ class PollingTests(unittest.TestCase):
         elif path.endswith('/jobs'):
             self.assertIn(f'/attempts/{run["run_attempt"]}/jobs', path)
             failed = self.failure_at is not None and self.clock >= self.failure_at
-            payload = {'jobs': [{'name': 'build (amd64)', 'status': 'completed' if self.amd_ready else 'in_progress',
+            payload = {'jobs': [{'name': 'candidate / build (amd64)', 'status': 'completed' if self.amd_ready else 'in_progress',
                                  'conclusion': 'success' if self.amd_ready else None},
-                                {'name': 'build (arm64)', 'status': 'completed' if failed else 'in_progress',
+                                {'name': 'candidate / build (arm64)', 'status': 'completed' if failed else 'in_progress',
                                  'conclusion': 'failure' if failed else None}]}
         elif path.endswith('/artifacts'):
             payload = {'artifacts': [{'id': 56, 'name': f'candidate-postgis-amd64-{run["run_attempt"]}',

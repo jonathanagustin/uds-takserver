@@ -1,0 +1,32 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: CloudTAK image pull request
+
+on:
+  pull_request:
+    paths:
+      - .gitmodules
+      - upstream/cloudtak
+      - .github/container-and-chart/cloudtak/**
+      - .github/workflows/cloudtak-image.yaml
+      - .github/workflows/cloudtak-image-pr.yaml
+      - .github/workflows/image-keys.yaml
+      - .github/actions/attest-images/**
+      - .github/scripts/candidate-*.py
+
+# The called workflow cannot elevate this token or receive unpassed secrets.
+permissions:
+  actions: read
+  contents: read
+  packages: read
+  pull-requests: read
+
+jobs:
+  candidate:
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      pull-requests: read
+    uses: ./.github/workflows/cloudtak-image.yaml

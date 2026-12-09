@@ -82,8 +82,8 @@ def validate_expected(expected):
     require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', producer['repository']) is not None, 'invalid producer repository')
     require(re.fullmatch(r'[0-9a-f]{40}', producer['head_sha']) is not None, 'invalid source head')
     require(re.fullmatch(r'[0-9a-f]{40}', producer['checkout_sha']) is not None, 'invalid producer checkout commit')
-    require(producer['workflow'] in ('.github/workflows/test.yaml', '.github/workflows/container.yaml',
-                                     '.github/workflows/cloudtak-image.yaml', '.github/workflows/postgis-image.yaml'),
+    require(producer['workflow'] in ('.github/workflows/test.yaml', '.github/workflows/container-pr.yaml',
+                                     '.github/workflows/cloudtak-image-pr.yaml', '.github/workflows/postgis-image-pr.yaml'),
             'unrecognized producer workflow')
     require(all(type(producer[key]) is int and producer[key] > 0 for key in ('run_id', 'run_attempt')), 'invalid producer run')
 

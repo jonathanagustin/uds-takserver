@@ -29,7 +29,7 @@ class CandidateConsumerTests(unittest.TestCase):
                         'head_sha': 'a' * 40, 'checkout_sha': 'd' * 40, 'base_sha': 'e' * 40, 'pull_number': 5}
         self.expected = {'group': 'postgis', 'architecture': 'arm64', 'inputs': 'b' * 40, 'tag': '18-3.6-fixture',
                          'producer': {'repository': 'upstream/repo', 'head_sha': 'a' * 40, 'checkout_sha': 'd' * 40,
-                                      'workflow': '.github/workflows/postgis-image.yaml', 'run_id': 42, 'run_attempt': 1}}
+                                      'workflow': '.github/workflows/postgis-image-pr.yaml', 'run_id': 42, 'run_attempt': 1}}
         self.api = MagicMock()
 
     def test_containerd_descriptor_requires_matching_exported_config(self):
@@ -175,7 +175,7 @@ class CandidateConsumerTests(unittest.TestCase):
             path.write_text(json.dumps(state))
             with patch.dict(os.environ, {'GITHUB_RUN_ID': '42', 'GITHUB_RUN_ATTEMPT': '1'}), patch.object(CANDIDATE, 'native_architecture', return_value='arm64'), \
                  patch.object(CANDIDATE, 'registry_details', return_value=details), \
-                 patch.dict(CANDIDATE.ARTIFACTS.PRODUCERS, {'postgis': 'postgis-image.yaml'}, clear=True), \
+                 patch.dict(CANDIDATE.ARTIFACTS.PRODUCERS, {'postgis': 'postgis-image-pr.yaml'}, clear=True), \
                  patch.object(CANDIDATE, 'identity', return_value=self.expected), \
                  patch.object(CANDIDATE, 'loopback_manifest', return_value=({'config': {'digest': image['config_digest']}}, 'sha256:' + '3' * 64)):
                 with self.assertRaisesRegex(ValueError, 'mirror bytes changed'):

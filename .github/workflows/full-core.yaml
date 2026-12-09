@@ -12,13 +12,12 @@
 name: Full Core
 
 on:
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: "17 7 * * *"
   push:
     branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -91,10 +90,10 @@ jobs:
       pull-requests: read
     env:
       TEST_FLAVOR: upstream
-      CORE_RESTORE_QUALIFICATION: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 597 && github.event.pull_request.head.repo.full_name == github.repository }}
+      CORE_RESTORE_QUALIFICATION: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 597 }}
       # Test's package job publishes the dev package for these inputs; pull
       # it instead of creating it (.github/scripts/dev-package.sh).
-      DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '900' || '0' }}
+      DEV_PACKAGE_WAIT_SECONDS: ${{ github.event_name != 'pull_request' && '900' || '0' }}
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       GH_TOKEN: ${{ github.token }}
       CANDIDATE_API_TOKEN: ${{ github.token }}
@@ -378,7 +377,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Remove this job's candidate source registry
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        if: always() && github.event_name == 'pull_request'
         timeout-minutes: 1
         run: python3 .github/scripts/candidate-consumer.py cleanup --state "${RUNNER_TEMP}/uds-candidate/state.json"
 

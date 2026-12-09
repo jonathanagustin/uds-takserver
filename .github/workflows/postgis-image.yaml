@@ -10,19 +10,13 @@ name: PostGIS image
 # builds use build.sh --if-changed, so whichever runs second finds the tag
 # already carries the same inputs.
 on:
+  workflow_call:
   workflow_dispatch:
     inputs:
       force:
         description: Rebuild even when the published image has the same inputs
         default: false
         type: boolean
-  pull_request:
-    paths:
-      - .github/container-and-chart/postgis/**
-      - .github/workflows/postgis-image.yaml
-      - .github/workflows/image-keys.yaml
-      - .github/actions/attest-images/**
-      - .github/scripts/candidate-*.py
   push:
     branches:
       - main
@@ -78,7 +72,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      PUSH_IMAGES: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+      PUSH_IMAGES: ${{ github.event_name != 'pull_request' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,11 +111,11 @@ jobs:
           fi
           ./.github/container-and-chart/postgis/smoke.sh "${image}"
 
-      - name: Preserve the verified fork candidate
+      - name: Preserve the verified pull-request candidate
         if: env.PUSH_IMAGES != 'true'
         run: python3 .github/scripts/candidate-artifacts.py export --group postgis --architecture "${{ matrix.arch }}" --source-tag 18-3.6 --directory "${{ runner.temp }}/candidate"
 
-      - name: Upload the native fork candidate
+      - name: Upload the native pull-request candidate
         if: env.PUSH_IMAGES != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -162,7 +156,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -170,20 +164,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Write the multi-arch index
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         env:
           PUSHED_REFS: ${{ runner.temp }}/pushed-refs.txt
         run: ./.github/container-and-chart/postgis/build.sh --merge
 
       - name: Attest the pushed images
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         uses: ./.github/actions/attest-images
         with:
           refs-file: ${{ runner.temp }}/pushed-refs.txt
           include-platforms: "false"
 
-      - name: Require both native fork candidates
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Require both native pull-request candidates
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/candidate-consumer.py ready --group postgis
