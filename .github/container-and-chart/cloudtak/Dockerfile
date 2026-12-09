@@ -52,6 +52,21 @@ RUN npm prune --omit=dev \
       echo "esbuild is still in the API's node_modules: ${left}" >&2; exit 1; \
     fi
 
+# The tile server (tasks/pmtiles), copied from upstream's own tile server build
+# (pmtiles-upstream in docker-bake.hcl). The chart runs it from this same image
+# as a second Deployment: `node dist/index.js` in /home/etl/pmtiles. Its dev
+# dependencies and the esbuild binaries tsx brings are removed as for the API.
+FROM node:26-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS pmtiles-built
+COPY --from=pmtiles-upstream /workspace/tasks/pmtiles /home/etl/pmtiles
+WORKDIR /home/etl/pmtiles
+RUN npm prune --omit=dev \
+ && rm -rf node_modules/tsx node_modules/esbuild node_modules/@esbuild \
+      node_modules/.bin/tsx node_modules/.bin/esbuild \
+ && left="$(find node_modules -type f -name esbuild)" \
+ && if [ -n "${left}" ]; then \
+      echo "esbuild is still in the tile server's node_modules: ${left}" >&2; exit 1; \
+    fi
+
 # Runtime base: Docker Hardened Images nginx on Alpine 3.24, pinned by the
 # multi-arch index digest. Upstream's Dockerfile uses nginx:alpine3.24 from
 # Docker Hub; this is the same nginx release line and the same Alpine release.
@@ -76,10 +91,13 @@ RUN apk add --no-cache bash nodejs-current openssl \
  && if [ ! -f /etc/alpine-release ]; then printf '3.24\n' > /etc/alpine-release; fi
 COPY --from=built /home/etl/api /home/etl/api
 COPY --from=cloudtak-upstream /home/etl/app/dist /home/etl/app/dist
+COPY --from=pmtiles-built /home/etl/pmtiles /home/etl/pmtiles
 # Fail the build if a native module cannot load on this base. These two ship
 # prebuilt binaries and pick one by C library, which is what broke above. The
 # check runs on the build platform, so each architecture checks its own.
 RUN node -e "const m = '/home/etl/api/node_modules/'; require(m + '@datadog/pprof'); require(m + 'sharp')"
+# The tile server loads its own copies of sharp and the vector-tile query module.
+RUN node -e "const m = '/home/etl/pmtiles/node_modules/'; require(m + 'sharp'); require(m + '@mapbox/vtquery')"
 # node-tak 12.31.1 (CloudTAK v13.112.3's lock) drops the TLS error listener
 # if 'end' arrives first. Fail the build if that handler is not the expected one.
 COPY patch-node-tak.mjs /tmp/patch-node-tak.mjs
