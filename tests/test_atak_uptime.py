@@ -272,10 +272,10 @@ class AtakUptimeTests(unittest.TestCase):
 
 
 # Chart pin from uds-core src/prometheus-stack/common/zarf.yaml (the file is
-# identical at v1.16.0 and v1.16.1), the kube-prometheus-stack inside
-# core-monitoring 1.16.1-upstream.
+# at v1.18.0), the kube-prometheus-stack inside
+# core-monitoring 1.18.0-upstream.
 KPS_CHART = "prometheus-community/kube-prometheus-stack"
-KPS_VERSION = "92.14.0"
+KPS_VERSION = "94.3.0"
 KPS_REPO = "https://prometheus-community.github.io/helm-charts"
 
 
@@ -286,8 +286,8 @@ def load_yaml(path):
 def bundle_overrides():
     bundle = load_yaml("atak/ci/monitoring/uds-bundle.yaml")
     package = bundle["packages"][0]
-    if package["name"] != "core-monitoring" or package["ref"] != "1.16.1-upstream":
-        raise AssertionError("opt-in bundle must keep core-monitoring 1.16.1-upstream")
+    if package["name"] != "core-monitoring" or package["ref"] != "1.18.0-upstream":
+        raise AssertionError("opt-in bundle must keep core-monitoring 1.18.0-upstream")
     return package["overrides"]
 
 
