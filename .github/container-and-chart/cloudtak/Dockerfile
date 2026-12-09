@@ -52,14 +52,23 @@ RUN npm prune --omit=dev \
       echo "esbuild is still in the API's node_modules: ${left}" >&2; exit 1; \
     fi
 
-# The tile server (tasks/pmtiles), copied from upstream's own tile server build
-# (pmtiles-upstream in docker-bake.hcl). The chart runs it from this same image
-# as a second Deployment: `node dist/index.js` in /home/etl/pmtiles. Its dev
+# The tile server (tasks/pmtiles in the CloudTAK source). The chart runs it from
+# this same image as a second Deployment: `node dist/index.js` in
+# /home/etl/pmtiles. It is built here, from the submodule work tree, with
+# `npm install` and `npm run build` (tsc), and not through upstream's
+# Dockerfile.compose, which also runs lint and the tile server's tests: on
+# arm64 that test run did not finish in 90 minutes (amd64: minutes). Those tests
+# are upstream's to run; this build keeps their compile step. The dev
 # dependencies and the esbuild binaries tsx brings are removed as for the API.
+# derived-types.d.ts is where tsconfig.json's path mapping looks for it.
 FROM node:26-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS pmtiles-built
-COPY --from=pmtiles-upstream /workspace/tasks/pmtiles /home/etl/pmtiles
-WORKDIR /home/etl/pmtiles
-RUN npm prune --omit=dev \
+COPY --from=cloudtak-src api/derived-types.d.ts /workspace/api/derived-types.d.ts
+COPY --from=cloudtak-src tasks/pmtiles/package.json tasks/pmtiles/package-lock.json /workspace/tasks/pmtiles/
+WORKDIR /workspace/tasks/pmtiles
+RUN npm install --no-audit --no-fund
+COPY --from=cloudtak-src tasks/pmtiles/ ./
+RUN npm run build \
+ && npm prune --omit=dev \
  && rm -rf node_modules/tsx node_modules/esbuild node_modules/@esbuild \
       node_modules/.bin/tsx node_modules/.bin/esbuild \
  && left="$(find node_modules -type f -name esbuild)" \
@@ -91,7 +100,7 @@ RUN apk add --no-cache bash nodejs-current openssl \
  && if [ ! -f /etc/alpine-release ]; then printf '3.24\n' > /etc/alpine-release; fi
 COPY --from=built /home/etl/api /home/etl/api
 COPY --from=cloudtak-upstream /home/etl/app/dist /home/etl/app/dist
-COPY --from=pmtiles-built /home/etl/pmtiles /home/etl/pmtiles
+COPY --from=pmtiles-built /workspace/tasks/pmtiles /home/etl/pmtiles
 # Fail the build if a native module cannot load on this base. These two ship
 # prebuilt binaries and pick one by C library, which is what broke above. The
 # check runs on the build platform, so each architecture checks its own.

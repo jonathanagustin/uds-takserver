@@ -43,23 +43,12 @@ target "cloudtak-upstream" {
   platforms  = [PLATFORM]
 }
 
-# CloudTAK's tile server (tasks/pmtiles), built by its own Dockerfile.compose
-# from the same source tree, unchanged. It is not part of upstream's main image.
-# The Dockerfile copies the built tile server out of this target. It runs
-# lint, the tests and the build, so a broken upstream tree fails here.
-target "pmtiles-upstream" {
-  context    = CLOUDTAK_SRC
-  dockerfile = "tasks/pmtiles/Dockerfile.compose"
-  platforms  = [PLATFORM]
-}
-
 target "cloudtak" {
   context    = "."
   dockerfile = "Dockerfile"
   platforms  = [PLATFORM]
   contexts = {
     cloudtak-upstream = "target:cloudtak-upstream"
-    pmtiles-upstream  = "target:pmtiles-upstream"
     # The submodule work tree, for the upstream LICENSE file. Upstream's image
     # copies only api/ and app/.
     cloudtak-src = CLOUDTAK_SRC
