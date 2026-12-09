@@ -1,0 +1,15 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+# Crates that Garage v2.6.0's Cargo.lock names but its shipped binary does not
+# contain. One `crate version` per line, with the reason after the #. An entry
+# that matches no package in the lockfile fails the scan, so a stale line
+# cannot stay behind.
+#
+# src/garage/Cargo.toml at v2.6.0 lists aws-sdk-s3 and aws-smithy-runtime under
+# [dev-dependencies] (the S3 client of Garage's own integration tests). That
+# client is the only path in the lockfile to this rustls generation: it goes
+# through aws-smithy-http-client, hyper-rustls 0.24 and tokio-rustls 0.24. The
+# binary links rustls 0.23 and rustls-webpki 0.103 instead. See issue #1119.
+rustls 0.21.12          # test-only; GHSA-c8m5-c952-6cm4, GHSA-h2v8-394m-p7vv, GHSA-w44r-93j7-qv28
+rustls-webpki 0.101.7   # test-only; GHSA-82j2-j2ch-gfr8, GHSA-965h-392x-2mh5, GHSA-xgp8-3hg3-c2mh

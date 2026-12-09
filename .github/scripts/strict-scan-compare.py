@@ -445,26 +445,62 @@ def checked_scan(path, expected, *, allow_empty_catalog=False):
             'catalog_package_count': package_count}
 
 
+def load_exclusions(path):
+    """Read `crate version  # reason` lines: crates that are in the lockfile but not in the image."""
+    result = set()
+    for line in read(path, 64 * 1024).decode().splitlines():
+        line = line.split('#', 1)[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        require(len(fields) == 2, 'invalid_lockfile_exclusion_line')
+        result.add((fields[0], fields[1]))
+    return result
+
+
+def prune_lockfile(content, excluded):
+    """Drop the listed packages from a Cargo.lock; an entry that matches nothing is stale."""
+    head, *blocks = content.decode().split('\n[[package]]\n')
+    kept, removed = [], set()
+    for block in blocks:
+        name = re.search(r'^name = "([^"]+)"$', block, re.M)
+        version = re.search(r'^version = "([^"]+)"$', block, re.M)
+        key = (name.group(1), version.group(1)) if name and version else None
+        if key in excluded:
+            removed.add(key)
+        else:
+            kept.append(block)
+    require(removed == excluded, 'stale_lockfile_exclusion')
+    return '\n[[package]]\n'.join([head, *kept]).encode(), len(removed)
+
+
 def load_lockfiles(manifest, root):
-    """Read .github/scan-lockfiles.txt: `repository version sha256 path`, one line each.
+    """Read .github/scan-lockfiles.txt: `repository version sha256 path [exclusions]`, one line each.
 
     The path is a lockfile of the upstream source at the image's tag, kept in
-    this repository so the scan needs no network and the digest pins it.
+    this repository so the scan needs no network and the digest pins it. The
+    optional exclusions file lists crates that the lockfile names but the image
+    does not contain (test-only dependencies), each with its reason.
     """
     result = {}
     for line in read(manifest, 64 * 1024).decode().splitlines():
         if not line.strip():
             continue
         fields = line.split()
-        require(len(fields) == 4, 'invalid_lockfile_manifest_line')
-        repository, version, digest, relative = fields
+        require(len(fields) in (4, 5), 'invalid_lockfile_manifest_line')
+        repository, version, digest, relative = fields[:4]
         require(SHA256.fullmatch(digest) is not None, 'invalid_lockfile_digest')
         require(repository not in result, 'duplicate_lockfile_repository')
         path = (root / relative).resolve()
         require(root.resolve() in path.parents, 'lockfile_outside_source_root')
         content = read(path, LOCKFILE_LIMIT)
         require(sha(content) == digest, 'lockfile_digest_mismatch')
-        result[repository] = {'version': version, 'sha256': digest, 'content': content}
+        excluded = set()
+        if len(fields) == 5:
+            excluded_path = (root / fields[4]).resolve()
+            require(root.resolve() in excluded_path.parents, 'lockfile_outside_source_root')
+            excluded = load_exclusions(excluded_path)
+        result[repository] = {'version': version, 'sha256': digest, 'content': content, 'excluded': excluded}
     return result
 
 
@@ -628,7 +664,8 @@ def compare_inventory(images, mappings, baseline, directory, db_directory, archi
                 require(lockfile['version'] == reference(actual)['version'][1:], 'lockfile_version_mismatch')
                 source = directory / f'lockfile-{index}'
                 source.mkdir()
-                (source / 'Cargo.lock').write_bytes(lockfile['content'])
+                scanned, excluded_count = prune_lockfile(lockfile['content'], lockfile.get('excluded', set()))
+                (source / 'Cargo.lock').write_bytes(scanned)
                 result = directory / f'{index}-lockfile.json'
                 run(['grype', '--add-cpes-if-none', '--output', 'cyclonedx-json',
                      '--file', str(result), 'dir:' + str(source)],
@@ -646,7 +683,11 @@ def compare_inventory(images, mappings, baseline, directory, db_directory, archi
                                 'reports nothing about it. Grype matched the '
                                 f'{lock_scan["crate_count"]} crates in the upstream `Cargo.lock` of '
                                 f'`{lockfile["version"]}` (kept in this repository, pinned by digest) and '
-                                f'reported {lock_scan["vulnerability_count"]} findings: {listed}. A lockfile '
+                                f'reported {lock_scan["vulnerability_count"]} findings: {listed}. '
+                                + (f'{excluded_count} crates the lockfile names but the image does not '
+                                   'contain (test-only dependencies, listed with their reason in the '
+                                   'exclusions file next to the lockfile) were left out. ' if excluded_count else '')
+                                + 'A lockfile '
                                 'names the crates of every feature and target, so this is a possible '
                                 'exposure, not a verdict on the shipped binary, and it is not compared with '
                                 f'a baseline. See `{lock_report}` in the new-image-scan-reports artifact.')

@@ -713,6 +713,38 @@ class LockfileManifestTests(unittest.TestCase):
                     with self.assertRaisesRegex(S.Rejected, '^' + reason + '$'):
                         S.load_lockfiles(manifest, root)
 
+    LOCK = (b'version = 4\n\n[[package]]\nname = "app"\nversion = "1.0.0"\n'
+            b'\n[[package]]\nname = "old"\nversion = "0.1.0"\ndependencies = [\n "x",\n]\n'
+            b'\n[[package]]\nname = "keep"\nversion = "2.0.0"\n')
+
+    def test_excluded_crates_are_dropped_and_a_stale_exclusion_is_rejected(self):
+        pruned, count = S.prune_lockfile(self.LOCK, {('old', '0.1.0')})
+        self.assertEqual(count, 1)
+        self.assertIn(b'name = "app"', pruned)
+        self.assertIn(b'name = "keep"', pruned)
+        self.assertNotIn(b'name = "old"', pruned)
+        with self.assertRaisesRegex(S.Rejected, '^stale_lockfile_exclusion$'):
+            S.prune_lockfile(self.LOCK, {('old', '9.9.9')})
+        self.assertEqual(S.prune_lockfile(self.LOCK, set())[0], self.LOCK)
+
+    def test_an_exclusions_file_loads_with_its_comments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'x.excluded').write_text('# why\nold 0.1.0   # test-only\n\n')
+            digest = S.sha(b'version = 4\n')
+            manifest = self.write(root, f'r/a v1 {digest} Cargo.lock x.excluded\n')
+            self.assertEqual(S.load_lockfiles(manifest, root)['r/a']['excluded'], {('old', '0.1.0')})
+            (root / 'x.excluded').write_text('old\n')
+            with self.assertRaisesRegex(S.Rejected, '^invalid_lockfile_exclusion_line$'):
+                S.load_lockfiles(manifest, root)
+
+    def test_the_tracked_exclusions_all_match_packages_in_the_tracked_lockfile(self):
+        loaded = S.load_lockfiles(ROOT / '.github/scan-lockfiles.txt', ROOT)
+        entry = loaded['docker.io/dxflrs/garage']
+        self.assertTrue(entry['excluded'])
+        _, count = S.prune_lockfile(entry['content'], entry['excluded'])
+        self.assertEqual(count, len(entry['excluded']))
+
     def test_the_tracked_manifest_matches_its_lockfiles_and_the_package_images(self):
         loaded = S.load_lockfiles(ROOT / '.github/scan-lockfiles.txt', ROOT)
         self.assertTrue(loaded)
