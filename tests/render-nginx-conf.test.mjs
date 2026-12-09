@@ -85,6 +85,10 @@ test('basemap token and authentication locations disable access logging', () => 
 
     assert.ok(tile.includes('access_log off;'));
     assert.ok(tile.includes('auth_request /_uds_basemap_auth;'));
+    // nginx writes a rate-limit refusal, with the request line and its ?token=, to the
+    // error log at this level; it must stay below the threshold set in render-nginx-conf.mjs.
+    assert.ok(tile.includes('limit_req_status 429;'));
+    assert.ok(tile.includes('limit_req_log_level notice;'));
     assert.ok(auth.includes('access_log off;'));
     assert.ok(auth.includes('proxy_set_header Authorization "Bearer $uds_basemap_token";'));
     assert.equal((out.match(/access_log off;/g) || []).length, 2);
