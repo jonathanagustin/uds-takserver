@@ -4,9 +4,68 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { embedDemoVideos } from './demo-videos.mjs';
+import { embedDemoVideos, validateDemoVideoSubjects } from './demo-videos.mjs';
 
 const available = new Set(['demo-deploy.mp4', 'demo-operate-and-trust.mp4']);
+const expectedVideos = [
+  'demo-deploy.mp4',
+  'demo-operate-and-trust.mp4',
+  'demo-clip-deploy.mp4',
+  'demo-clip-package-ready.mp4',
+  'demo-clip-sso.mp4',
+  'demo-clip-cloudtak-user.mp4',
+  'demo-clip-atak-device.mp4',
+  'demo-clip-airgap.mp4',
+  'demo-clip-policy.mp4',
+  'demo-clip-sync.mp4',
+  'demo-clip-secure.mp4',
+  'demo-clip-upgrade.mp4',
+  'demo-clip-self-healing.mp4',
+];
+const statement = () => ({ subject: [
+  ...expectedVideos.map((name, index) => ({
+    name,
+    digest: { sha256: index.toString(16).padStart(64, '0') },
+  })),
+  { name: 'demo-manifest.json', digest: { sha256: 'c'.repeat(64) } },
+] });
+
+test('demo provenance selects only the fixed video inventory', () => {
+  assert.deepEqual(validateDemoVideoSubjects(statement()), expectedVideos.map((name, index) => ({
+    name,
+    sha256: index.toString(16).padStart(64, '0'),
+  })));
+});
+
+test('demo provenance rejects unsafe and unexpected subjects', () => {
+  for (const name of [
+    'demo.mp4?/../../../astro.config.mjs',
+    '../demo-deploy.mp4',
+    './demo-deploy.mp4',
+    'clips/demo-deploy.mp4',
+    'clips\\demo-deploy.mp4',
+    'demo-deploy.mp4#fragment',
+    'demo%2fdeploy.mp4',
+    'demo-deploy.mp4\n',
+    'unexpected.mp4',
+  ]) {
+    const unsafe = statement();
+    unsafe.subject[0].name = name;
+    assert.throws(() => validateDemoVideoSubjects(unsafe), /unexpected or duplicate subject/);
+  }
+  const duplicate = statement();
+  duplicate.subject[1].name = duplicate.subject[0].name;
+  assert.throws(() => validateDemoVideoSubjects(duplicate), /unexpected or duplicate subject/);
+});
+
+test('demo provenance requires complete valid digests', () => {
+  const incomplete = statement();
+  incomplete.subject.pop();
+  assert.throws(() => validateDemoVideoSubjects(incomplete), /complete subject inventory/);
+  const malformed = statement();
+  malformed.subject[0].digest.sha256 = 'not-a-sha256';
+  assert.throws(() => validateDemoVideoSubjects(malformed), /invalid sha256/);
+});
 
 test('the getting-started guide renders both recordings without download links', () => {
   const guide = readFileSync(new URL('../../docs/getting-started.md', import.meta.url), 'utf8')

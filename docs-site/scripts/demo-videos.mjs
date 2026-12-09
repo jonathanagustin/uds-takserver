@@ -6,9 +6,48 @@ const recordings = new Map([
   ['https://github.com/user-attachments/assets/2773b517-9793-45b9-811b-147ce0671d69', 'demo-operate-and-trust.mp4'],
 ]);
 
+const videoNames = Object.freeze([
+  'demo-deploy.mp4',
+  'demo-operate-and-trust.mp4',
+  'demo-clip-deploy.mp4',
+  'demo-clip-package-ready.mp4',
+  'demo-clip-sso.mp4',
+  'demo-clip-cloudtak-user.mp4',
+  'demo-clip-atak-device.mp4',
+  'demo-clip-airgap.mp4',
+  'demo-clip-policy.mp4',
+  'demo-clip-sync.mp4',
+  'demo-clip-secure.mp4',
+  'demo-clip-upgrade.mp4',
+  'demo-clip-self-healing.mp4',
+]);
+const attestedNames = new Set([...videoNames, 'demo-manifest.json']);
+
+export function validateDemoVideoSubjects(statement) {
+  if (!statement || typeof statement !== 'object' || !Array.isArray(statement.subject)) {
+    throw new Error('Demo provenance has no subject inventory');
+  }
+  const digests = new Map();
+  for (const subject of statement.subject) {
+    const name = subject?.name;
+    const digest = subject?.digest?.sha256;
+    if (typeof name !== 'string' || !attestedNames.has(name) || digests.has(name)) {
+      throw new Error('Demo provenance has an unexpected or duplicate subject');
+    }
+    if (typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) {
+      throw new Error(`${name}: demo provenance has an invalid sha256`);
+    }
+    digests.set(name, digest);
+  }
+  if (digests.size !== attestedNames.size) {
+    throw new Error('Demo provenance does not contain the complete subject inventory');
+  }
+  return videoNames.map((name) => ({ name, sha256: digests.get(name) }));
+}
+
 export function embedDemoVideos(markdown, videos, assetBase = '/uds-takserver') {
   // A README line that is only a user-attachments URL is GitHub's inline
-  // player. Known recordings map to their verified release copies; historical
+  // player. Known recordings map to their selected release copies; historical
   // pages can still identify the recording through their next download link.
   // A line that is only a poster linking to a demo release video (a chapter
   // clip on a doc page, written as [![alt](poster)](video) so GitHub shows
