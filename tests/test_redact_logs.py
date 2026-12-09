@@ -126,6 +126,19 @@ class RedactLogsTests(unittest.TestCase):
         self.assertIn('403 Forbidden', result.stdout)
         self.assertIn('sp=r', result.stdout)
 
+    def test_bare_github_tokens_and_bearer_values_are_redacted(self):
+        # Shaped like tokens, not credentials.
+        for raw, secret in (('git clone https://x-access-token:ghs_' + 'A1b2' * 9 + '@github.com/o/r', 'A1b2A1b2'),
+                            ('token github_pat_' + 'Z9y8' * 8, 'Z9y8Z9y8'),
+                            ('Authorization: Bearer ' + 'abc123' * 6, 'abc123abc123')):
+            with self.subTest(raw=raw[:30]):
+                clean, count = redact.redact_text(raw)
+                self.assertNotIn(secret, clean)
+                self.assertGreater(count, 0)
+                self.assertEqual(redact.redact_text(clean), (clean, 0))
+        for plain in ('ghp_ prefix only', 'Bearer short', 'a ghost_story is fine'):
+            self.assertEqual(redact.redact_text(plain), (plain, 0))
+
     def test_ordinary_urls_and_non_signature_fields_remain_unchanged(self):
         for raw in ('https://example.blob.core.windows.net/a?sv=2026-02-06&sp=r',
                     'https://example.test/signature.txt?signal=ok&signature_hint=public',
