@@ -59,6 +59,14 @@ class RerunScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("rerun-failed-jobs", posted)
 
+    def test_a_long_log_with_the_conflict_near_the_start_is_still_found(self):
+        # grep -q closes the pipe at the first match; with pipefail that used to
+        # fail the pipeline for a log larger than the pipe buffer.
+        log = "failed to bind host port for 0.0.0.0:443:172.18.0.3:443/tcp\n" + ("x" * 120 + "\n") * 20000
+        result, posted = self.run_script(1, {101: log})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("rerun-failed-jobs", posted)
+
     def test_a_later_attempt_is_never_rerun(self):
         result, posted = self.run_script(2, {101: "failed to bind host port for 0.0.0.0:443"})
         self.assertEqual(result.returncode, 0, result.stderr)
