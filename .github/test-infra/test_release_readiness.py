@@ -447,6 +447,17 @@ class WiringTests(unittest.TestCase):
         step = self.workflow('release-please.yaml')['jobs']['release-please']['steps'][0]
         self.assertEqual(step['uses'].split('@')[1].split()[0], contract['actionRef'])
 
+    def test_charts_workflow_has_no_release_event_trigger(self):
+        # For `release: published` the workflow file that runs is the one at the
+        # tag's commit, with publish permissions (issue #1107). Release Please
+        # calls it from main and a backfill is a dispatch from main.
+        workflow = self.workflow('charts.yaml')
+        triggers = workflow.get(True, workflow.get('on'))
+        self.assertEqual(sorted(triggers), ['workflow_call', 'workflow_dispatch'])
+        self.assertEqual(workflow['jobs']['publish']['if'],
+                         "github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'")
+        self.assertNotIn('github.event.release', (ROOT / '.github/workflows/charts.yaml').read_text())
+
     def test_charts_before_packages_and_docs_after_verified_promotion(self):
         jobs = self.workflow('release-please.yaml')['jobs']
         self.assertEqual(jobs['publish']['needs'], ['release-please', 'charts'])
