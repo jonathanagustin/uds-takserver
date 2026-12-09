@@ -756,7 +756,10 @@ tasks:
           # takserver.uds.dev on 127.0.0.1:443 is an Istio 404.
           port=18443
           if ! curl -k -sS -o /dev/null --max-time 2 "https://127.0.0.1:${port}/" -H "Host: takserver.uds.dev"; then
-            setsid uds zarf tools kubectl port-forward -n istio-passthrough-gateway svc/passthrough-ingressgateway "${port}:443" >/tmp/tak-passthrough-pf.log 2>&1 < /dev/null &
+            # kubectl port-forward exits when the gateway resets a forwarded
+            # connection ("lost connection to pod"), which the no-certificate
+            # checks in tests/smoke.sh provoke on UDS Core 1.18. Start it again.
+            setsid bash -c 'while true; do uds zarf tools kubectl port-forward -n istio-passthrough-gateway svc/passthrough-ingressgateway "$1:443"; echo "port-forward ended; restarting"; sleep 0.5; done' _ "${port}" >>/tmp/tak-passthrough-pf.log 2>&1 < /dev/null &
           fi
           ok=""
           for _ in $(seq 1 30); do
@@ -776,7 +779,7 @@ tasks:
           rm -f /tmp/tak-std-ports
           ports="$(uds zarf tools kubectl get svc -n istio-passthrough-gateway passthrough-ingressgateway -o jsonpath='{.spec.ports[*].port}')"
           if grep -qw 8446 <<< "${ports}" && grep -qw 8089 <<< "${ports}"; then
-            setsid uds zarf tools kubectl port-forward -n istio-passthrough-gateway svc/passthrough-ingressgateway 18446:8446 18089:8089 >/tmp/tak-std-pf.log 2>&1 < /dev/null &
+            setsid bash -c 'while true; do uds zarf tools kubectl port-forward -n istio-passthrough-gateway svc/passthrough-ingressgateway 18446:8446 18089:8089; echo "port-forward ended; restarting"; sleep 0.5; done' >>/tmp/tak-std-pf.log 2>&1 < /dev/null &
             for _ in $(seq 1 30); do
               if curl -k -sS -o /dev/null --max-time 2 --resolve "takserver.uds.dev:18446:127.0.0.1" "https://takserver.uds.dev:18446/"; then
                 echo "18446 18089" > /tmp/tak-std-ports
