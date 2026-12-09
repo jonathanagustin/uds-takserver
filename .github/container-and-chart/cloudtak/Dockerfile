@@ -65,18 +65,7 @@ FROM node:26-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43dde
 COPY --from=cloudtak-src api/derived-types.d.ts /workspace/api/derived-types.d.ts
 COPY --from=cloudtak-src tasks/pmtiles/package.json tasks/pmtiles/package-lock.json /workspace/tasks/pmtiles/
 WORKDIR /workspace/tasks/pmtiles
-# @mapbox/vtquery downloads a prebuilt binary that, on arm64, was linked against
-# glibc: it fails to load on the musl base below ("__libc_single_threaded:
-# symbol not found"). Build it from source here, with the compilers in this
-# stage only, so both architectures get a musl build.
-# hadolint ignore=DL3018
-RUN apk add --no-cache python3 make g++
-# Its binding.gyp calls ../node_modules/.bin/mason-js, which npm installed at the
-# top level of the tree and not under vtquery, so link it where the build looks.
-RUN npm install --no-audit --no-fund \
- && mkdir -p node_modules/@mapbox/vtquery/node_modules/.bin \
- && ln -s /workspace/tasks/pmtiles/node_modules/.bin/mason-js node_modules/@mapbox/vtquery/node_modules/.bin/mason-js \
- && npm rebuild @mapbox/vtquery --build-from-source
+RUN npm install --no-audit --no-fund
 COPY --from=cloudtak-src tasks/pmtiles/ ./
 RUN npm run build \
  && npm prune --omit=dev \
@@ -99,13 +88,18 @@ FROM dhi.io/nginx:1-alpine3.24-dev@sha256:4977565630ae9da307e79bf6670dfec29ce1d3
 # existing volumes all use uid 101, the nginx uid of the Docker Hub image, so
 # that uid keeps a passwd entry here.
 #
+# gcompat is for the tile server: @mapbox/vtquery downloads a prebuilt arm64
+# binary linked against glibc, which does not load on musl alone
+# ("__libc_single_threaded: symbol not found"). gcompat provides glibc's
+# libc.so.6 and that symbol. Building vtquery from source was tried first and
+# failed: its build downloads a clang from Mapbox's mason that does not run here.
 # The hardened image has no /etc/alpine-release. node-gyp-build decides between
 # a package's glibc and musl prebuilds by whether that file exists, so without
 # it @datadog/pprof loads its glibc build and the API exits at startup with a
 # relocation error (arm64: ld-linux-aarch64.so.1 not found). The file is what
 # the Docker Hub Alpine images carry.
 # hadolint ignore=DL3018
-RUN apk add --no-cache bash nodejs-current openssl \
+RUN apk add --no-cache bash nodejs-current openssl gcompat \
  && addgroup -g 101 -S cloudtak \
  && adduser -u 101 -S -D -H -h /tmp -G cloudtak cloudtak \
  && if [ ! -f /etc/alpine-release ]; then printf '3.24\n' > /etc/alpine-release; fi
