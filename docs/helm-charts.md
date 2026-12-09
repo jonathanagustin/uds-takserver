@@ -41,9 +41,12 @@ attestation.
 
 ## Publish a release or backfill charts only
 
-Future Release Please releases call `charts.yaml` directly, since a release
-created with `GITHUB_TOKEN` does not trigger another release event. Ordinary
-published release events also work. Both routes validate an existing stable
+Release Please releases call `charts.yaml` directly, since a release created
+with `GITHUB_TOKEN` does not trigger another release event. A release that
+someone publishes by hand does not start it: the workflow has no `release:
+published` trigger, because for that event the workflow file that runs is the
+one at the tag's own commit, with publish permissions (issue #1107). Backfill
+such a release with the dispatch below. Both routes validate an existing stable
 `vMAJOR.MINOR.PATCH` tag, its Release Please manifest and ancestry on main.
 
 A manual dispatch on main can backfill an existing tag without rebuilding

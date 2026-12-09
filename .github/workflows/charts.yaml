@@ -3,9 +3,12 @@
 
 name: Publish Helm charts
 
+# No `release: published` trigger. For that event the workflow file that runs is
+# the one at the release tag's own commit, and this job has packages, id-token
+# and attestations write: whoever can publish a release on a tag they control
+# would control the file and those permissions. Release Please calls this from
+# main (workflow_call), and a backfill is a dispatch from main (issue #1107).
 on:
-  release:
-    types: [published]
   workflow_call:
     inputs:
       tag:
@@ -26,14 +29,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-charts-${{ inputs.tag || github.event.release.tag_name }}
+  group: publish-charts-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    if: >-
-      (github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft))
-      && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -66,7 +67,7 @@ jobs:
 
       - name: Publish and verify both immutable charts
         env:
-          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           uv run --no-project --with pyyaml==6.0.3 python -B .github/scripts/publish-charts.py \
