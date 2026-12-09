@@ -71,7 +71,11 @@ WORKDIR /workspace/tasks/pmtiles
 # stage only, so both architectures get a musl build.
 # hadolint ignore=DL3018
 RUN apk add --no-cache python3 make g++
+# Its binding.gyp calls ../node_modules/.bin/mason-js, which npm installed at the
+# top level of the tree and not under vtquery, so link it where the build looks.
 RUN npm install --no-audit --no-fund \
+ && mkdir -p node_modules/@mapbox/vtquery/node_modules/.bin \
+ && ln -s /workspace/tasks/pmtiles/node_modules/.bin/mason-js node_modules/@mapbox/vtquery/node_modules/.bin/mason-js \
  && npm rebuild @mapbox/vtquery --build-from-source
 COPY --from=cloudtak-src tasks/pmtiles/ ./
 RUN npm run build \
