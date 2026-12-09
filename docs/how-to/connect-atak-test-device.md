@@ -86,7 +86,8 @@ mock self position, not a live Global Positioning System (GPS) fix.
 **Solution:** Confirm amd64 and `/dev/kvm`, then describe the VMI and launcher
 pod. Use the package's KubeVirt configuration, which disables `ImageVolume`
 for container runtimes without Container Runtime Interface (CRI) image-volume support. See
-[Deploy](../atak-device.md#deploy) for the version-specific explanation.
+[Deploy](../atak-device.md#deploy) for the current configuration, and
+[KubeVirt 1.9.1 containerDisk](../kubevirt-containerdisk.md) for why the gates are off.
 
 ### The device connects but sees no group traffic
 
