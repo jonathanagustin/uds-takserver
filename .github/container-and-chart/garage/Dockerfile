@@ -9,7 +9,7 @@
 # database and no embedded dependency list. This build is the same shape (one
 # static musl binary on scratch, `/garage server`) but is compiled with
 # cargo-auditable, which stores the dependency tree in the binary, so Syft and
-# Grype list its crates. The source is not changed. See adr/0028.
+# Grype list its crates. The source is not changed. See adr/0029.
 ARG RUST_IMAGE=rust:1.100.1-alpine3.24@sha256:18f976945a72e7862f00f6aa3b3c96e4abb0db4316dbb098498b0eb1b936c915
 
 FROM ${RUST_IMAGE} AS build
