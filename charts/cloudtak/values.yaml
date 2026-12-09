@@ -17,7 +17,7 @@ uptime:
 
 image:
   repository: ghcr.io/jonathanagustin/uds-takserver/cloudtak
-  tag: v13.112.3 # cloudtak-version
+  tag: v14.5.1 # cloudtak-version
 
 # Logical pg_dump of the CloudTAK database into Secret cloudtak-db-dump.
 # Off unless a bundle sets backup.dump.enabled. See adr/0016-logical-db-dump.md.
