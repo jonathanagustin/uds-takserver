@@ -22,6 +22,7 @@ listed library is installed at exactly the listed version.
 | `request` > `form-data` | 2.3.3 | 2.5.6 | 2 findings, both critical or high. | `request` is gone from the tree, or the lockfile has 2.5.6 or later. |
 | `request` > `qs` | 6.5.5 | 6.16.1 | 2 findings, neither critical nor high. 6.16.1 is the version Express already uses in this tree; 6.14.1 cleared those two and has four findings of its own. | `request` is gone from the tree, or the lockfile has 6.16.1 or later for it. |
 | `tokml` > `minimist` | 0.1.0 | 0.2.4 | 2 findings, 1 critical or high. | The lockfile has 0.2.4 or later for `tokml`. |
+| `minimatch@11.0.9` | 11.0.9 | 11.0.10 | 1 low finding (GHSA-3924-r96c-gp9w, a proto key bypasses the matcher's cache-key weighting), found by the scan on #1113. Only the 11.x copy moves; the 0.3.0, 5.1.9 and 10.2.6 copies stay (see Not changed). | The lockfile has 11.0.10 or later for the 11.x copy. |
 
 Every entry stays on the major version upstream resolved.
 

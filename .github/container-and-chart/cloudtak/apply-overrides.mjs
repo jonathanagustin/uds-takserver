@@ -76,6 +76,22 @@ function expect(label, found, version) {
 }
 
 for (const [name, value] of Object.entries(overrides)) {
+  // "library@1.2.3": "1.2.4" moves only the copies that npm would have installed
+  // at 1.2.3. Other copies of the library, at other versions, stay as they are.
+  const at = name.lastIndexOf("@");
+  if (typeof value === "string" && at > 0) {
+    const [library, from] = [name.slice(0, at), name.slice(at + 1)];
+    const found = copies(`node_modules/${library}`);
+    if (found.length === 0) problems.push(`${name}: not installed, so the entry does nothing`);
+    for (const [path, entry] of found) {
+      checked += 1;
+      if (entry.version === from) problems.push(`${name}: ${path} is still ${from}`);
+    }
+    if (found.length && !found.some(([, entry]) => entry.version === value)) {
+      problems.push(`${name}: no copy is at ${value}, so the entry did nothing`);
+    }
+    continue;
+  }
   if (typeof value === "string") {
     expect(name, copies(`node_modules/${name}`), value);
     continue;
