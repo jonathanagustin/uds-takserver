@@ -101,6 +101,10 @@ PATTERNS = (
         rf"(\b(?:{NAMES})\s*=\s*){NOT_MASK}(?![\"'\\])(?!&quot;)(?!&apos;)[^\s<&'\"\\]+",
         re.IGNORECASE,
     ),
+    # Bare GitHub tokens (ghp_, gho_, ghu_, ghs_, ghr_, github_pat_) and
+    # Authorization bearer values need no field name next to them.
+    re.compile(r"(\b(?:gh[pousr]_|github_pat_))" + NOT_MASK + r"[A-Za-z0-9_]{20,}"),
+    re.compile(r"(\bBearer\s+)" + NOT_MASK + r"[A-Za-z0-9._~+/=-]{16,}", re.IGNORECASE),
     # -Djavax.net.ssl.keyStorePassword=value and similar JVM system properties.
     re.compile(
         r"(-D[\w.]*?(?:password|passwd|secret|keystorepass|truststorepass)=)"
