@@ -28,13 +28,15 @@ const read = (name) => JSON.parse(readFileSync(join(api, name), "utf8"));
 
 if (mode === "apply") {
   const manifest = read("package.json");
-  if (manifest.overrides) {
-    // Upstream has none today. If it adds some, merging them is a decision
-    // for a person, not for this script.
-    console.error("CloudTAK's package.json now has its own overrides; review dependency-overrides.json against them");
+  const upstream = manifest.overrides ?? {};
+  const overlap = Object.keys(overrides).filter((name) =>
+    Object.keys(upstream).some((selector) => selector === name || selector.startsWith(`${name}@`)),
+  );
+  if (overlap.length) {
+    console.error(`CloudTAK already overrides ${overlap.join(", ")}; reconcile the upstream constraints before building`);
     process.exit(1);
   }
-  manifest.overrides = overrides;
+  manifest.overrides = { ...upstream, ...overrides };
   writeFileSync(join(api, "package.json"), `${JSON.stringify(manifest, null, 4)}\n`);
 
   // npm leaves a parent's own copy in place, marked invalid, when the shared

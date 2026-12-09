@@ -12,7 +12,7 @@
 	path = upstream/cloudtak
 	url = https://github.com/dfpc-coe/CloudTAK
 	shallow = true
-	branch = v13.112.3
+	branch = v14.5.1
 [submodule "upstream/takx"]
 	shallow = true
 	path = upstream/takx

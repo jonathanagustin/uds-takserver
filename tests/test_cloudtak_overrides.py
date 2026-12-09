@@ -142,13 +142,21 @@ class VerifyTests(unittest.TestCase):
             )
             self.assertEqual(verify.returncode, 0, verify.stderr)
 
-    def test_apply_writes_overrides_and_refuses_to_replace_upstreams(self):
+    def test_apply_preserves_disjoint_upstream_overrides(self):
         result, manifest = self.run_script("apply", {}, {"a": "1.2.3"})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(manifest["overrides"], {"a": "1.2.3"})
-        result, manifest = self.run_script("apply", {}, {"a": "1.2.3"}, {"name": "api", "overrides": {"x": "1"}})
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(manifest["overrides"], {"x": "1"})
+        result, manifest = self.run_script("apply", {}, {"a": "1.2.3"}, {"name": "api", "overrides": {"openapi-typescript": {"typescript": "$typescript"}}})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(manifest["overrides"], {"openapi-typescript": {"typescript": "$typescript"}, "a": "1.2.3"})
+
+    def test_apply_rejects_overlapping_upstream_overrides(self):
+        for selector in ("a", "a@^1"):
+            with self.subTest(selector=selector):
+                upstream = {selector: "1.3.0"}
+                result, manifest = self.run_script("apply", {}, {"a": "1.2.3"}, {"name": "api", "overrides": upstream})
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(manifest["overrides"], upstream)
 
 
 if __name__ == "__main__":
