@@ -68,7 +68,7 @@ admin_cert="${TAK_CLIENT_CERT:-${cert_dir}/admin.pem}"
 admin_key="${TAK_CLIENT_KEY:-${cert_dir}/admin.key}"
 admin_pass="$("${script_dir}/keystore-pass.sh")"
 
-code="$(curl -k -sS --max-time 40 -o "${work}/outgoing.json" -w '%{http_code}' \
+code="$(curl -k -sS --max-time 40 --retry 5 --retry-connrefused --retry-delay 1 -o "${work}/outgoing.json" -w '%{http_code}' \
   --cert "${admin_cert}" --key "${admin_key}" --pass "${admin_pass}" \
   "${api8443}Marti/api/outgoingconnections" 2>/dev/null || echo 000)"
 if [[ "${code}" != 200 ]]; then
