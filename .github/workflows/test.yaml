@@ -800,6 +800,20 @@ jobs:
       # debug-output has events but no container logs. A CloudTAK container
       # that restarts during the chart install shows up here.
 
+      # The gateway tests reach the cluster through kubectl port-forward
+      # (tasks/test.yaml, "gateway"). "Connection refused" on 127.0.0.1:18443
+      # in a test log means that process ended; its own log says why.
+      - name: Gateway port-forward logs
+        if: failure() && steps.runner-wedge.outputs.network-stalled != 'true'
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          for pf in /tmp/tak-passthrough-pf.log /tmp/tak-std-pf.log; do
+            echo "== ${pf}"
+            .github/scripts/redact-then-filter.sh --tail 40 < "${pf}" 2>/dev/null || echo "no log"
+          done
+          pgrep -af 'kubectl.*port-forward' || echo "no port-forward process"
+
       - name: CloudTAK pod details
         if: failure() && steps.runner-wedge.outputs.network-stalled != 'true'
         timeout-minutes: 3
