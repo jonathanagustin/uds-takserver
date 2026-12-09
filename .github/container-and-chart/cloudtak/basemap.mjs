@@ -195,6 +195,11 @@ export function serverConf(s, dir) {
                 auth_request /_uds_basemap_auth;
                 limit_req zone=uds_basemap_rate burst=${s.burst} nodelay;
                 limit_req_status 429;
+                # A refused request is written to the error log with its full
+                # request line, query argument (the session bearer) included, at
+                # this level. Notice is below the error_log threshold, so it is
+                # not written.
+                limit_req_log_level notice;
 
                 resolver ${resolvers()} valid=300s ipv6=off;
                 resolver_timeout 5s;
