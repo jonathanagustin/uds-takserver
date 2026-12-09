@@ -24,6 +24,7 @@ tasks:
       - task: quic
       - task: cloudtak
       - task: cloudtak-file-store
+      - task: cloudtak-tiles
       - task: ui
       - task: flows
       - task: zero-trust
@@ -462,6 +463,11 @@ tasks:
     description: CloudTAK stores, reads and deletes an object in its file store, when the store is deployed
     actions:
       - cmd: ./tests/cloudtak-file-store.sh
+
+  - name: cloudtak-tiles
+    description: CloudTAK's tile server is up, reaches the CloudTAK API, and answers on its gateway host, when it is deployed
+    actions:
+      - cmd: ./tests/cloudtak-tiles.sh
 
   - name: cloudtak
     description: CloudTAK pods are healthy, its rules are explicit, sign-in goes to Keycloak, and it has a live TAK connection

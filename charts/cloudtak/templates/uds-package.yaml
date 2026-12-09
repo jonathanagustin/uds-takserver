@@ -87,6 +87,16 @@ spec:
             paths:
               - /login
         {{- end }}
+      {{- if eq (include "cloudtak.tiles.enabled" .) "true" }}
+      # Tile server for uploaded basemaps. The browser reaches it on its own host.
+      - description: cloudtak-tiles
+        service: cloudtak-tiles
+        selector:
+          app: cloudtak-tiles
+        gateway: tenant
+        host: {{ .Values.tiles.host | quote }}
+        port: 5002
+      {{- end }}
     allow:
       - direction: Egress
         selector:
@@ -185,6 +195,43 @@ spec:
         port: {{ include "cloudtak.fileStore.port" . }}
         {{- end }}
         description: "Egress from cloudtak to its external file store"
+      {{- end }}
+
+      {{- if eq (include "cloudtak.tiles.enabled" .) "true" }}
+      # The tile server asks the CloudTAK API for a basemap's definition and
+      # reads the basemap files from the in-cluster file store.
+      - direction: Egress
+        selector:
+          app: cloudtak-tiles
+        remoteSelector:
+          app: cloudtak
+        port: 5000
+        description: "Egress 5000 from the tile server to the CloudTAK API"
+      - direction: Ingress
+        selector:
+          app: cloudtak
+        remoteSelector:
+          app: cloudtak-tiles
+        remoteServiceAccount: cloudtak-tiles
+        port: 5000
+        description: "Ingress 5000 to CloudTAK from the tile server"
+      {{- if eq (include "cloudtak.fileStore.garage" .) "true" }}
+      - direction: Egress
+        selector:
+          app: cloudtak-tiles
+        remoteSelector:
+          app: cloudtak-garage
+        port: 3900
+        description: "Egress 3900 from the tile server to its file store"
+      - direction: Ingress
+        selector:
+          app: cloudtak-garage
+        remoteSelector:
+          app: cloudtak-tiles
+        remoteServiceAccount: cloudtak-tiles
+        port: 3900
+        description: "Ingress 3900 to the file store from the tile server"
+      {{- end }}
       {{- end }}
 
       {{- if .Values.backup.dump.enabled }}

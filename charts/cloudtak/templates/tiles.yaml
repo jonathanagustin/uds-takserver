@@ -1,0 +1,100 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+{{- if eq (include "cloudtak.tiles.enabled" .) "true" }}
+# The tile server for uploaded basemaps (tasks/pmtiles in CloudTAK), run from
+# the cloudtak image. The browser calls it directly with a token the API issued
+# and it asks the API for the basemap's definition, so it has its own identity.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudtak-tiles
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudtak-tiles
+spec:
+  selector:
+    app: cloudtak-tiles
+  ports:
+    - name: http
+      port: 5002
+      targetPort: 5002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudtak-tiles
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudtak-tiles
+  template:
+    metadata:
+      labels:
+        app: cloudtak-tiles
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum | trunc 16 | quote }}
+    spec:
+      serviceAccountName: cloudtak-tiles
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tiles
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: ["node", "dist/index.js"]
+          workingDir: /home/etl/pmtiles
+          ports:
+            - containerPort: 5002
+              name: http
+          env:
+            # The API inside the cluster, for the basemap's definition. The
+            # browser-facing address is PMTILES_URL.
+            - name: API_URL
+              value: "http://cloudtak:5000"
+            - name: PMTILES_URL
+              value: {{ include "cloudtak.tiles.url" . | quote }}
+            - name: SigningSecret
+              valueFrom:
+                secretKeyRef:
+                  name: cloudtak
+                  key: SIGNING_SECRET
+            {{- include "cloudtak.fileStore.env" . | nindent 12 }}
+            # Upstream `npm run prod` asks for a 6 GiB heap.
+            - name: NODE_OPTIONS
+              value: "--max-old-space-size=640"
+          readinessProbe:
+            tcpSocket:
+              port: 5002
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            tcpSocket:
+              port: 5002
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket:
+              port: 5002
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.tiles.resources | nindent 12 }}
+          securityContext:
+            {{- include "cloudtak.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}
