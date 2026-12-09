@@ -137,6 +137,14 @@ The ATAK e2e run reuses anything whose inputs have not changed, so a typical run
 
 A Renovate bump of `slim_core_version` runs the mirror workflow on its pull request. The workflow copies the new version and prints the digest line to add to `slim_core_digests`. Until that line is added, the script pulls the new version by tag and warns.
 
+### Who can publish a keyed image
+
+A pull request from a branch of this repository can push keyed image tags and keyed Zarf packages to GHCR, and sign them with the pull request run's identity. Pull requests from forks cannot: every publishing step is conditioned on `github.event.pull_request.head.repo.full_name == github.repository`. Plain tags and release tags are published only from `main` or a release.
+
+A later run on `main` that finds a keyed tag for its inputs reuses it. It checks that the tag exists and that its digest and configuration match what it expects, but it does not check which run pushed it. The first push to a key wins and tags are not rewritten. So keyed images are trusted at the level of write access to this repository: someone who can push a branch here can pre-seed a key with other content.
+
+This is accepted on purpose, because the alternatives cost more than the risk. An attestation from a pull request run carries a pull request ref, so it cannot tell a legitimate build from a malicious one (the workflow file that signed is the branch's own), and requiring a `main` signature would rebuild every image after every squash merge. What does protect a release: `release.yaml` verifies the published package against `release.yaml` at a release tag or `main` (`--certificate-identity-regexp`), so a signature from a pull request run does not pass it. This repository has one owner, and a token that can push a branch can already push to `main`. Revisit this if the repository gets other writers. The options that were considered are in [issue #1118](https://github.com/jonathanagustin/uds-takserver/issues/1118): rebuild what `main` promotes, or push pull request images under a separate prefix.
+
 To force a rebuild of every keyed image, change `KEY_SALT` in `device-images.sh`.
 
 ## Scheduled and opt-in gates
