@@ -31,7 +31,7 @@ Upstream CloudTAK's compose file also runs a tile server, an events worker, a me
 
 ## Image
 
-The image is built from the `upstream/cloudtak` git submodule, pinned to tag `v13.112.3` (`745d8a9bcfebde48d7a97cc4e77aa0f4d827508a`), and published as `ghcr.io/jonathanagustin/uds-takserver/cloudtak:v13.112.3`. No upstream image is used.
+The image is built from the `upstream/cloudtak` git submodule, pinned to tag `v14.5.1` (`57979ceca40db26668a19bb7721ff0dc55c999ab`), and published as `ghcr.io/jonathanagustin/uds-takserver/cloudtak:v14.5.1`. No upstream image is used.
 
 [`.github/container-and-chart/cloudtak/`](../.github/container-and-chart/cloudtak/) holds the build:
 
@@ -44,14 +44,14 @@ The image is built from the `upstream/cloudtak` git submodule, pinned to tag `v1
 
 `build.sh` refuses to build if the submodule is not at the pinned commit. The image is published for `linux/amd64` and `linux/arm64`, the same way as the TAK images (see [Building the images](building.md)). Each architecture builds on a native runner, without QEMU emulation, and the tags are keyed by the build inputs:
 
-- The inputs are the submodule commit plus the git tree of this directory, recorded in the `dev.uds-takserver.inputs` label. `<key>` is the first 12 hex digits of their SHA-256 (`build.sh --tag` prints `v13.112.3-<key>`).
-- The Test workflow's `cloudtak-image` jobs run `ARCH=<arch> build.sh --if-changed` on a native runner for each architecture (`ubuntu-24.04` and `ubuntu-24.04-arm`). Each job pushes `v13.112.3-<key>-<arch>`, and only when no image with those inputs exists yet.
-- `cloudtak-index` then runs `build.sh --merge`. It writes `v13.112.3-<key>` as an index of the two tags with `docker buildx imagetools create`, and writes nothing unless both tags carry this commit's inputs.
-- Before continuous integration (CI) creates a package, `.github/scripts/pin-image-tags.sh` points `zarf.yaml` and the chart values at `v13.112.3-<key>` in the job's checkout. A keyed tag only ever holds one set of inputs, so a pull request tests its own CloudTAK image even when another branch builds a different one at the same time. The PostGIS image works the same way (`18-3.6-<key>`).
-- `v13.112.3` and `v13.112.3-<arch>`, the tags in the committed files and in released packages, are written only from `main`. `build.sh --wait`, used by the Scan and Package workflows, waits for the keyed index.
+- The inputs are the submodule commit plus the git tree of this directory, recorded in the `dev.uds-takserver.inputs` label. `<key>` is the first 12 hex digits of their SHA-256 (`build.sh --tag` prints `v14.5.1-<key>`).
+- The Test workflow's `cloudtak-image` jobs run `ARCH=<arch> build.sh --if-changed` on a native runner for each architecture (`ubuntu-24.04` and `ubuntu-24.04-arm`). Each job pushes `v14.5.1-<key>-<arch>`, and only when no image with those inputs exists yet.
+- `cloudtak-index` then runs `build.sh --merge`. It writes `v14.5.1-<key>` as an index of the two tags with `docker buildx imagetools create`, and writes nothing unless both tags carry this commit's inputs.
+- Before continuous integration (CI) creates a package, `.github/scripts/pin-image-tags.sh` points `zarf.yaml` and the chart values at `v14.5.1-<key>` in the job's checkout. A keyed tag only ever holds one set of inputs, so a pull request tests its own CloudTAK image even when another branch builds a different one at the same time. The PostGIS image works the same way (`18-3.6-<key>`).
+- `v14.5.1` and `v14.5.1-<arch>`, the tags in the committed files and in released packages, are written only from `main`. `build.sh --wait`, used by the Scan and Package workflows, waits for the keyed index.
 - `.github/workflows/cloudtak-image.yaml` does the same on `main`.
 
-A local `build.sh` builds the host architecture and loads it as `v13.112.3`.
+A local `build.sh` builds the host architecture and loads it as `v14.5.1`.
 
 Renovate's `git-submodules` manager follows CloudTAK release tags. The tag strings marked `# cloudtak-version` in `zarf.yaml`, `charts/cloudtak/`, and `docker-bake.hcl` move in the same pull request.
 
@@ -105,7 +105,7 @@ variables:
 
 ### What CloudTAK does and does not provide
 
-CloudTAK 13.112.3 has `oidc::enabled`, `oidc::enforced`, `oidc::name`, and `oidc::discovery` settings, and its login page links a "Sign in with ..." button to `/api/login/oidc`. Its API has no route there (upstream issue [#661](https://github.com/dfpc-coe/CloudTAK/issues/661)). The chart sets those settings with `CLOUDTAK_Config_*` variables, which CloudTAK writes to its settings table on start:
+CloudTAK 14.5.1 has `oidc::enabled`, `oidc::enforced`, `oidc::name`, and `oidc::discovery` settings, and its login page links a "Sign in with ..." button to `/api/login/oidc`. Its API has no route there (upstream issue [#661](https://github.com/dfpc-coe/CloudTAK/issues/661)). The chart sets those settings with `CLOUDTAK_Config_*` variables, which CloudTAK writes to its settings table on start:
 
 | Setting | Value | Effect |
 | --- | --- | --- |
@@ -267,7 +267,7 @@ The namespace has no waypoint of its own: it is ambient and Authservice is not e
 New users get OpenStreetMap as their default basemap. CloudTAK fetches the basemap's tiles through nginx in its own container, which proxies and caches them from the tile host.
 
 - The browser asks for `https://map.<domain>/uds-basemap/tiles/{z}/{x}/{y}?token=<session>`. nginx checks the token with CloudTAK, so only signed-in users get tiles. The tokenized tile and authentication locations do not write access logs, and the container's other access logs record the path without query arguments. Zoom levels outside `minzoom`..`maxzoom` get 404, and a session that asks for more than 20 tiles a second after a burst of 200 gets 429.
-- nginx sends the tile host only Host, Accept, the browser's Referer, and a User-Agent such as `CloudTAK/13.112.3 (uds-takserver; +https://github.com/jonathanagustin/uds-takserver; contact: <basemap.contact>)`. It verifies the host's TLS certificate.
+- nginx sends the tile host only Host, Accept, the browser's Referer, and a User-Agent such as `CloudTAK/14.5.1 (uds-takserver; +https://github.com/jonathanagustin/uds-takserver; contact: <basemap.contact>)`. It verifies the host's TLS certificate.
 - Tiles are cached in the pod's `/tmp` (`cacheSize`, default 256m), for as long as the tile host's cache headers allow, or 7 days when it sends none. Responses carry `X-Cache-Status`.
 - The bootstrap container creates the server basemap record "OpenStreetMap" with the attribution "© OpenStreetMap contributors", and sets it as CloudTAK's default basemap (`map::basemap`). It updates the record when the settings change. Users who signed in before keep their basemap and can choose this one in the basemap menu.
 - The Package allows egress to the tile host on its port only, from the `cloudtak` service account (see [Network rules](#network-rules)).
@@ -293,7 +293,7 @@ Settings, under `basemap` in `charts/cloudtak/values.yaml` (set them with UDS bu
 
 Air-gapped installs: set `basemap.enabled: false`, or point `basemap.url` at a tile server in the network. A server outside the cluster gets a `remoteHost` rule for its host. For one inside the cluster, use its Service's full name in `url` and set `egress`. A server with a private CA needs that CA in the image's bundle (`/etc/ssl/certs/ca-certificates.crt`), or plain http.
 
-CloudTAK's own tile route for this record (`/api/basemap/:id/tiles/:z/:x/:y`) refuses the private address the tile host resolves to in the mesh. The web map does not use it for this basemap, but server-side tile features do. Uploaded basemaps and fully offline PMTiles need both object storage and CloudTAK's tile service. The tile service is outside this component. See [File storage](#file-storage) for the optional store.
+CloudTAK 14 no longer serves basemap tiles from its API (upstream removed `GET /api/basemap/:id/tiles` and the tile routes under it). They come from a separate PMTiles tile server, whose address CloudTAK reads from `PMTILES_URL` and defaults to `http://localhost:5001` when it is unset. This chart sets no `PMTILES_URL` and deploys no tile server, so nothing answers there. The default OpenStreetMap basemap above is not affected: the browser fetches its tiles through the nginx route, and the install test checks that. Features that depend on CloudTAK's own tile server are not provided by this component: uploaded basemaps, fully offline PMTiles, and anything server-side that asks the tile server for tiles. Uploaded basemaps also need object storage; see [File storage](#file-storage) for the optional store.
 
 ## File storage
 
@@ -352,6 +352,15 @@ The install test deploys the store through the test bundle.
 inside the CloudTAK container, which checks the Secret, the Service, and the
 network rule between the two pods. It does not exercise a CloudTAK feature
 through the browser.
+
+## Upgrading from CloudTAK 13
+
+This package moved from CloudTAK v13.112.3 (release 1.10.0 and earlier) to v14.5.1. What changed for this chart:
+
+- **No object-store migration.** Upstream's v14 notes say a MinIO store must be migrated to Garage first. No released version of this chart deployed MinIO, and 1.9.0 had no file store at all, so there is nothing to migrate. The optional Garage store is described in [File storage](#file-storage).
+- **Basemap tiles.** The API's tile routes are gone and tiles now come from a separate PMTiles server, which this chart does not deploy (see [Basemap](#basemap)). The default OpenStreetMap basemap keeps working because it is served by the chart's nginx route.
+- **ETLs.** Upstream requires ETLs to be on ETL-Base v11 or later. This chart runs no ETLs, so this applies only to ETLs you run yourself against CloudTAK.
+- **What is checked.** The install and retained-state upgrade tests passed on amd64 and arm64 from the released v1.10.0 package to this version, with default settings, and `tests/cloudtak.spec.ts` fetches basemap tiles through the nginx route. Not checked: a basemap an operator added by hand before the upgrade, and any ETL.
 
 ## Tests
 
