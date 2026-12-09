@@ -102,6 +102,22 @@ fileStore:
     # Fields of a UDS Package allow entry, as for basemap.egress.
     egress: {}
 
+# CloudTAK's tile server, which serves uploaded basemaps. Off by default. It
+# needs the file store (fileStore.enabled) because it reads the basemap files
+# from there. The browser fetches tiles from it directly, so it gets its own
+# host on the tenant gateway: https://<tiles.host>.<domain>. It runs from the
+# cloudtak image. See docs/cloudtak.md#uploaded-basemaps.
+tiles:
+  enabled: false
+  host: tiles
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
 # Extra Package CR network.allow entries, appended after the rules above.
 # Each entry needs a unique description. See docs/cloudtak.md#network-rules.
 additionalNetworkAllow: []

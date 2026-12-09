@@ -143,3 +143,16 @@ http://cloudtak-garage:3900
       key: {{ ternary "secretAccessKey" "FILE_STORE_SECRET_ACCESS_KEY" (eq (include "cloudtak.fileStore.external" .) "true") }}
 {{- end }}
 {{- end }}
+
+{{- define "cloudtak.tiles.url" -}}
+https://{{ .Values.tiles.host }}.{{ .Values.domain }}
+{{- end }}
+
+{{- define "cloudtak.tiles.enabled" -}}
+{{- if eq (toString .Values.tiles.enabled) "true" -}}
+{{- if ne (include "cloudtak.fileStore.enabled" .) "true" }}{{ fail "tiles.enabled needs fileStore.enabled: the tile server reads basemap files from the file store" }}{{ end -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end }}

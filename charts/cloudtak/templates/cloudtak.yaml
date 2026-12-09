@@ -103,6 +103,11 @@ spec:
                   name: cloudtak
                   key: SIGNING_SECRET
             {{- include "cloudtak.fileStore.env" . | nindent 12 }}
+            {{- if eq (include "cloudtak.tiles.enabled" .) "true" }}
+            # Basemap tile URLs the API hands to the browser point at the tile server.
+            - name: PMTILES_URL
+              value: {{ include "cloudtak.tiles.url" . | quote }}
+            {{- end }}
             # Upstream `npm run prod` asks for a 6 GiB heap.
             - name: NODE_OPTIONS
               value: "--max-old-space-size=640"
