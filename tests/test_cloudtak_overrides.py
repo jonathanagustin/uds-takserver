@@ -112,6 +112,27 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("not installed", result.stderr)
 
+    def test_version_selector_moves_only_that_copy(self):
+        lock = {
+            "node_modules/m": {"version": "11.0.10"},
+            "node_modules/x/node_modules/m": {"version": "10.2.6"},
+            "node_modules/y/node_modules/m": {"version": "5.1.9"},
+        }
+        result, _ = self.run_script("verify", lock, {"m@11.0.9": "11.0.10"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_version_selector_fails_while_the_old_copy_remains(self):
+        lock = {"node_modules/m": {"version": "11.0.9"}, "node_modules/x/node_modules/m": {"version": "11.0.10"}}
+        result, _ = self.run_script("verify", lock, {"m@11.0.9": "11.0.10"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("m@11.0.9: node_modules/m is still 11.0.9", result.stderr)
+
+    def test_version_selector_fails_when_nothing_reached_the_new_version(self):
+        lock = {"node_modules/m": {"version": "10.2.6"}}
+        result, _ = self.run_script("verify", lock, {"m@11.0.9": "11.0.10"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no copy is at 11.0.10", result.stderr)
+
     def test_apply_drops_a_parents_own_copy_when_the_shared_one_is_the_target(self):
         # npm keeps request's own qs, marked invalid, when the shared qs is
         # already the version asked for. apply removes that one entry.
