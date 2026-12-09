@@ -1,0 +1,48 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Rerun runner port conflict
+
+# Some GitHub-hosted runners already have a listener on host port 443
+# (outbound-proxy on 127.0.0.2), and then k3d cannot bind the port its cluster
+# needs (issue #928). The job fails in seconds and a rerun lands on another
+# runner. This reruns the failed jobs of a finished run once when a failed job's
+# log shows that exact error. It does not check out or run the pull request's
+# code, reads no secret, and does nothing on a rerun (attempt 2 and later).
+on:
+  workflow_run:
+    workflows: ["Test", "Full Core", "ATAK e2e"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rerun-runner-port-conflict-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      # Rerun the failed jobs, and read their logs.
+      actions: write
+      contents: read
+    steps:
+      # The default branch, where this workflow itself comes from. Never the
+      # head of the run that is being examined.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Rerun when the runner had port 443 taken
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: ./.github/scripts/rerun-runner-port-conflict.sh
