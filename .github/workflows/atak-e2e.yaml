@@ -393,6 +393,13 @@ jobs:
         if: failure()
         run: |
           uds zarf tools kubectl get pods -A -o wide || true
+          # The gateway tests reach the cluster through kubectl port-forward. A
+          # refused connection in the log means the forward ended, not the gateway.
+          for pf in /tmp/tak-passthrough-pf.log /tmp/tak-std-pf.log; do
+            echo "== ${pf}"
+            .github/scripts/redact-then-filter.sh --tail 40 < "${pf}" 2>/dev/null || echo "no log"
+          done
+          pgrep -af 'kubectl.*port-forward' || echo "no port-forward process"
           uds zarf tools kubectl get vm,vmi -n atak -o yaml || true
           uds zarf tools kubectl get events -n atak --sort-by=.lastTimestamp || true
           uds zarf tools kubectl get events -n kubevirt --sort-by=.lastTimestamp || true
