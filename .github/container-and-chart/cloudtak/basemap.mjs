@@ -188,6 +188,9 @@ export function serverConf(s, dir) {
             }
 
             location ~ "^${TILE_PATH}/(?<uds_z>${zooms})/(?<uds_x>[0-9]{1,8})/(?<uds_y>[0-9]{1,8})$" {
+                # The session bearer is supplied as a query argument. Never
+                # send this request target to the container access log.
+                access_log off;
                 limit_except GET { deny all; }
                 auth_request /_uds_basemap_auth;
                 limit_req zone=uds_basemap_rate burst=${s.burst} nodelay;
@@ -230,6 +233,7 @@ ${tls}
 
         location = /_uds_basemap_auth {
             internal;
+            access_log off;
             proxy_pass http://127.0.0.1:5001/api/profile/video?limit=1;
             proxy_pass_request_body off;
             proxy_pass_request_headers off;
