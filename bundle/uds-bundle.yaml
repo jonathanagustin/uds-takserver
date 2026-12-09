@@ -180,6 +180,9 @@ packages:
             # stays off.
             - path: fileStore.enabled
               value: true
+            # And the tile server, for tests/cloudtak-tiles.sh. Also off by default.
+            - path: tiles.enabled
+              value: true
           variables:
             - name: CLOUDTAK_BASEMAP_ENABLED
               description: Enable the external basemap; false for the airgap test

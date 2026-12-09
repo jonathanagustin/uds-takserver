@@ -293,7 +293,32 @@ Settings, under `basemap` in `charts/cloudtak/values.yaml` (set them with UDS bu
 
 Air-gapped installs: set `basemap.enabled: false`, or point `basemap.url` at a tile server in the network. A server outside the cluster gets a `remoteHost` rule for its host. For one inside the cluster, use its Service's full name in `url` and set `egress`. A server with a private CA needs that CA in the image's bundle (`/etc/ssl/certs/ca-certificates.crt`), or plain http.
 
-CloudTAK 14 no longer serves basemap tiles from its API (upstream removed `GET /api/basemap/:id/tiles` and the tile routes under it). They come from a separate PMTiles tile server, whose address CloudTAK reads from `PMTILES_URL` and defaults to `http://localhost:5001` when it is unset. This chart sets no `PMTILES_URL` and deploys no tile server, so nothing answers there. The default OpenStreetMap basemap above is not affected: the browser fetches its tiles through the nginx route, and the install test checks that. Features that depend on CloudTAK's own tile server are not provided by this component: uploaded basemaps, fully offline PMTiles, and anything server-side that asks the tile server for tiles. Uploaded basemaps also need object storage; see [File storage](#file-storage) for the optional store.
+CloudTAK 14 no longer serves basemap tiles from its API (upstream removed `GET /api/basemap/:id/tiles` and the tile routes under it). They come from a separate PMTiles tile server, whose address CloudTAK reads from `PMTILES_URL` (it defaults to `http://localhost:5001` when unset). The default OpenStreetMap basemap above is not affected: the browser fetches its tiles through the nginx route, and the install test checks that. Uploaded basemaps, fully offline PMTiles, and anything else that asks the tile server for tiles need the tile server, which is off by default: see [Uploaded basemaps](#uploaded-basemaps).
+
+## Uploaded basemaps
+
+CloudTAK serves uploaded basemaps from its tile server (`tasks/pmtiles` in the CloudTAK repository). The `cloudtak` image carries it, built from the same source as CloudTAK, and the chart can run it as a second Deployment, `cloudtak-tiles`. It is off by default and needs the [file store](#file-storage), because it reads the basemap files from there.
+
+```yaml title="uds-bundle.yaml"
+overrides:
+  cloudtak:
+    uds-cloudtak:
+      values:
+        - path: fileStore.enabled
+          value: true
+        - path: tiles.enabled
+          value: true
+```
+
+The browser fetches tiles from the tile server directly, with a token CloudTAK issued, so the server has its own host on the tenant gateway: `https://tiles.<domain>` (value `tiles.host`). CloudTAK is told that address through `PMTILES_URL`. The tile server asks the CloudTAK API (`http://cloudtak:5000`) for each basemap's definition.
+
+| Value | Default | Meaning |
+| --- | --- | --- |
+| `tiles.enabled` | `false` | Deploy the tile server. Needs `fileStore.enabled` |
+| `tiles.host` | `tiles` | Host on the tenant gateway, `<host>.<domain>` |
+| `tiles.resources` | 50m and 192Mi requested, 500m and 768Mi limit | Resources of the tile server pod |
+
+The Package adds one `expose` entry and four rules: tile server to the CloudTAK API on 5000 (and the matching ingress), and tile server to the file store on 3900 (and the matching ingress) with the in-cluster Garage. `tests/cloudtak-tiles.sh` checks the pod, its path to the API and its gateway host. It does not fetch a tile, because that needs an uploaded basemap; that check has not been run.
 
 ## File storage
 
