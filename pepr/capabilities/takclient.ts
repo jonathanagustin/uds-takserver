@@ -434,14 +434,24 @@ function issuedValidity(secret: SecretDoc & { metadata?: { annotations?: Record<
 // Reissue legacy certificates once, missing or mismatched Secrets, changed
 // callsigns, and certificates in the last third of the lifetime TAK issued.
 export function needsIssue(client: TakClientDoc, secret: SecretDoc & { metadata?: { annotations?: Record<string, string> } } | undefined, now: Date): boolean {
+  return issueReason(client, secret, now) !== undefined;
+}
+
+// Why a certificate must be issued again, or undefined when it must not. The
+// text names the condition only, never a value, so it is safe to log (issue
+// #939: a restart reissued every client and the log did not say which check).
+export function issueReason(client: TakClientDoc, secret: SecretDoc & { metadata?: { annotations?: Record<string, string> } } | undefined, now: Date): string | undefined {
   const annotations = secret?.metadata?.annotations ?? {};
   const serial = client.metadata?.annotations?.[SERIAL];
-  if (!secret || !serial || annotations[SERIAL] !== serial || annotations[CALLSIGN] !== client.spec?.callsign || annotations[ISSUER] !== "tak") {
-    return true;
-  }
+  if (!secret) return "the device Secret is missing";
+  if (!serial) return "the TakClient has no serial annotation";
+  if (annotations[SERIAL] !== serial) return "the serial on the Secret differs from the one on the TakClient";
+  if (annotations[CALLSIGN] !== client.spec?.callsign) return "the callsign on the Secret differs from the spec";
+  if (annotations[ISSUER] !== "tak") return "the certificate was not issued by TAK";
   const window = issuedValidity(secret);
-  if (!window) return true;
-  return window.notAfter - now.getTime() < (window.notAfter - window.notBefore) / 3;
+  if (!window) return "the certificate validity cannot be read";
+  if (window.notAfter - now.getTime() < (window.notAfter - window.notBefore) / 3) return "the certificate is in the last third of its lifetime";
+  return undefined;
 }
 
 export function streamHost(domain: string): string {
@@ -540,8 +550,10 @@ async function reconcileCurrent(client: TakClientDoc, deps: Deps): Promise<boole
   // Losing private state forces revoke/reissue with a new file-user password.
   const priorPassword = await readCredential(cluster, name);
   try {
-    const issue = needsIssue(client, current, now) || !priorPassword;
+    const reason = issueReason(client, current, now) ?? (priorPassword ? undefined : "the private enrollment state is missing");
+    const issue = reason !== undefined;
     if (issue) {
+      deps.log(`TakClient ${name}: issuing a certificate because ${reason}`);
       await setReady(deps, client, "False", "Issuing", "Issuing the client certificate and updating its Secret");
     }
     const userPassword = priorPassword ?? await rememberCredential(cluster, name);
@@ -657,11 +669,14 @@ export async function registerAll(deps: Deps): Promise<void> {
         const secret = await deps.cluster.getSecret(CLIENT_NAMESPACE, secretName(client));
         const password = await readCredential(deps.cluster, secretName(client));
         if (!password) {
+          deps.log(`TakClient ${client.metadata?.name}: reissue required after the restart because the private enrollment state is missing`);
           await setReady(deps, client, "False", "EnrollmentStateMissing", "Private enrollment state is missing; reissue required");
           await deps.cluster.annotateTakClient(CLIENT_NAMESPACE, secretName(client), { [RECONCILE_RETRY]: deps.now().toISOString() });
           return;
         }
-        if (needsIssue(client, secret, deps.now())) {
+        const reason = issueReason(client, secret, deps.now());
+        if (reason) {
+          deps.log(`TakClient ${client.metadata?.name}: reissue required after the restart because ${reason}`);
           await setReady(deps, client, "False", "MigrationRequired", "The client certificate must be reissued by TAK");
           await deps.cluster.annotateTakClient(CLIENT_NAMESPACE, secretName(client), { [RECONCILE_RETRY]: deps.now().toISOString() });
           return;
