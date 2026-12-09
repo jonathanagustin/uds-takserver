@@ -33,7 +33,11 @@ if [[ "${#failed[@]}" -eq 0 ]]; then
 fi
 
 for job in "${failed[@]}"; do
-  if gh api "repos/${repo}/actions/jobs/${job}/logs" 2>/dev/null | grep -qF -- "${signature}"; then
+  # Read the whole log first. `grep -q` stops at the first match, which under
+  # pipefail turns the closed pipe into a failure of the pipeline (the first
+  # live run missed a conflict that way: the line was in the log).
+  log="$(gh api "repos/${repo}/actions/jobs/${job}/logs" 2>/dev/null || true)"
+  if grep -qF -- "${signature}" <<< "${log}"; then
     echo "Job ${job} failed on a port-443 conflict; rerunning the failed jobs of run ${run} once."
     gh api -X POST "repos/${repo}/actions/runs/${run}/rerun-failed-jobs"
     exit 0
