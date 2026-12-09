@@ -318,7 +318,7 @@ The browser fetches tiles from the tile server directly, with a token CloudTAK i
 | `tiles.host` | `tiles` | Host on the tenant gateway, `<host>.<domain>` |
 | `tiles.resources` | 50m and 192Mi requested, 500m and 768Mi limit | Resources of the tile server pod |
 
-The Package adds one `expose` entry and four rules: tile server to the CloudTAK API on 5000 (and the matching ingress), and tile server to the file store on 3900 (and the matching ingress) with the in-cluster Garage. `tests/cloudtak-tiles.sh` checks the pod, its path to the API and its gateway host. It does not fetch a tile, because that needs an uploaded basemap; that check has not been run.
+The Package adds one `expose` entry and four rules: tile server to the CloudTAK API on 5000 (and the matching ingress), and tile server to the file store on 3900 (and the matching ingress) with the in-cluster Garage. `tests/cloudtak-tiles.sh` checks the pod, its path to the API and its gateway host. It does not fetch a tile, because that needs an uploaded basemap; that check has not been run. On arm64 the tile server's vector-tile point query is not available: `@mapbox/vtquery` ships a prebuilt binary linked against glibc that does not load on the musl base of this image (`__libc_single_threaded: symbol not found`), and building it from source and adding `gcompat` both failed. The image loads that module on first use, so the server starts and serves tiles on both architectures and only that query returns an error on arm64. This is a change to CloudTAK's `lib/tiles.ts` that [`NOTICE.md`](https://github.com/jonathanagustin/uds-takserver/blob/main/.github/container-and-chart/cloudtak/NOTICE.md) records.
 
 ## File storage
 
