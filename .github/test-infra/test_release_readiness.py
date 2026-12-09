@@ -453,6 +453,10 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(jobs['charts']['needs'], 'release-please')
         self.assertEqual(jobs['charts']['with']['source_sha'], '${{ needs.release-please.outputs.source-sha }}')
         chart_steps = self.workflow('charts.yaml')['jobs']['publish']['steps']
+        checkout = chart_steps[0]
+        self.assertEqual(checkout['with']['ref'], '${{ github.workflow_sha }}')
+        self.assertEqual(checkout['with']['fetch-depth'], 0)
+        self.assertFalse(checkout['with']['persist-credentials'])
         chart = next(step for step in chart_steps if step['name'] == 'Publish and verify both immutable charts')
         self.assertEqual(chart['env']['RELEASE_SOURCE_SHA'], '${{ inputs.source_sha }}')
         self.assertIn('--source-sha \"${RELEASE_SOURCE_SHA}\"', chart['run'])
