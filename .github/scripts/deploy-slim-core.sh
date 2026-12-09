@@ -139,11 +139,40 @@ if [[ -z "${SLIM_K3D_EXTRA_ARGS+x}" && ( "${GITHUB_ACTIONS:-}" == "true" || "${C
   extra="--k3s-arg=--kube-apiserver-arg=etcd-compaction-interval=0@server:*"
 fi
 
+# Run a command for at most $1 seconds and print what it wrote. `timeout` is not
+# enough on a wedged runner: a process stuck in an uninterruptible kernel call
+# (an `ss` waiting on a stalled netlink lock) ignores TERM and KILL, so
+# `timeout` waits for it as long as the process lives. A runner did that after
+# a failed deployment and the job sat 33 minutes. This starts the command in
+# the background, stops waiting after the limit, and leaves it behind.
+bounded() {
+  local secs="$1" out pid i
+  shift
+  out="$(mktemp)"
+  "$@" >"${out}" 2>&1 </dev/null &
+  pid=$!
+  disown "${pid}" 2>/dev/null || true
+  for ((i = 0; i < secs * 5; i++)); do
+    kill -0 "${pid}" 2>/dev/null || break
+    sleep 0.2
+  done
+  if kill -0 "${pid}" 2>/dev/null; then
+    kill -KILL "${pid}" 2>/dev/null || true
+    echo "(no answer after ${secs}s; left behind)"
+  fi
+  cat "${out}"
+  rm -f "${out}"
+  return 0
+}
+
+list_https_listeners() {
+  sudo -n ss -H -ltnp 'sport = :443' 2>/dev/null || ss -H -ltnp 'sport = :443'
+}
+
 report_ci_https_listener() {
   if [[ "${GITHUB_ACTIONS:-}" == "true" ]] && command -v ss >/dev/null 2>&1; then
     echo "Host TCP 443 listeners ($1):"
-    timeout 5s sudo -n ss -H -ltnp 'sport = :443' 2>/dev/null ||
-      timeout 5s ss -H -ltnp 'sport = :443' || true
+    bounded 8 list_https_listeners
   fi
 }
 
@@ -153,8 +182,7 @@ report_ci_https_listener() {
 # are not running, what ztunnel's pod and log say, how many inotify instances the
 # whole VM holds (the kernel limit is shared by every process on it), and the
 # kernel's own warnings.
-report_ci_cluster_state() {
-  [[ "${GITHUB_ACTIONS:-}" == "true" ]] || return 0
+cluster_state_body() {
   local filter="${root}/.github/scripts/redact-then-filter.sh"
   local kubectl=(timeout -k 5s 25s "${zarf[@]}" tools kubectl)
   echo "Cluster state (${1}):"
@@ -171,6 +199,13 @@ report_ci_cluster_state() {
     "max_user_watches $(cat /proc/sys/fs/inotify/max_user_watches 2>/dev/null || echo unknown)"
   echo "kernel warnings and errors (${1}):"
   timeout -k 5s 10s sudo -n dmesg --level=err,warn 2>&1 | "${filter}" --tail 30 || true
+}
+
+# The whole report has a limit, because any command in it can block on a
+# wedged node.
+report_ci_cluster_state() {
+  [[ "${GITHUB_ACTIONS:-}" == "true" ]] || return 0
+  bounded 150 cluster_state_body "$1"
 }
 
 echo "Deploying ${files[0]}"
