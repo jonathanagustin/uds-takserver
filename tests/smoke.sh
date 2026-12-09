@@ -80,8 +80,15 @@ accept_with_cert() {
   local name="$1"
   local sni="$2"
   local out
-  out="$(echo | openssl s_client -brief -connect "127.0.0.1:${port}" -servername "${sni}" \
-    -cert "${cert_dir}/admin.pem" -key "${cert_dir}/admin.key" -pass "pass:${TAK_CLIENT_KEY_PASSPHRASE}" 2>&1 || true)"
+  # The test task restarts a port-forward that the gateway reset (the checks
+  # above provoke that); a connection in the next second can be refused.
+  local _
+  for _ in 1 2 3 4 5 6; do
+    out="$(echo | openssl s_client -brief -connect "127.0.0.1:${port}" -servername "${sni}" \
+      -cert "${cert_dir}/admin.pem" -key "${cert_dir}/admin.key" -pass "pass:${TAK_CLIENT_KEY_PASSPHRASE}" 2>&1 || true)"
+    grep -q "Connection refused" <<< "${out}" || break
+    sleep 1
+  done
   if ! grep -q "CONNECTION ESTABLISHED" <<< "${out}"; then
     echo "${name} did not complete TLS with the admin certificate" >&2
     printf '%s\n' "${out}" >&2
