@@ -6,16 +6,16 @@
 // The copies are gitignored. The files in the repository stay the source.
 
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { download } from './download.mjs';
 import { howToSteps } from './how-to-ui.mjs';
 import { repositoryUrl as repoUrl, rewriteTestBadge, rewriteLegacyGithubLinks } from '../src/lib/repository-links.mjs';
 import { fromHtml } from 'hast-util-from-html';
-import { embedDemoVideos } from './demo-videos.mjs';
+import { embedDemoVideos, validateDemoVideoSubjects } from './demo-videos.mjs';
 
 const { values: args } = parseArgs({ options: {
   'repo-root': { type: 'string' },
@@ -261,25 +261,40 @@ function rewriteDestination(fromSrc, destination, byPath) {
 }
 
 async function fetchDemoVideos() {
-  // demo-videos.intoto.jsonl lists each video's sha256. A copy that does not
-  // match is downloaded again, and a download that does not match fails.
+  // The release envelope is mutable remote input. Its fixed subject inventory
+  // limits it to integrity metadata for the expected video destinations.
   const provenance = await download(`${demoRelease}/demo-videos.intoto.jsonl`);
   const envelope = JSON.parse(provenance.toString('utf8').trim().split('\n')[0]);
   const statement = JSON.parse(Buffer.from(envelope.payload, 'base64').toString('utf8'));
+  const subjects = validateDemoVideoSubjects(statement);
   await mkdir(demoDir, { recursive: true });
   const names = [];
-  for (const subject of statement.subject) {
-    const want = subject.digest.sha256;
-    const file = path.join(demoDir, subject.name);
+  for (const { name, sha256: want } of subjects) {
+    const file = path.resolve(demoDir, name);
+    if (path.dirname(file) !== demoDir) throw new Error(`${name}: invalid demo video destination`);
     const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
     if (existsSync(file) && sha(await readFile(file)) === want) {
-      names.push(subject.name);
+      names.push(name);
       continue;
     }
-    const bytes = await download(`${demoRelease}/${subject.name}`);
-    if (sha(bytes) !== want) throw new Error(`${subject.name}: sha256 does not match the provenance`);
-    await writeFile(file, bytes);
-    names.push(subject.name);
+    const bytes = await download(`${demoRelease}/${encodeURIComponent(name)}`);
+    if (sha(bytes) !== want) throw new Error(`${name}: sha256 does not match the provenance`);
+    const temporary = path.join(demoDir, `.${name}.${randomUUID()}.tmp`);
+    let handle;
+    try {
+      handle = await open(temporary, 'wx', 0o600);
+      await handle.writeFile(bytes);
+      await handle.sync();
+      await handle.close();
+      handle = undefined;
+      await rename(temporary, file);
+    } finally {
+      if (handle) await handle.close().catch(() => {});
+      await unlink(temporary).catch((error) => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+    }
+    names.push(name);
   }
   return new Set(names);
 }
