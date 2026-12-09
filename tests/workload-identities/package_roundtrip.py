@@ -34,7 +34,10 @@ APPLICATION_NAMESPACE='takclients'
 # Core 1.16.0 (fd9769cd9e791d9b6ad86251af0f4899992a9ae5), also accepted on 1.16.1:
 # its release notes list three backports (Keycloak Base64, Keycloak runtime user,
 # gateway certificate rotation) and none in this controller; the diff itself was
-# not re-read,
+# not re-read. Core 1.18.0 is also accepted: ambient-waypoint.ts, egress-ambient.ts,
+# istio-resources.ts, network/authorizationPolicies.ts and
+# network/generators/remoteGenerator.ts are byte-identical between v1.16.1 and v1.18.0
+# (checked with diff on the tagged sources),
 # controllers/istio/{ambient-waypoint,egress-ambient,istio-resources}.ts:
 # the shared Gateway is removed when its last ambient remoteHost user leaves.
 EGRESS_NAMESPACE='istio-egress-ambient'
@@ -298,8 +301,8 @@ class PackageTrial(D.Driver):
     def capture_ambient_egress(self,packages):
         script=(D.ROOT/'.github/scripts/deploy-slim-core.sh').read_text()
         version=re.search(r'^slim_core_version=([0-9.]+)$',script,re.M)
-        D.require(version is not None and (os.environ.get('SLIM_CORE_VERSION') or version[1]) in ('1.16.0','1.16.1'),
-                  'shared ambient egress requires the reviewed Core 1.16.0 or 1.16.1 profile')
+        D.require(version is not None and (os.environ.get('SLIM_CORE_VERSION') or version[1]) in ('1.16.0','1.16.1','1.18.0'),
+                  'shared ambient egress requires the reviewed Core 1.16.0, 1.16.1 or 1.18.0 profile')
         contributors=self.ambient_package_uids(packages)
         namespace_uid,gateway,deployment=self.ambient_objects()
         D.require(gateway is not None and deployment is not None,'shared ambient egress resources missing')
