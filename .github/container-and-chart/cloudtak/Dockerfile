@@ -65,7 +65,14 @@ FROM node:26-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43dde
 COPY --from=cloudtak-src api/derived-types.d.ts /workspace/api/derived-types.d.ts
 COPY --from=cloudtak-src tasks/pmtiles/package.json tasks/pmtiles/package-lock.json /workspace/tasks/pmtiles/
 WORKDIR /workspace/tasks/pmtiles
-RUN npm install --no-audit --no-fund
+# @mapbox/vtquery downloads a prebuilt binary that, on arm64, was linked against
+# glibc: it fails to load on the musl base below ("__libc_single_threaded:
+# symbol not found"). Build it from source here, with the compilers in this
+# stage only, so both architectures get a musl build.
+# hadolint ignore=DL3018
+RUN apk add --no-cache python3 make g++
+RUN npm install --no-audit --no-fund \
+ && npm rebuild @mapbox/vtquery --build-from-source
 COPY --from=cloudtak-src tasks/pmtiles/ ./
 RUN npm run build \
  && npm prune --omit=dev \
