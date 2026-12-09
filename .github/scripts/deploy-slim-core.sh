@@ -17,7 +17,7 @@
 set -euo pipefail
 
 # renovate: datasource=github-tags depName=defenseunicorns/uds-core versioning=semver
-slim_core_version=1.16.1
+slim_core_version=1.18.0
 # Index digest of each checkpoint version, checked before a pull. A version
 # without an entry (a fresh Renovate bump) is pulled by tag with a warning;
 # the mirror workflow prints the line to add here.
@@ -27,6 +27,7 @@ declare -A slim_core_digests=(
   [1.15.2]=sha256:28a50932b6924683148615d88a9a475c3e03367df1378342ee4419d2610d2237
   [1.16.0]=sha256:d47b4ef370fd0e1ca2d5976fb1bedc7132178784e9b7453b28ff228509bb1d51
   [1.16.1]=sha256:7e92dbc888a8181357d249f08f97de669f899a36c820ec39e8babd866203e76d
+  [1.18.0]=sha256:6c10080c704c1cc4ee2391c70fb5dedb8b7935fc3437a0bf14b38cda79f45bcc
 )
 version="${SLIM_CORE_VERSION:-${slim_core_version}}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -146,6 +147,32 @@ report_ci_https_listener() {
   fi
 }
 
+# Why the cluster did not become ready, for a failed deployment on a CI runner.
+# Every command is time-limited, because the node may be wedged, and the output
+# goes through the redactor before it is filtered. It records only: which pods
+# are not running, what ztunnel's pod and log say, how many inotify instances the
+# whole VM holds (the kernel limit is shared by every process on it), and the
+# kernel's own warnings.
+report_ci_cluster_state() {
+  [[ "${GITHUB_ACTIONS:-}" == "true" ]] || return 0
+  local filter="${root}/.github/scripts/redact-then-filter.sh"
+  local kubectl=(timeout -k 5s 25s "${zarf[@]}" tools kubectl)
+  echo "Cluster state (${1}):"
+  "${kubectl[@]}" get pods -A -o wide 2>&1 |
+    "${filter}" --grep-v ' Running | Completed ' --tail 40 || true
+  echo "ztunnel pod (${1}):"
+  "${kubectl[@]}" -n istio-system describe pod -l app=ztunnel 2>&1 |
+    "${filter}" --ignore-case --grep 'state:|reason:|message:|ready:|restart count|warning|failed|back-off|error' --tail 60 || true
+  echo "ztunnel log (${1}):"
+  "${kubectl[@]}" -n istio-system logs -l app=ztunnel --tail=-1 --all-containers --prefix 2>&1 |
+    "${filter}" --ignore-case --grep 'error|warn|fail|inotify|too many|denied|timeout|ready' --tail 40 || true
+  echo "inotify instances held on this VM: $(timeout 10s bash -c "find /proc/[0-9]*/fd -lname 'anon_inode:inotify' 2>/dev/null | wc -l" || echo unknown)" \
+    "of max_user_instances $(cat /proc/sys/fs/inotify/max_user_instances 2>/dev/null || echo unknown)," \
+    "max_user_watches $(cat /proc/sys/fs/inotify/max_user_watches 2>/dev/null || echo unknown)"
+  echo "kernel warnings and errors (${1}):"
+  timeout -k 5s 10s sudo -n dmesg --level=err,warn 2>&1 | "${filter}" --tail 30 || true
+}
+
 echo "Deploying ${files[0]}"
 report_ci_https_listener "before Slim Core deployment"
 deploy_args=()
@@ -159,6 +186,7 @@ if "${zarf[@]}" package deploy "${files[0]}" --confirm --features values=true ${
 else
   deploy_status=$?
   report_ci_https_listener "after Slim Core deployment failure"
+  report_ci_cluster_state "after Slim Core deployment failure"
   exit "${deploy_status}"
 fi
 if [[ -n "${extra}" ]] && command -v docker >/dev/null 2>&1; then

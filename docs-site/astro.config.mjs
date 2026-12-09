@@ -56,6 +56,7 @@ const sidebarTemplate = [
       { label: 'Certificates', slug: 'certificates' },
       { label: 'Startup order', slug: 'startup-order' },
       { label: 'Memory sizing', slug: 'memory-sizing' },
+      { label: 'KubeVirt containerDisk', slug: 'kubevirt-containerdisk' },
       { label: 'Policy exemptions', slug: 'justifications' },
     ],
   },

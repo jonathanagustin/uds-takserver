@@ -58,6 +58,7 @@ const pages = [
   { src: 'docs/certificates.md', slug: 'certificates', label: 'Certificates' },
   { src: 'docs/startup-order.md', slug: 'startup-order', label: 'Startup order' },
   { src: 'docs/memory-sizing.md', slug: 'memory-sizing', label: 'Memory sizing' },
+  { src: 'docs/kubevirt-containerdisk.md', slug: 'kubevirt-containerdisk', label: 'KubeVirt containerDisk' },
   { src: 'CONTRIBUTING.md', slug: 'contributing', label: 'Contributing' },
   { src: 'docs/networking.md', slug: 'networking', label: 'Networking' },
   { src: 'docs/sso.md', slug: 'sso', label: 'Single sign-on' },
