@@ -37,6 +37,7 @@ This is a modified build of CloudTAK. The uds-takserver project changed it on
   `request` uses, and the `minimist` that `tokml` uses. Each is under its own
   license, which the later release does not change.
 - Development dependencies are removed from the API's `node_modules`.
+- The tile server (`tasks/pmtiles`) is built from the same source in this image's Dockerfile with `npm install` and `npm run build`, without upstream's lint and tests. A one-line `sed` changes `lib/tiles.ts` so `@mapbox/vtquery` loads on first use, not at start; the point-query feature reports an error where that binary does not load (arm64). Its development dependencies are removed.
 - The image adds a start script, an nginx configuration, and sign-in, bootstrap,
   basemap, and error-guard scripts under `/home/etl/uds/` and `/home/etl/api/`.
 
