@@ -104,7 +104,100 @@ The webhook records decisions on Prometheus counters `pepr_tak_policy_allowed` a
 
 ## UDS package requirements
 
-The [UDS package requirements](https://docs.defenseunicorns.com/core/concepts/configuration--packaging/package-requirements/) are a pre-publish checklist. These are the items this package does not meet, or meets only through the exception the requirement allows.
+The [UDS package requirements](https://docs.defenseunicorns.com/core/concepts/configuration--packaging/package-requirements/) are a pre-publish checklist. Each item below is a requirement (or recommendation) with how this package handles it. `[x]` means met, `[ ]` means not met or met only through an exception the requirement allows. Items marked `[ ]` link to their detail further down.
+
+### Security, policy and hardening
+
+- [x] **MUST keep exemptions to the minimum and document why.**
+  Every `Exemption` has a section under [Exemptions](#exemptions) naming the policy, matcher, reason and what removes it. `.github/scripts/check-exemptions.sh` fails when one has no section, and `tests/exemptions.sh` audits the live cluster. The one wildcard matcher (Velero data mover) is explained in its section.
+- [x] **MUST implement the application's hardening guidance by default.**
+  TAK pods run non-root where the images allow it. [Differences from the default UDS posture](#differences-from-the-default-uds-posture) lists where they do not, and why.
+- [x] **SHOULD choose the most secure default option.**
+  Native OIDC is on, TLS is required on every TAK connector (the Pepr module rejects `tls="false"`), and the optional pieces (file-system backup, ATAK device) are off by default.
+
+### Packaging lifecycle and configuration
+
+- [x] **MUST be defined as a Zarf package.**
+  Root `zarf.yaml`, with shared components in `common/zarf.yaml`.
+- [x] **MUST integrate declaratively with the UDS Operator, with no manual steps.**
+  Each chart renders a `Package` custom resource (`charts/*/templates/uds-package.yaml`) for network policy, gateway exposure, SSO and monitors.
+- [x] **MUST work in airgapped environments.**
+  See [Airgap validation](#airgap-validation) for the install, startup and user-workflow checks.
+- [x] **MUST NOT run local commands other than `coreutils` or `./zarf` in Zarf actions.**
+  See [Commands in Zarf actions](#commands-in-zarf-actions).
+- [x] **MUST use Helm charts, the upstream chart when suitable, with UDS settings in a separate config chart.**
+  TAK uses the upstream chart plus the `uds-takserver-config` chart, adapted by the `takserver-oidc` Pepr module instead of a fork ([ADR 0023](../adr/0023-adapt-the-upstream-chart-with-pepr.md)). CloudTAK is a chart built here because upstream publishes none.
+- [ ] **MUST provide a monitor for each application metrics endpoint.**
+  Met for the TAK API, TAK messaging and the Pepr module. Postgres and NATS are not scraped. See [Metrics monitor](#metrics-monitor).
+- [x] **MUST include package docs in a root `docs` folder and reference them in the Zarf `documentation` key.**
+  `docs/` holds the pages, and `zarf.yaml` lists README, configuration, SSO, networking, justifications, data, CloudTAK and profiles under `documentation`.
+- [x] **MUST review package metadata and choose the recommended annotations.**
+  `metadata.annotations` sets `dev.uds.title`, `tagline`, `categories`, `keywords` and `icon`. hk checks the icon matches `assets/icon.svg`.
+- [x] **SHOULD follow the Package Values guidance.**
+  See [Zarf values](#zarf-values) and [Configuration](configuration.md#package-values).
+- [ ] **SHOULD limit Zarf variables and prefer Zarf Values.**
+  Four variables remain on purpose because the UDS CLI bundle path cannot pass package values yet. See [Zarf values](#zarf-values).
+- [ ] **SHOULD consider multiple flavors.**
+  Only `upstream` ships. See [Image flavors](#image-flavors) for why there is no `registry1` flavor.
+
+### Networking and service mesh
+
+- [x] **MUST define network policies under `allow` with least privilege.**
+  Per-workload rules in `uds-package.yaml`, scoped by selector, port and remote namespace ([ADR 0007](../adr/0007-per-workload-network-rules.md)). `tests/zero-trust.py` checks them live.
+- [x] **MUST define external interfaces under `expose`.**
+  Web, API, TAK client ports and CloudTAK are `expose` entries on the tenant and passthrough gateways. See [Networking](networking.md).
+- [x] **MUST NOT depend on exposed interfaces being reachable from the bastion or pipeline.**
+  Deployment and tests run in-cluster or through the cluster's own DNS rewrite, not through the exposed hostnames from outside.
+- [x] **MUST trust the `uds-trust-bundle` for apps that call external services.**
+  Both packages set `uds-trust-bundle` in their `Package` resource so the pods trust the cluster's CAs.
+- [x] **MUST deploy and operate successfully with Istio enabled.**
+  Every install, upgrade and Full Core test runs on UDS Core with Istio.
+- [x] **SHOULD use Istio ambient mode.**
+  The namespaces are ambient with no sidecar injection ([Ambient mesh instead of sidecars](#ambient-mesh-instead-of-sidecars)).
+- [x] **SHOULD avoid Istio workarounds such as disabling strict mTLS.**
+  None are used. TAK's passthrough TLS on its client ports is the application's own TLS, not a mesh bypass.
+
+### Identity and access management
+
+- [x] **MUST protect end-user access with UDS Core SSO through the `sso` key.**
+  TAK Server uses native OIDC and CloudTAK a second Keycloak client. App-local login alone is not relied on. See [SSO](sso.md).
+- [x] **SHOULD name the Keycloak client `<App> Login`.**
+  `TAK Server Login` and `CloudTAK Login`.
+- [ ] **SHOULD use the client ID format `uds-<group>-<application>`.**
+  The IDs are `uds-takserver` and `uds-cloudtak`, with no group segment. Changing them would break existing deployments' client registrations and the TAK OIDC configuration, so they stay. They are values (`sso.clientId`) in each chart.
+
+### Testing
+
+- [x] **MUST test the core user flows.**
+  `tests/sso.spec.ts`, `tests/sso-denied.spec.ts`, the API suite and the ATAK end-to-end workflows run against a live cluster. See [Testing](ci.md).
+- [x] **MUST test upgrade from the previously released package.**
+  `tests/upgrade.sh` installs the last release and upgrades it, with `tests/upgrade-sso.spec.ts` checking login afterwards.
+- [x] **MUST run both automatically during release validation.**
+  The install, upgrade and Full Core jobs are required checks on every pull request and run again for a release.
+
+### Package maintenance
+
+- [x] **MUST name maintainers.**
+  `CODEOWNERS`.
+- [x] **MUST automate dependency update detection.**
+  Renovate (`renovate.json`).
+- [x] **MUST publish to an identified registry with a clear namespace and name.**
+  `oci://ghcr.io/jonathanagustin/uds-takserver/takserver`.
+- [ ] **SHOULD start from the UDS Package Template.**
+  Compared in [Package template](#package-template). The layout fits, but it does not collapse to one `chart/` directory because TAK and CloudTAK are separate charts.
+- [x] **SHOULD lint with `yamllint` and `zarf dev lint`.**
+  hk runs `yamllint --strict` and the other linters on every change.
+
+### Versioning
+
+- [ ] **MUST use a Semver 2.0.0 version, with `-uds.<n>` when following upstream.**
+  Semver from release-please, tagged `<version>-upstream`. The `-uds.<n>` form does not apply because the package ships two upstream applications. See [Version scheme](#version-scheme).
+- [x] **MUST keep versions consistent across flavors.**
+  There is one flavor.
+- [x] **SHOULD prefix git tags with `v` and leave OCI tags unprefixed.**
+  Git tags are `v<version>`, OCI tags `<version>-upstream`.
+
+### Details for the unmet items
 
 ### Metrics monitor
 
