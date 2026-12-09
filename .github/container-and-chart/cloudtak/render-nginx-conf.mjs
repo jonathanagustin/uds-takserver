@@ -19,6 +19,7 @@ function toLines(text) {
 
 function rewriteBase(lines, nginxDir) {
     const out = [];
+    let accessFormatWritten = false;
     for (const line of lines) {
         if (/^user /.test(line)) continue;
         if (/^pid /.test(line)) {
@@ -29,11 +30,17 @@ function rewriteBase(lines, nginxDir) {
             out.push('error_log /dev/stderr warn;');
             continue;
         }
-        const accessMatch = line.match(/^( *)access_log /);
+        const accessMatch = line.match(/^(\s*)access_log\s+/);
         if (accessMatch) {
             const indent = accessMatch[1];
+            if (!accessFormatWritten) {
+                // Keep request arguments and credentials out of pod logs. $uri
+                // is the normalized path and does not include the query string.
+                out.push(`${indent}log_format uds_access '$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent';`);
+                accessFormatWritten = true;
+            }
             out.push(
-                `${indent}access_log /dev/stdout main;`,
+                `${indent}access_log /dev/stdout uds_access;`,
                 `${indent}client_body_temp_path ${nginxDir}/client_body;`,
                 `${indent}proxy_temp_path ${nginxDir}/proxy;`,
                 `${indent}fastcgi_temp_path ${nginxDir}/fastcgi;`,
