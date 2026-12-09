@@ -67,6 +67,17 @@ COPY --from=cloudtak-src tasks/pmtiles/package.json tasks/pmtiles/package-lock.j
 WORKDIR /workspace/tasks/pmtiles
 RUN npm install --no-audit --no-fund
 COPY --from=cloudtak-src tasks/pmtiles/ ./
+# @mapbox/vtquery is used for one thing, the vector-tile point query in
+# lib/tiles.ts. On arm64 its downloaded binary is linked against glibc and does
+# not load on the musl runtime base ("__libc_single_threaded: symbol not
+# found"); gcompat did not fix that, and building it from source failed
+# (it downloads a clang from Mapbox's mason that does not run here). So load it
+# on first use instead of at start: the tile server then starts on every
+# architecture, and only that query reports the load error where the binary
+# does not load. The grep fails the build if upstream changes the line.
+RUN sed -i "s#^import vtquery from '@mapbox/vtquery';#const vtquery = (...args: any[]): void => { const done = args[args.length - 1]; import('@mapbox/vtquery').then((m: any) => (m.default ?? m)(...args), done); };#" lib/tiles.ts \
+ && grep -q "import('@mapbox/vtquery')" lib/tiles.ts \
+ && ! grep -q "^import vtquery" lib/tiles.ts
 RUN npm run build \
  && npm prune --omit=dev \
  && rm -rf node_modules/tsx node_modules/esbuild node_modules/@esbuild \
@@ -88,18 +99,13 @@ FROM dhi.io/nginx:1-alpine3.24-dev@sha256:4977565630ae9da307e79bf6670dfec29ce1d3
 # existing volumes all use uid 101, the nginx uid of the Docker Hub image, so
 # that uid keeps a passwd entry here.
 #
-# gcompat is for the tile server: @mapbox/vtquery downloads a prebuilt arm64
-# binary linked against glibc, which does not load on musl alone
-# ("__libc_single_threaded: symbol not found"). gcompat provides glibc's
-# libc.so.6 and that symbol. Building vtquery from source was tried first and
-# failed: its build downloads a clang from Mapbox's mason that does not run here.
 # The hardened image has no /etc/alpine-release. node-gyp-build decides between
 # a package's glibc and musl prebuilds by whether that file exists, so without
 # it @datadog/pprof loads its glibc build and the API exits at startup with a
 # relocation error (arm64: ld-linux-aarch64.so.1 not found). The file is what
 # the Docker Hub Alpine images carry.
 # hadolint ignore=DL3018
-RUN apk add --no-cache bash nodejs-current openssl gcompat \
+RUN apk add --no-cache bash nodejs-current openssl \
  && addgroup -g 101 -S cloudtak \
  && adduser -u 101 -S -D -H -h /tmp -G cloudtak cloudtak \
  && if [ ! -f /etc/alpine-release ]; then printf '3.24\n' > /etc/alpine-release; fi
@@ -110,8 +116,9 @@ COPY --from=pmtiles-built /workspace/tasks/pmtiles /home/etl/pmtiles
 # prebuilt binaries and pick one by C library, which is what broke above. The
 # check runs on the build platform, so each architecture checks its own.
 RUN node -e "const m = '/home/etl/api/node_modules/'; require(m + '@datadog/pprof'); require(m + 'sharp')"
-# The tile server loads its own copies of sharp and the vector-tile query module.
-RUN node -e "const m = '/home/etl/pmtiles/node_modules/'; require(m + 'sharp'); require(m + '@mapbox/vtquery')"
+# The tile server loads its own copy of sharp. vtquery is only reported: it may not load on arm64 (see the pmtiles-built stage).
+RUN node -e "require('/home/etl/pmtiles/node_modules/sharp')" \
+ && node -e "try { require('/home/etl/pmtiles/node_modules/@mapbox/vtquery'); console.log('vtquery loads') } catch (e) { console.log('vtquery does not load here (point query unavailable): ' + e.message.split('\\n')[0]) }"
 # node-tak 12.31.1 (CloudTAK v13.112.3's lock) drops the TLS error listener
 # if 'end' arrives first. Fail the build if that handler is not the expected one.
 COPY patch-node-tak.mjs /tmp/patch-node-tak.mjs
