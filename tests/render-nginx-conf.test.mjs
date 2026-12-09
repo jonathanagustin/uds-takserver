@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { serverConf } from '../.github/container-and-chart/cloudtak/basemap.mjs';
 import { transformNginxConf } from '../.github/container-and-chart/cloudtak/render-nginx-conf.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -40,7 +41,8 @@ test('base transform drops user and moves pid, logs, and temp paths under nginxD
     assert.ok(out.includes('pid /tmp/nginx/nginx.pid;\n'));
     assert.ok(out.includes('error_log /dev/stderr warn;\n'));
     assert.ok(out.includes(
-        '    access_log /dev/stdout main;\n'
+        '    log_format uds_access \'$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent\';\n'
+        + '    access_log /dev/stdout uds_access;\n'
         + '    client_body_temp_path /tmp/nginx/client_body;\n'
         + '    proxy_temp_path /tmp/nginx/proxy;\n'
         + '    fastcgi_temp_path /tmp/nginx/fastcgi;\n'
@@ -48,6 +50,44 @@ test('base transform drops user and moves pid, logs, and temp paths under nginxD
         + '    scgi_temp_path /tmp/nginx/scgi;\n'
     ));
     assert.ok(out.includes('        listen [::]:5000;\n'));
+});
+
+test('stdout access logs use only query-free request metadata', () => {
+    const input = SAMPLE_NGINX_CONF.replace(
+        '    access_log /var/log/nginx/access.log main;',
+        '\taccess_log\t/var/log/nginx/access.log main;',
+    );
+    const out = transformNginxConf(input, { nginxDir: '/tmp/nginx' });
+    const format = out.match(/^\s*log_format uds_access .+;$/m)?.[0];
+    assert.ok(format);
+    assert.deepEqual(
+        [...format.matchAll(/\$[A-Za-z0-9_]+/g)].map(([variable]) => variable),
+        ['$remote_addr', '$time_local', '$request_method', '$uri', '$server_protocol', '$status', '$body_bytes_sent'],
+    );
+    assert.ok(out.includes('access_log /dev/stdout uds_access;'));
+    assert.ok(!out.includes('access_log /dev/stdout main;'));
+});
+
+test('basemap token and authentication locations disable access logging', () => {
+    const out = serverConf({
+        minzoom: 0,
+        maxzoom: 19,
+        upstream: 'https://tile.example/{z}/{x}/{y}.png',
+        protocol: 'https:',
+        hostname: 'tile.example',
+        host: 'tile.example',
+        caFile: '/etc/ssl/certs/ca-certificates.crt',
+        userAgent: 'CloudTAK/test',
+        burst: '200',
+    }, '/tmp/nginx/basemap');
+    const tile = out.slice(out.indexOf('location ~ "^/uds-basemap/tiles/'), out.indexOf('location = /_uds_basemap_auth'));
+    const auth = out.slice(out.indexOf('location = /_uds_basemap_auth'));
+
+    assert.ok(tile.includes('access_log off;'));
+    assert.ok(tile.includes('auth_request /_uds_basemap_auth;'));
+    assert.ok(auth.includes('access_log off;'));
+    assert.ok(auth.includes('proxy_set_header Authorization "Bearer $uds_basemap_token";'));
+    assert.equal((out.match(/access_log off;/g) || []).length, 2);
 });
 
 test('oidcEnabled injects SSO location before ^/api and sub_filter after server_tokens off', () => {
