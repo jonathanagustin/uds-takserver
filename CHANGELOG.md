@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.11.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.10.0...v1.11.0) (2026-12-09)
+
+
+### Features
+
+* **cloudtak:** run the tile server for uploaded basemaps ([#1125](https://github.com/jonathanagustin/uds-takserver/issues/1125)) ([1e34f0e](https://github.com/jonathanagustin/uds-takserver/commit/1e34f0e1709f912d676aecb762726c8765f25fd9))
+
+
+### Bug Fixes
+
+* **ci:** find the port-443 conflict in a long log ([#1126](https://github.com/jonathanagustin/uds-takserver/issues/1126)) ([f18c4f0](https://github.com/jonathanagustin/uds-takserver/commit/f18c4f0bf2a766be1d9564716f83253c24de0c02))
+* **ci:** redact bare GitHub tokens and bearer values from CI logs ([#1114](https://github.com/jonathanagustin/uds-takserver/issues/1114)) ([10dfd8b](https://github.com/jonathanagustin/uds-takserver/commit/10dfd8b0e856ffd62ffb5978bf66b7c9f7ad6fe2))
+* **ci:** stop waiting for a failure report that a wedged runner cannot answer ([#1121](https://github.com/jonathanagustin/uds-takserver/issues/1121)) ([9987740](https://github.com/jonathanagustin/uds-takserver/commit/9987740fbafe8e85b6c696bbd495da005b2dc20e))
+* **cloudtak:** keep the basemap session token out of the nginx error log ([#1109](https://github.com/jonathanagustin/uds-takserver/issues/1109)) ([e693d6c](https://github.com/jonathanagustin/uds-takserver/commit/e693d6c43e1ca6342f7aaeab4bdef990959b3137))
+* **cloudtak:** move minimatch 11.0.9 to 11.0.10 ([#1120](https://github.com/jonathanagustin/uds-takserver/issues/1120)) ([be6936d](https://github.com/jonathanagustin/uds-takserver/commit/be6936d6ee5246c816f7b42a5e23bdf3eaef11a9))
+
+
+### Miscellaneous
+
+* **core:** move the test and full bundles to UDS Core 1.18.0 ([#1113](https://github.com/jonathanagustin/uds-takserver/issues/1113)) ([1c3ffc2](https://github.com/jonathanagustin/uds-takserver/commit/1c3ffc22e20cdecb9adcc31dab99bfc151f84d60))
+
 ## [1.10.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.9.0...v1.10.0) (2026-12-08)
 
 
