@@ -11,7 +11,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/dhi-verify.yaml
+      - .github/scripts/verify-dhi-bases.sh
       - .github/dhi/**
+      - .github/container-and-chart/**/Dockerfile*
   schedule:
     - cron: "41 5 * * 3"
   workflow_dispatch:
@@ -43,33 +45,7 @@ jobs:
           username: ${{ secrets.DHI_USERNAME }}
           password: ${{ secrets.DHI_TOKEN }}
 
-      # First version: find out which verification the pinned digests answer to.
-      - name: Explore what verifies
-        continue-on-error: true
-        run: |
-          set +e; set -uo pipefail
-          key=.github/dhi/keyring-latest.pub
-          sha256sum "${key}"
-          mapfile -t refs < <(grep -ohE 'dhi\.io/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}' .github/container-and-chart/docker/Dockerfile | sort -u)
-          printf 'pinned: %s\n' "${refs[@]}"
-          for ref in "${refs[@]}"; do
-            echo "::group::${ref}"
-            echo "--- index manifest (does it carry attestation manifests?)"
-            docker buildx imagetools inspect --raw "${ref}" 2>&1 | head -c 3000 || true
-            echo
-            echo "--- cosign verify (image signature)"
-            cosign verify --key "${key}" --insecure-ignore-tlog=true "${ref}" 2>&1 | head -n 12 || true
-            echo "--- cosign verify with OCI 1.1 referrers"
-            cosign verify --key "${key}" --insecure-ignore-tlog=true --experimental-oci11=true "${ref}" 2>&1 | head -n 12 || true
-            echo "--- cosign verify with the legacy bundle format and referrers"
-            cosign verify --key "${key}" --insecure-ignore-tlog=true --new-bundle-format=false --experimental-oci11=true "${ref}" 2>&1 | head -n 12 || true
-            echo "--- cosign version"
-            cosign version 2>&1 | head -n 6 || true
-            echo "--- cosign tree"
-            cosign tree "${ref}" 2>&1 | head -n 20 || true
-            echo "--- cosign verify-attestation (any type)"
-            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://slsa.dev/provenance/v1 "${ref}" 2>&1 | head -n 8 || true
-            echo "--- cosign verify-attestation (cyclonedx)"
-            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://cyclonedx.org/bom/v1.6 "${ref}" 2>&1 | head -n 8 || true
-            echo "::endgroup::"
-          done
+      # Fails when a pinned DHI digest has no signature that verifies against
+      # Docker's key, or when the signature names another digest or repository.
+      - name: Verify the pinned DHI references
+        run: ./.github/scripts/verify-dhi-bases.sh
