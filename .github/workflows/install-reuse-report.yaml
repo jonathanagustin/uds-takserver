@@ -1,0 +1,50 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Install reuse report
+
+# Report-only rollout step for #419 (decided in #1098: 20 pushes to main,
+# install jobs only). After the Test run on a push to main finishes, this
+# writes what install reuse would have been next to the real install results.
+# It skips nothing, enables nothing (INSTALL_REUSE_ENABLED is not set anywhere)
+# and is not a required check. It reads run metadata only.
+on:
+  workflow_run:
+    workflows: ["Test"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    if: github.event.workflow_run.event == 'push'
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      # The default branch, never the head of the run that is examined.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Write the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUSH_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          python3 -B -I .github/scripts/install-reuse-report.py | tee report.json
+          {
+            echo '### Install reuse report (report-only, nothing skipped)'
+            echo '```json'
+            cat report.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
