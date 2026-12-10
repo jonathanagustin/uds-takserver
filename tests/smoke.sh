@@ -66,8 +66,14 @@ reject_without_cert() {
   # TLS 1.3 finishes the client side of the handshake before the server checks
   # the client certificate, so CONNECTION ESTABLISHED does not mean the server
   # accepted it. Keep stdin open long enough to read the server's alert.
-  out="$({ printf 'GET / HTTP/1.0\r\n\r\n'; sleep 3; } |
-    timeout 20 openssl s_client -brief -connect "127.0.0.1:${port}" -servername "${sni}" 2>&1 || true)"
+  # A refused connection is a port-forward being restarted, not a rejection.
+  local _
+  for _ in 1 2 3 4 5 6; do
+    out="$({ printf 'GET / HTTP/1.0\r\n\r\n'; sleep 3; } |
+      timeout 20 openssl s_client -brief -connect "127.0.0.1:${port}" -servername "${sni}" 2>&1 || true)"
+    grep -q "Connection refused" <<< "${out}" || break
+    sleep 1
+  done
   if ! grep -Eiq 'certificate required|alert number 11[0-9]|bad certificate|handshake failure|unknown ca' <<< "${out}"; then
     echo "${name} did not reject a client with no certificate" >&2
     printf '%s\n' "${out}" >&2
