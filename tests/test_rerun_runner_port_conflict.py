@@ -23,11 +23,22 @@ if [[ "${args[1]}" == -X ]]; then
   echo "${args[3]}" >> "${FIXTURES}/posted"
   exit 0
 fi
+flag=no
 path="${args[1]}"
+if [[ "${path}" == --allow-escape-sequences ]]; then
+  flag=yes
+  path="${args[2]}"
+fi
 case "${path}" in
   */actions/runs/*/jobs*) cat "${FIXTURES}/jobs" ;;
   */actions/runs/*) cat "${FIXTURES}/attempt" ;;
-  */actions/jobs/*/logs) id="${path#*/jobs/}"; cat "${FIXTURES}/log-${id%/logs}" ;;
+  */actions/jobs/*/logs)
+    # A job log has colour codes, and gh will not print it without the flag.
+    if [[ "${flag}" != yes ]]; then
+      echo "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway." >&2
+      exit 1
+    fi
+    id="${path#*/jobs/}"; cat "${FIXTURES}/log-${id%/logs}" ;;
   *) exit 1 ;;
 esac
 """
