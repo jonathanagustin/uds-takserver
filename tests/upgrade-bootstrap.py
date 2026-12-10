@@ -17,6 +17,10 @@ BOOTSTRAPS = {
     # certificates expired on 2026-12-04, so v1.9.0 cannot bootstrap on 1.16.0. Its
     # checkpoint is the one the install jobs already use.
     ('1.16.1-upstream', '2.0.7'): '1.16.1',
+    # v1.11.0 moved the bundles to Core 1.18.0 (#1113). Pepr stays 2.0.7: Core
+    # 1.18.0 pins it. The Core 1.18.0 slim checkpoint is mirrored and digest-pinned
+    # in deploy-slim-core.sh, and it is the one the install jobs use.
+    ('1.18.0-upstream', '2.0.7'): '1.18.0',
 }
 
 
