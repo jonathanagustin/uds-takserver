@@ -91,11 +91,11 @@ if __name__ == "__main__":
 
 
 class TileFetchWiringTests(unittest.TestCase):
-    def test_fetch_script_is_wired_and_soft_until_proven(self):
+    def test_fetch_script_is_wired_and_strict_by_default(self):
         shell = (ROOT / "tests/cloudtak-tiles.sh").read_text()
         script = (ROOT / "tests/cloudtak-tiles-fetch.mjs").read_text()
         self.assertIn("cloudtak-tiles-fetch.mjs", shell)
-        self.assertIn("CLOUDTAK_TILES_FETCH_STRICT", shell)
+        self.assertIn("CLOUDTAK_TILES_FETCH_STRICT:-true", shell)
         # Skips when the file store is not deployed.
         self.assertIn("cloudtak-garage", shell)
         # The archive is always deleted, and the token is short-lived.
