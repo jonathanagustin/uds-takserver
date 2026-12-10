@@ -47,20 +47,23 @@ jobs:
       - name: Explore what verifies
         continue-on-error: true
         run: |
-          set -uo pipefail
+          set +e; set -uo pipefail
           key=.github/dhi/keyring-latest.pub
           sha256sum "${key}"
           mapfile -t refs < <(grep -ohE 'dhi\.io/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}' .github/container-and-chart/docker/Dockerfile | sort -u)
           printf 'pinned: %s\n' "${refs[@]}"
           for ref in "${refs[@]}"; do
             echo "::group::${ref}"
+            echo "--- index manifest (does it carry attestation manifests?)"
+            docker buildx imagetools inspect --raw "${ref}" 2>&1 | head -c 3000 || true
+            echo
             echo "--- cosign verify (image signature)"
-            cosign verify --key "${key}" --insecure-ignore-tlog=true "${ref}" 2>&1 | head -n 12
+            cosign verify --key "${key}" --insecure-ignore-tlog=true "${ref}" 2>&1 | head -n 12 || true
             echo "--- cosign tree"
-            cosign tree "${ref}" 2>&1 | head -n 20
+            cosign tree "${ref}" 2>&1 | head -n 20 || true
             echo "--- cosign verify-attestation (any type)"
-            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://slsa.dev/provenance/v1 "${ref}" 2>&1 | head -n 8
+            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://slsa.dev/provenance/v1 "${ref}" 2>&1 | head -n 8 || true
             echo "--- cosign verify-attestation (cyclonedx)"
-            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://cyclonedx.org/bom/v1.6 "${ref}" 2>&1 | head -n 8
+            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://cyclonedx.org/bom/v1.6 "${ref}" 2>&1 | head -n 8 || true
             echo "::endgroup::"
           done
