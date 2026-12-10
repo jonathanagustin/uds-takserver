@@ -44,11 +44,17 @@ def receipts(api, repo, run_id):
     return sorted(a['name'] for a in arts if a['name'].startswith('install-receipt-') and not a.get('expired'))
 
 
+def prospective(api, repo, run_id):
+    arts = api(f'repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100')['artifacts']
+    return sorted(a['name'] for a in arts if a['name'].startswith('install-prospective-') and not a.get('expired'))
+
+
 def report(api, repo, sha, run_id):
     blockers = ['signed-receipt-verification-not-wired']
     out = {'schema_version': 1, 'mode': 'report-only', 'reuse_authorized': False,
            'decision': 'execute-fresh', 'push_commit': sha, 'push_run': run_id}
     out['push_install'] = install_results(api, repo, run_id)
+    out['push_prospective'] = prospective(api, repo, run_id)
     pulls = [p for p in api(f'repos/{repo}/commits/{sha}/pulls') if p.get('merged_at')]
     if len(pulls) != 1:
         blockers.append('no-single-merged-pull-request')
