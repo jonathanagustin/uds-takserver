@@ -157,6 +157,33 @@ if not found:
 print(f"PASS {uid} connected on 8089 and is listed in /Marti/api/clientEndPoints")
 PY
 
+echo "== a restart of TAK messaging and of the operator does not reissue the certificate (issue #939)"
+# The operator registers every client again when messaging becomes Available,
+# and reconciles on its own start. Neither may issue a new certificate while the
+# Secret, the private enrollment state and the serial are all still there.
+secret_uid="$(k get secret "${name}" -n takclients -o jsonpath='{.metadata.uid}')"
+restart_and_check() {
+  local what="$1" deploy="$2" namespace="$3" now_serial now_uid
+  k rollout restart "deployment/${deploy}" -n "${namespace}"
+  k rollout status "deployment/${deploy}" -n "${namespace}" --timeout=300s
+  # Give the operator time to act on the restart before looking.
+  sleep 45
+  k wait takclient "${name}" -n takclients --for=condition=Ready --timeout=300s
+  now_serial="$(k get takclient "${name}" -n takclients -o jsonpath='{.metadata.annotations.tak\.uds\.dev/serial}')"
+  now_uid="$(k get secret "${name}" -n takclients -o jsonpath='{.metadata.uid}')"
+  if [[ "${now_serial}" != "${serial}" || "${now_uid}" != "${secret_uid}" ]]; then
+    echo "A restart of ${what} reissued the certificate of ${name}: serial ${serial} -> ${now_serial}, Secret uid changed: $([[ "${now_uid}" != "${secret_uid}" ]] && echo yes || echo no)" >&2
+    local filter="${script_dir}/../.github/scripts/redact-then-filter.sh"
+    # The operator logs the condition that forced the issue (never a value).
+    k logs -n pepr-system -l pepr.dev/controller=watcher --all-containers --tail=300 2>/dev/null \
+      | "${filter}" --grep "TakClient ${name}" --tail 40 >&2 || echo "omitted unsanitizable watcher log" >&2
+    exit 1
+  fi
+  echo "PASS: a restart of ${what} left the certificate of ${name} as it was (serial ${now_serial})"
+}
+restart_and_check "TAK messaging" takserver-messaging takserver
+restart_and_check "the operator" "${uuid}-watcher" pepr-system
+
 echo "== delete revokes access without a TAK restart"
 cert_dir="$("${script_dir}/extract-certs.sh")"
 key_pass="$("${script_dir}/keystore-pass.sh")"
