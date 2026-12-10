@@ -890,7 +890,7 @@ jobs:
         run: timeout --kill-after=2s 150s python3 -B .github/scripts/collect-install-receipt.py prospective
 
       - name: Upload prospective install snapshot
-        if: success() && steps.install-prospective.outcome == 'success' && hashFiles(format('{0}/install-prospective.json', runner.temp)) != ''
+        if: success() && steps.install-prospective.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 2
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
