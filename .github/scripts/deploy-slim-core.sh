@@ -210,6 +210,15 @@ report_ci_cluster_state() {
 
 echo "Deploying ${files[0]}"
 report_ci_https_listener "before Slim Core deployment"
+# A runner that already has a listener on port 443 (outbound-proxy on
+# 127.0.0.2) cannot take k3d's 0.0.0.0:443 mapping. Publish the checkpoint's 80
+# and 443 on 127.0.0.1 only, which does not collide with it (issue #928).
+if [[ "${GITHUB_ACTIONS:-}" == "true" ]] && command -v ss >/dev/null 2>&1 \
+  && bounded 8 list_https_listeners | grep -q LISTEN; then
+  shim_dir="$("${root}/.github/scripts/k3d-loopback-shim.sh")"
+  export PATH="${shim_dir}:${PATH}"
+  echo "Port 443 has a listener on this runner: k3d publishes ports 80 and 443 on 127.0.0.1 only (shim in ${shim_dir})."
+fi
 deploy_args=()
 if [[ -n "${extra}" ]]; then
   echo "K3D_EXTRA_ARGS=${extra}"
