@@ -88,3 +88,20 @@ class TileServerRenderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TileFetchWiringTests(unittest.TestCase):
+    def test_fetch_script_is_wired_and_soft_until_proven(self):
+        shell = (ROOT / "tests/cloudtak-tiles.sh").read_text()
+        script = (ROOT / "tests/cloudtak-tiles-fetch.mjs").read_text()
+        self.assertIn("cloudtak-tiles-fetch.mjs", shell)
+        self.assertIn("CLOUDTAK_TILES_FETCH_STRICT", shell)
+        # Skips when the file store is not deployed.
+        self.assertIn("cloudtak-garage", shell)
+        # The archive is always deleted, and the token is short-lived.
+        self.assertIn("finally", script)
+        self.assertIn("DeleteObjectCommand", script)
+        self.assertIn('expiresIn: "5m"', script)
+        # The header is the PMTiles v3 size and tile type PNG.
+        self.assertIn("Buffer.alloc(127)", script)
+        self.assertIn("header[99] = 2", script)
