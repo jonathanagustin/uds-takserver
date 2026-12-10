@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.12.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.11.0...v1.12.0) (2026-12-10)
+
+
+### Features
+
+* **takclient:** log which condition forces a certificate reissue ([#1131](https://github.com/jonathanagustin/uds-takserver/issues/1131)) ([c55f5e7](https://github.com/jonathanagustin/uds-takserver/commit/c55f5e7c33a1a13b0ed01e2226c241ec8898ea92))
+
+
+### Bug Fixes
+
+* **ci:** accept the Core 1.18.0 bootstrap of the v1.11.0 baseline ([#1132](https://github.com/jonathanagustin/uds-takserver/issues/1132)) ([43cb58e](https://github.com/jonathanagustin/uds-takserver/commit/43cb58e03299ecf998b62f072658f4e8a0a68b41))
+* **ci:** drop the release-published trigger from the chart publisher ([#1129](https://github.com/jonathanagustin/uds-takserver/issues/1129)) ([7129e06](https://github.com/jonathanagustin/uds-takserver/commit/7129e068ea141f2b4fcf67e6af6376d0949d578c))
+
+
+### Miscellaneous
+
+* **docs:** accept three css-what advisories until svgo can take the fix ([#1133](https://github.com/jonathanagustin/uds-takserver/issues/1133)) ([311a93c](https://github.com/jonathanagustin/uds-takserver/commit/311a93c131da2317861b397b320661d7c615ef21))
+
 ## [1.11.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.10.0...v1.11.0) (2026-12-09)
 
 
