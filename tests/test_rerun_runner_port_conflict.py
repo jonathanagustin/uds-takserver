@@ -67,6 +67,11 @@ class RerunScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("rerun-failed-jobs", posted)
 
+    def test_the_job_log_size_is_reported_so_an_unreadable_log_is_visible(self):
+        result, posted = self.run_script(1, {101: "ztunnel never became Ready"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Job 101: read 26 characters of log.", result.stdout)
+
     def test_a_later_attempt_is_never_rerun(self):
         result, posted = self.run_script(2, {101: "failed to bind host port for 0.0.0.0:443"})
         self.assertEqual(result.returncode, 0, result.stderr)
