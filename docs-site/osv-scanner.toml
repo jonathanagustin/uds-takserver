@@ -1,0 +1,35 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+# OSV-Scanner (and the OpenSSF Scorecard Vulnerabilities check) read this file.
+# Each entry needs a reason and an expiry, so it comes back for review.
+#
+# css-what 7.0.0 in package-lock.json, published as fixed in 8.1.0 on 10 Dec 2026.
+# The only paths to it are svgo 4.1.0 (the latest svgo; it requires css-what
+# ^7.0.0 and css-select ^6.0.0, which requires css-what ^7.0.0) and css-select 6.0.0.
+# css-select 7.0.0 uses css-what ^8, but no svgo release uses css-select 7, so no
+# normal upgrade reaches the fixed version. Forcing css-what 8 into svgo with an
+# override would change an ESM-only parser (Node 20.19 or later) under a package
+# that has not been tested with it, so it is not done for a build-time advisory.
+# Both packages run only while Astro builds this documentation site (svgo
+# optimizes the site's own SVG files). The built site is static HTML on GitHub
+# Pages; neither package is in the Zarf package or any image. The advisories need
+# a hostile CSS selector, and the only selectors parsed are those in this
+# repository's own SVG files.
+# Remove these entries when svgo depends on css-select 7 or css-what 8, or review
+# on the expiry date.
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2027-01-09
+reason = "css-what: deeply nested selectors overflow the parser call stack. Fixed in 8.1.0, which svgo 4.1.0 (latest) cannot take (it requires ^7). Build-time only, in Astro's SVG optimization of this repository's own files; not in any shipped artifact."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2027-01-09
+reason = "css-what accepts and re-emits raw CSS delimiters in selectors (CSS injection in consumers). Fixed in 8.1.0, which svgo 4.1.0 (latest) cannot take (it requires ^7). Build-time only, with selectors from this repository's own SVG files; not in any shipped artifact."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2027-01-09
+reason = "css-what: serializing deeply nested selector ASTs exhausts the call stack. Fixed in 8.1.0, which svgo 4.1.0 (latest) cannot take (it requires ^7). Build-time only, in Astro's SVG optimization of this repository's own files; not in any shipped artifact."
