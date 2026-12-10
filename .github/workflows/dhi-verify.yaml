@@ -59,6 +59,12 @@ jobs:
             echo
             echo "--- cosign verify (image signature)"
             cosign verify --key "${key}" --insecure-ignore-tlog=true "${ref}" 2>&1 | head -n 12 || true
+            echo "--- cosign verify with OCI 1.1 referrers"
+            cosign verify --key "${key}" --insecure-ignore-tlog=true --experimental-oci11=true "${ref}" 2>&1 | head -n 12 || true
+            echo "--- cosign verify with the legacy bundle format and referrers"
+            cosign verify --key "${key}" --insecure-ignore-tlog=true --new-bundle-format=false --experimental-oci11=true "${ref}" 2>&1 | head -n 12 || true
+            echo "--- cosign version"
+            cosign version 2>&1 | head -n 6 || true
             echo "--- cosign tree"
             cosign tree "${ref}" 2>&1 | head -n 20 || true
             echo "--- cosign verify-attestation (any type)"
