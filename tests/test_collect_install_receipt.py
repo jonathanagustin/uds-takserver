@@ -268,8 +268,9 @@ class CollectorTests(unittest.TestCase):
         collector.capture(self.root, self.env, self.directory)
         scripts = self.root / '.github/scripts'
         scripts.mkdir(parents=True, exist_ok=True)
-        for name in ('deploy-slim-core.sh', 'checkpoint-identity.py'):
+        for name in ('deploy-slim-core.sh', 'checkpoint-identity.py', 'k3d-loopback-shim.sh'):
             (scripts / name).write_bytes((ROOT / '.github/scripts' / name).read_bytes())
+            (scripts / name).chmod(0o755)
         zarf = self.root / 'zarf'
         zarf.write_text('#!/bin/sh\n[ "$1 $2" = "package deploy" ] || exit 91\nexit 0\n')
         zarf.chmod(0o755)
