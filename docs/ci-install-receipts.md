@@ -101,6 +101,18 @@ the disabled path changes nothing, and the owner's decision on the three policy
 questions (what counts as equivalent inputs, which runners qualify, whether the
 curated manifest is enough). Run `python3 -B -m unittest tests.test_install_reuse_decide -v`.
 
+## Prospective snapshot on main pushes (report-only)
+
+On pushes to `main`, each ordinary install job also runs
+`collect-install-receipt.py prospective` and uploads `install-prospective.json`
+as artifact `install-prospective-<arch>-<online|airgap>-<run>-<attempt>` (14
+days). It is the actual acquired-input snapshot that `install-reuse-shadow.py`
+compares with a pull request run's signed receipt. The step is best effort
+(`continue-on-error`), runs only after the install and sanitization succeeded,
+authorizes nothing and skips nothing. The Install reuse report workflow lists
+these artifacts next to the real install results; it does not yet download or
+verify anything (#419).
+
 ## Before enabling reuse
 
 A separate reviewed consumer must check the exact
