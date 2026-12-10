@@ -4,8 +4,8 @@
 
 # Checks CloudTAK's tile server (tasks/pmtiles, run from the cloudtak image):
 # the pod is up and not root, it reaches the CloudTAK API on the allowed path,
-# and its host on the tenant gateway answers. It does not fetch a tile: that
-# needs an uploaded basemap.
+# and its host on the tenant gateway answers. With the file store it also
+# fetches a real tile from a PMTiles archive it stores (see the end).
 #
 # Skips when the tile server is not deployed (tiles.enabled is false).
 set -euo pipefail
@@ -58,3 +58,19 @@ if [[ "${code}" == "000" || "${code}" == 5* ]]; then
   exit 1
 fi
 echo "tile server host ${host}: HTTP ${code}"
+
+# Fetches a real tile: stores a one-tile PMTiles archive in the file store and
+# asks the tile server for it with a signed token. Needs the file store. Until
+# it has passed once on a hosted run it only warns; set
+# CLOUDTAK_TILES_FETCH_STRICT=true to make a failure fail the test.
+if k get statefulset cloudtak-garage -n cloudtak >/dev/null 2>&1; then
+  if ! k exec -i -n cloudtak deploy/cloudtak-tiles -c tiles -- \
+      node --input-type=module - < "$(dirname "${BASH_SOURCE[0]}")/cloudtak-tiles-fetch.mjs"; then
+    echo "::warning::The tile fetch through the file store failed (see the output above)"
+    if [[ "${CLOUDTAK_TILES_FETCH_STRICT:-false}" == "true" ]]; then
+      exit 1
+    fi
+  fi
+else
+  echo "The file store is not deployed. Skipping the tile fetch."
+fi
