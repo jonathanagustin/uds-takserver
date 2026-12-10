@@ -1,0 +1,66 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Verify DHI base images
+
+# Checks that each Docker Hardened Images base the TAK Server Dockerfile pins by
+# digest carries a signature that verifies against Docker's published DHI key
+# (issue #1137). It is its own workflow, off the image build path, so an outage
+# at Docker or a change in the attestation shape cannot turn a required check red.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/dhi-verify.yaml
+      - .github/dhi/**
+  schedule:
+    - cron: "41 5 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      - name: Log in to dhi.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DHI_USERNAME }}
+          password: ${{ secrets.DHI_TOKEN }}
+
+      # First version: find out which verification the pinned digests answer to.
+      - name: Explore what verifies
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          key=.github/dhi/keyring-latest.pub
+          sha256sum "${key}"
+          mapfile -t refs < <(grep -ohE 'dhi\.io/[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}' .github/container-and-chart/docker/Dockerfile | sort -u)
+          printf 'pinned: %s\n' "${refs[@]}"
+          for ref in "${refs[@]}"; do
+            echo "::group::${ref}"
+            echo "--- cosign verify (image signature)"
+            cosign verify --key "${key}" --insecure-ignore-tlog=true "${ref}" 2>&1 | head -n 12
+            echo "--- cosign tree"
+            cosign tree "${ref}" 2>&1 | head -n 20
+            echo "--- cosign verify-attestation (any type)"
+            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://slsa.dev/provenance/v1 "${ref}" 2>&1 | head -n 8
+            echo "--- cosign verify-attestation (cyclonedx)"
+            cosign verify-attestation --key "${key}" --insecure-ignore-tlog=true --type https://cyclonedx.org/bom/v1.6 "${ref}" 2>&1 | head -n 8
+            echo "::endgroup::"
+          done
