@@ -40,20 +40,22 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(out['decision'], 'execute-fresh')
         self.assertEqual(sorted(out['push_install']), ['amd64', 'amd64-airgap', 'arm64'])
         self.assertEqual(out['pr_run'], 5)
+        self.assertEqual(out['push_prospective'], [])
         self.assertEqual(out['blockers'], ['signed-receipt-verification-not-wired'])
 
     def test_no_pull_request(self):
-        api = fake({'/commits/': [], '/jobs': jobs('failure')})
+        api = fake({'/commits/': [], '/jobs': jobs('failure'), '/artifacts': {'artifacts': []}})
         out = report.report(api, 'o/r', SHA, '9')
         self.assertIn('no-single-merged-pull-request', out['blockers'])
         self.assertEqual(out['push_install']['amd64']['conclusion'], 'failure')
 
     def test_missing_receipts_and_runs(self):
-        base = {'/commits/': [{'number': 7, 'merged_at': 'x', 'head': {'sha': 'b' * 40}}], '/jobs': jobs()}
+        base = {'/commits/': [{'number': 7, 'merged_at': 'x', 'head': {'sha': 'b' * 40}}], '/jobs': jobs(),
+                '/artifacts': {'artifacts': []}}
         out = report.report(fake({**base, 'workflows/test.yaml/runs': {'workflow_runs': []}}), 'o/r', SHA, '9')
         self.assertIn('no-successful-pull-request-test-run', out['blockers'])
         runs = {'workflow_runs': [{'id': 5, 'run_number': 1, 'run_attempt': 1, 'conclusion': 'success'}]}
-        out = report.report(fake({**base, 'workflows/test.yaml/runs': runs, '/artifacts': {'artifacts': []}}),
+        out = report.report(fake({**base, 'workflows/test.yaml/runs': runs}),
                             'o/r', SHA, '9')
         self.assertIn('fewer-than-three-install-receipts', out['blockers'])
 
