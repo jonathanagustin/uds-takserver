@@ -223,5 +223,28 @@ class ActiveEndpointsTests(unittest.TestCase):
         fetch.assert_not_called()
 
 
+
+class OpenConnectionTests(unittest.TestCase):
+    def test_a_refused_connection_is_retried_and_any_other_error_is_not(self):
+        calls = []
+
+        def refuse_twice(address, timeout):
+            calls.append(address)
+            if len(calls) < 3:
+                raise ConnectionRefusedError()
+            return "socket"
+
+        sleeps = []
+        with patch.object(revocation.socket, "create_connection", side_effect=refuse_twice):
+            self.assertEqual(revocation.open_connection(1234, sleep=sleeps.append), "socket")
+        self.assertEqual((len(calls), sleeps), (3, [1, 1]))
+        with patch.object(revocation.socket, "create_connection", side_effect=ConnectionRefusedError()):
+            with self.assertRaises(ConnectionRefusedError):
+                revocation.open_connection(1234, attempts=3, sleep=lambda _: None)
+        with patch.object(revocation.socket, "create_connection", side_effect=TimeoutError()) as other:
+            with self.assertRaises(TimeoutError):
+                revocation.open_connection(1234, sleep=lambda _: None)
+        self.assertEqual(other.call_count, 1)
+
 if __name__ == "__main__":
     unittest.main()

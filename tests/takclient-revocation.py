@@ -70,8 +70,26 @@ def event(uid):
 ACTIVE_ENDPOINT_PATH = "/Marti/api/clientEndPoints?showCurrentlyConnectedClients=true"
 
 
+def open_connection(port, *, attempts=6, sleep=time.sleep):
+    """Connect to the gateway port-forward, waiting out its restart.
+
+    The test task restarts `kubectl port-forward` when the gateway resets it, and
+    the revoked stream closing is one of those resets, so a connection made in the
+    next second can be refused. Only a refused connection is retried; a failed
+    TLS handshake, an authentication error or a malformed answer still fails at
+    once, as the comment on wait_for_revoked_endpoint says.
+    """
+    for attempt in range(attempts):
+        try:
+            return socket.create_connection(("127.0.0.1", port), timeout=15)
+        except ConnectionRefusedError:
+            if attempt == attempts - 1:
+                raise
+            sleep(1)
+
+
 def active_endpoints(admin_ctx, port, domain):
-    raw = socket.create_connection(("127.0.0.1", port), timeout=15)
+    raw = open_connection(port)
     with admin_ctx.wrap_socket(raw, server_hostname=f"takserver-api.{domain}") as api:
         api.settimeout(5)
         api.sendall((f"GET {ACTIVE_ENDPOINT_PATH} HTTP/1.1\r\nHost: takserver\r\n"
@@ -117,7 +135,7 @@ def main():
     admin_ctx = context(Path(admin_dir) / "admin.pem", Path(admin_dir) / "admin.key", password)
 
     def connect(ctx, uid):
-        raw = socket.create_connection(("127.0.0.1", port), timeout=15)
+        raw = open_connection(port)
         try:
             stream = ctx.wrap_socket(raw, server_hostname=f"takserver-stream.{domain}")
         except Exception:
