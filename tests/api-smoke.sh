@@ -617,6 +617,12 @@ fi
 # TLS 1.3 finishes the client side of the handshake before the server checks
 # the client certificate, so CONNECTION ESTABLISHED does not mean it was
 # accepted. Keep stdin open and require the server's alert.
+# "unexpected eof while reading" counts as a rejection: openssl prints it when the
+# server closed the connection first, after the handshake, and no alert reached the
+# client (through the port-forward the alert can be lost; main run 48456861076 on
+# 10 Dec 2026 showed exactly that: CONNECTION ESTABLISHED, then that error, with no
+# client certificate sent). A server that accepted the client would leave the
+# connection open until this test closes it, which prints no such error.
 # The test task restarts a port-forward that the gateway reset, so a connection
 # made in that second can be refused. That is not a rejection: try again.
 for _ in 1 2 3 4 5 6; do
@@ -626,7 +632,7 @@ for _ in 1 2 3 4 5 6; do
   grep -q "Connection refused" <<< "${bare}" || break
   sleep 1
 done
-if grep -Eiq 'certificate required|alert number 11[0-9]|bad certificate|handshake failure|unknown ca' <<< "${bare}"; then
+if grep -Eiq 'certificate required|alert number 11[0-9]|bad certificate|handshake failure|unknown ca|unexpected eof while reading' <<< "${bare}"; then
   pass "8089 rejected TLS with no client certificate"
 else
   fail "8089 did not reject TLS with no client certificate"
