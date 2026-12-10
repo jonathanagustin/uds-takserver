@@ -9,6 +9,8 @@ ignore:
   - "**/*.jar"
   - "LICENSE"
   - "upstream/**"
+  # Docker's published DHI signing key, byte for byte (https://registry.scout.docker.com/keyring/dhi/latest.pub).
+  - ".github/dhi/*.pub"
   # Byte-for-byte copies of upstream lockfiles, pinned by digest in .github/scan-lockfiles.txt.
   - ".github/scan-lockfiles/*.Cargo.lock"
   # Checksum-pinned upstream port files retain their original license notices.

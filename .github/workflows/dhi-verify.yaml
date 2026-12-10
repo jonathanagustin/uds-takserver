@@ -1,0 +1,51 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Verify DHI base images
+
+# Checks that each Docker Hardened Images base the TAK Server Dockerfile pins by
+# digest carries a signature that verifies against Docker's published DHI key
+# (issue #1137). It is its own workflow, off the image build path, so an outage
+# at Docker or a change in the attestation shape cannot turn a required check red.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/dhi-verify.yaml
+      - .github/scripts/verify-dhi-bases.sh
+      - .github/dhi/**
+      - .github/container-and-chart/**/Dockerfile*
+  schedule:
+    - cron: "41 5 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      - name: Log in to dhi.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DHI_USERNAME }}
+          password: ${{ secrets.DHI_TOKEN }}
+
+      # Fails when a pinned DHI digest has no signature that verifies against
+      # Docker's key, or when the signature names another digest or repository.
+      - name: Verify the pinned DHI references
+        run: ./.github/scripts/verify-dhi-bases.sh
