@@ -53,6 +53,7 @@ import {
   ensureCrl,
   finalizeTakClient,
   needsIssue,
+  issueReason,
   NOT_AFTER,
   NOT_BEFORE,
   readAdmin,
@@ -802,6 +803,35 @@ test("a replaced certificate is revoked", async () => {
   assert.equal(state.entries[0].notAfter, old[NOT_AFTER]);
 });
 
+test("issueReason names the one condition that forces a reissue and never a value (issue #939)", () => {
+  const notAfter = new Date(NOW.getTime() + 20 * DAY);
+  const annotations = {
+    [ISSUER]: "tak",
+    [SERIAL]: "aa",
+    [CALLSIGN]: "takclient-test",
+    [NOT_BEFORE]: new Date(notAfter.getTime() - 30 * DAY).toISOString(),
+    [NOT_AFTER]: notAfter.toISOString(),
+  };
+  const doc = client({ metadata: { name: "takclient-test", annotations: { [SERIAL]: "aa" } } });
+  const secret = { metadata: { annotations }, data: {} };
+  assert.equal(issueReason(doc, secret, NOW), undefined);
+  assert.equal(issueReason(doc, undefined, NOW), "the device Secret is missing");
+  assert.equal(issueReason(client(), secret, NOW), "the TakClient has no serial annotation");
+  assert.equal(issueReason(doc, { metadata: { annotations: { ...annotations, [SERIAL]: "bb" } } }, NOW),
+    "the serial on the Secret differs from the one on the TakClient");
+  assert.equal(issueReason(client({ metadata: { name: "x", annotations: { [SERIAL]: "aa" } }, spec: { callsign: "other" } }), secret, NOW),
+    "the callsign on the Secret differs from the spec");
+  assert.equal(issueReason(doc, { metadata: { annotations: { ...annotations, [ISSUER]: "file" } } }, NOW),
+    "the certificate was not issued by TAK");
+  const noDate = { metadata: { annotations: { [ISSUER]: "tak", [SERIAL]: "aa", [CALLSIGN]: "takclient-test" } } };
+  assert.equal(issueReason(doc, noDate, NOW), "the certificate validity cannot be read");
+  assert.equal(issueReason(doc, secret, new Date(NOW.getTime() + 11 * DAY)),
+    "the certificate is in the last third of its lifetime");
+  for (const text of [issueReason(doc, undefined, NOW), issueReason(doc, noDate, NOW)]) {
+    assert.doesNotMatch(String(text), /aa|bb|takclient-test/);
+  }
+});
+
 test("needsIssue renews in the last third of the issued lifetime and on a callsign change", () => {
   const notAfter = new Date(NOW.getTime() + 20 * DAY);
   const annotations = {
@@ -918,7 +948,8 @@ test("reconcile reports why it is not Ready", async () => {
   const down = fake({ tak: () => ({ status: 503, body: "" }) });
   assert.equal(await reconcileCurrentEvent(client(), "ADDED", down.d), true);
   assert.equal(down.calls.status.at(-1)!.conditions[0].reason, "TakUnavailable");
-  assert.equal(down.calls.logs[0].includes("HTTP 503"), true);
+  assert.equal(down.calls.logs.some(line => line.includes("HTTP 503")), true);
+  assert.equal(down.calls.logs[0], "TakClient takclient-test: issuing a certificate because the device Secret is missing");
 });
 
 test("reconcile skips deletes and objects being deleted", async () => {
