@@ -1,0 +1,62 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+import importlib.util
+import pathlib
+import unittest
+
+spec = importlib.util.spec_from_file_location(
+    'report', pathlib.Path(__file__).parents[1] / '.github/scripts/install-reuse-report.py')
+report = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(report)
+
+SHA = 'a' * 40
+
+
+def fake(routes):
+    def api(path):
+        for key, value in routes.items():
+            if key in path:
+                return value
+        raise ValueError(path)
+    return api
+
+
+def jobs(conclusion='success'):
+    return {'jobs': [{'name': 'validate-install (amd64)', 'conclusion': conclusion},
+                     {'name': 'validate-install (arm64)', 'conclusion': conclusion},
+                     {'name': 'validate-install (amd64, airgap)', 'conclusion': conclusion},
+                     {'name': 'validate-upgrade (amd64)', 'conclusion': 'success'}]}
+
+
+class ReportTests(unittest.TestCase):
+    def test_never_authorizes_and_lists_scenarios(self):
+        api = fake({'/commits/': [{'number': 7, 'merged_at': 'x', 'head': {'sha': 'b' * 40}}],
+                    'workflows/test.yaml/runs': {'workflow_runs': [
+                        {'id': 5, 'run_number': 2, 'run_attempt': 1, 'conclusion': 'success'}]},
+                    '/artifacts': {'artifacts': [{'name': f'install-receipt-{n}'} for n in 'abc']},
+                    '/jobs': jobs()})
+        out = report.report(api, 'o/r', SHA, '9')
+        self.assertFalse(out['reuse_authorized'])
+        self.assertEqual(out['decision'], 'execute-fresh')
+        self.assertEqual(sorted(out['push_install']), ['amd64', 'amd64-airgap', 'arm64'])
+        self.assertEqual(out['pr_run'], 5)
+        self.assertEqual(out['blockers'], ['signed-receipt-verification-not-wired'])
+
+    def test_no_pull_request(self):
+        api = fake({'/commits/': [], '/jobs': jobs('failure')})
+        out = report.report(api, 'o/r', SHA, '9')
+        self.assertIn('no-single-merged-pull-request', out['blockers'])
+        self.assertEqual(out['push_install']['amd64']['conclusion'], 'failure')
+
+    def test_missing_receipts_and_runs(self):
+        base = {'/commits/': [{'number': 7, 'merged_at': 'x', 'head': {'sha': 'b' * 40}}], '/jobs': jobs()}
+        out = report.report(fake({**base, 'workflows/test.yaml/runs': {'workflow_runs': []}}), 'o/r', SHA, '9')
+        self.assertIn('no-successful-pull-request-test-run', out['blockers'])
+        runs = {'workflow_runs': [{'id': 5, 'run_number': 1, 'run_attempt': 1, 'conclusion': 'success'}]}
+        out = report.report(fake({**base, 'workflows/test.yaml/runs': runs, '/artifacts': {'artifacts': []}}),
+                            'o/r', SHA, '9')
+        self.assertIn('fewer-than-three-install-receipts', out['blockers'])
+
+
+if __name__ == '__main__':
+    unittest.main()
