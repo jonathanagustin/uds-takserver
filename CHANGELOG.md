@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.1](https://github.com/jonathanagustin/uds-takserver/compare/v1.12.0...v1.12.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ci:** let the rerun workflow read job logs that have colour codes ([#1140](https://github.com/jonathanagustin/uds-takserver/issues/1140)) ([a278837](https://github.com/jonathanagustin/uds-takserver/commit/a278837a20e3e64b55e288047189c56c92016caf))
+* **ci:** publish k3d's ports 80 and 443 on loopback when port 443 is taken ([#1142](https://github.com/jonathanagustin/uds-takserver/issues/1142)) ([6cc92fe](https://github.com/jonathanagustin/uds-takserver/commit/6cc92fec5f957dc8d8679590fec69b56bcf51626))
+
 ## [1.12.0](https://github.com/jonathanagustin/uds-takserver/compare/v1.11.0...v1.12.0) (2026-12-10)
 
 
