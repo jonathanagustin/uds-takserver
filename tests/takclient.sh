@@ -175,7 +175,7 @@ restart_and_check() {
     echo "A restart of ${what} reissued the certificate of ${name}: serial ${serial} -> ${now_serial}, Secret uid changed: $([[ "${now_uid}" != "${secret_uid}" ]] && echo yes || echo no)" >&2
     local filter="${script_dir}/../.github/scripts/redact-then-filter.sh"
     # The operator logs the condition that forced the issue (never a value).
-    k logs -n pepr-system -l pepr.dev/controller=watcher --all-containers --tail=300 2>/dev/null \
+    k logs -n pepr-system -l pepr.dev/controller=watcher --all-containers --tail=-1 2>/dev/null \
       | "${filter}" --grep "TakClient ${name}" --tail 40 >&2 || echo "omitted unsanitizable watcher log" >&2
     exit 1
   fi
