@@ -126,8 +126,9 @@ class CheckpointIdentityTests(unittest.TestCase):
         root = Path(self.temp.name) / 'checkout'
         scripts = root / '.github/scripts'
         scripts.mkdir(parents=True)
-        for name in ('deploy-slim-core.sh', 'checkpoint-identity.py'):
+        for name in ('deploy-slim-core.sh', 'checkpoint-identity.py', 'k3d-loopback-shim.sh'):
             (scripts / name).write_bytes((ROOT / '.github/scripts' / name).read_bytes())
+            (scripts / name).chmod(0o755)
         zarf = root / 'zarf'
         calls = root / 'calls.jsonl'
         zarf.write_text('#!' + sys.executable + '\n'
@@ -162,7 +163,9 @@ class CheckpointIdentityTests(unittest.TestCase):
         root = Path(self.temp.name) / 'fresh-checkout'
         scripts = root / '.github/scripts'
         scripts.mkdir(parents=True)
-        (scripts / 'deploy-slim-core.sh').write_bytes((ROOT / '.github/scripts/deploy-slim-core.sh').read_bytes())
+        for name in ('deploy-slim-core.sh', 'k3d-loopback-shim.sh'):
+            (scripts / name).write_bytes((ROOT / '.github/scripts' / name).read_bytes())
+            (scripts / name).chmod(0o755)
         zarf = root / 'zarf'
         digest = 'sha256:6c10080c704c1cc4ee2391c70fb5dedb8b7935fc3437a0bf14b38cda79f45bcc'
         zarf.write_text('#!/bin/sh\n'
