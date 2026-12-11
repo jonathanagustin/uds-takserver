@@ -114,7 +114,10 @@ these artifacts next to the real install results and then, best effort, download
 the pull request run's signed receipts, runs the shadow verifier per scenario
 and the decision script on the set, and prints the result in the job summary.
 The decision stays `execute-fresh` (reuse is not enabled); the output shows
-which gates would still block (#419).
+which gates would still block (#419). The report also adds `runner-image-differs`
+or `runner-image-unknown` to the decision's blockers when the pull request run's
+runner image or kernel is not known to match the push's (the receipt records only
+the runner label).
 
 ## Before enabling reuse
 
