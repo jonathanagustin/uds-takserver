@@ -110,8 +110,11 @@ days). It is the actual acquired-input snapshot that `install-reuse-shadow.py`
 compares with a pull request run's signed receipt. The step is best effort
 (`continue-on-error`), runs only after the install and sanitization succeeded,
 authorizes nothing and skips nothing. The Install reuse report workflow lists
-these artifacts next to the real install results; it does not yet download or
-verify anything (#419).
+these artifacts next to the real install results and then, best effort, downloads
+the pull request run's signed receipts, runs the shadow verifier per scenario
+and the decision script on the set, and prints the result in the job summary.
+The decision stays `execute-fresh` (reuse is not enabled); the output shows
+which gates would still block (#419).
 
 ## Before enabling reuse
 
