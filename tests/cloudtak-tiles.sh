@@ -60,14 +60,14 @@ fi
 echo "tile server host ${host}: HTTP ${code}"
 
 # Fetches a real tile: stores a one-tile PMTiles archive in the file store and
-# asks the tile server for it with a signed token. Needs the file store. Until
-# it has passed once on a hosted run it only warns; set
-# CLOUDTAK_TILES_FETCH_STRICT=true to make a failure fail the test.
+# asks the tile server for it with a signed token. Needs the file store. It
+# passed on its first hosted run (amd64, arm64, air-gap), so a failure fails the
+# test; set CLOUDTAK_TILES_FETCH_STRICT=false to only warn while debugging.
 if k get statefulset cloudtak-garage -n cloudtak >/dev/null 2>&1; then
   if ! k exec -i -n cloudtak deploy/cloudtak-tiles -c tiles -- \
       node --input-type=module - < "$(dirname "${BASH_SOURCE[0]}")/cloudtak-tiles-fetch.mjs"; then
     echo "::warning::The tile fetch through the file store failed (see the output above)"
-    if [[ "${CLOUDTAK_TILES_FETCH_STRICT:-false}" == "true" ]]; then
+    if [[ "${CLOUDTAK_TILES_FETCH_STRICT:-true}" == "true" ]]; then
       exit 1
     fi
   fi
