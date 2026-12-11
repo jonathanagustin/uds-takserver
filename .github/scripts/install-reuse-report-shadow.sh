@@ -18,6 +18,8 @@ sha="${PUSH_SHA:?}"
 push_run="${PUSH_RUN_ID:?}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 mkdir -p "${out}"
+out="$(cd "${out}" && pwd)"
+report="$(cd "$(dirname "${report}")" && pwd)/$(basename "${report}")"
 
 pr="$(jq -r '.pull_request // empty' "${report}")"
 pr_run="$(jq -r '.pr_run // empty' "${report}")"
@@ -48,8 +50,8 @@ for pair in "amd64:X64-online" "amd64-airgap:X64-airgap" "arm64:ARM64-online"; d
   receipt="$(find "${dir}/receipt" -maxdepth 1 -name 'install-receipt-*.json' | head -n 1)"
   snapshot="${dir}/prospective/install-prospective.json"
   if [[ -z "${receipt}" || ! -s "${snapshot}" ]]; then note "${key}" "artifact-content-missing"; continue; fi
-  if ! (cd "${dir}/receipt" && gh attestation download "${receipt}" -R "${repo}" >/dev/null 2>&1); then
-    note "${key}" "bundle-download-failed"; continue
+  if ! (cd "${dir}/receipt" && gh attestation download "${receipt}" -R "${repo}" >/dev/null 2>"${dir}/gh.err"); then
+    note "${key}" "bundle-download-failed: $(head -c 160 "${dir}/gh.err" | tr '\n' ' ')"; continue
   fi
   bundle="$(find "${dir}/receipt" -maxdepth 1 -name '*.jsonl' | head -n 1)"
   if [[ -z "${bundle}" ]]; then note "${key}" "bundle-missing"; continue; fi

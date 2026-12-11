@@ -22,7 +22,7 @@ case "$1 $2" in
       install-receipt-*) echo '{"not":"a receipt"}' > "$dir/install-receipt-install-amd64.json" ;;
       install-prospective-*) echo '{}' > "$dir/install-prospective.json" ;;
     esac ;;
-  "attestation download") echo '{}' > "sha256:abc.jsonl" ;;
+  "attestation download") [[ -f "$3" ]] || { echo "open $3: no such file" >&2; exit 2; }; echo '{}' > "sha256:abc.jsonl" ;;
   *) exit 1 ;;
 esac
 """
@@ -40,7 +40,8 @@ def run(report, fake_gh=True):
             gh.write_text(FAKE_GH)
             gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
             env['PATH'] = f'{bindir}:{env["PATH"]}'
-        result = subprocess.run([str(SCRIPT), str(tmp / 'report.json'), str(tmp / 'out')],
+        # Relative paths, as the workflow passes them (report.json, shadow-out).
+        result = subprocess.run([str(SCRIPT), 'report.json', 'out'], cwd=tmp,
                                 env=env, capture_output=True, text=True, check=False)
         output = json.loads((tmp / 'out/reuse-report.json').read_text())
         return result, output
@@ -72,6 +73,9 @@ class ShadowDriverTests(unittest.TestCase):
                                    'arm64': {'runner': ['ubuntu-22.04-arm']}}}
         result, out = run(report)
         self.assertEqual(result.returncode, 0)
+        # The bundle download must find the receipt (relative paths) and reach the shadow.
+        self.assertFalse([v for v in out['scenario_errors'].values() if v.startswith('bundle-download-failed')],
+                         out['scenario_errors'])
         self.assertFalse(out['reuse_authorized'])
         self.assertEqual(out['decision']['decision'], 'execute-fresh')
 
