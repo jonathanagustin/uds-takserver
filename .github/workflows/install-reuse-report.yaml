@@ -25,6 +25,7 @@ jobs:
     continue-on-error: true
     permissions:
       actions: read
+      attestations: read
       contents: read
       pull-requests: read
     steps:
@@ -46,5 +47,24 @@ jobs:
             echo '### Install reuse report (report-only, nothing skipped)'
             echo '```json'
             cat report.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Downloads the pull request run's signed receipts and this push's
+      # snapshots, runs the shadow verifier per scenario and the decision script
+      # on the set. Best effort: every failure is recorded, nothing is skipped.
+      - name: Verify receipts and run the reuse decision
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUSH_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          ./.github/scripts/install-reuse-report-shadow.sh report.json shadow-out >/dev/null
+          {
+            echo '### Reuse decision (report-only, nothing skipped)'
+            echo '```json'
+            cat shadow-out/reuse-report.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
