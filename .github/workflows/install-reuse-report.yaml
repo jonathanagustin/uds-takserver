@@ -61,7 +61,8 @@ jobs:
           PUSH_SHA: ${{ github.event.workflow_run.head_sha }}
           PUSH_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          ./.github/scripts/install-reuse-report-shadow.sh report.json shadow-out >/dev/null
+          # The script prints the JSON, so it is in the log as well as the summary.
+          ./.github/scripts/install-reuse-report-shadow.sh report.json shadow-out
           {
             echo '### Reuse decision (report-only, nothing skipped)'
             echo '```json'
