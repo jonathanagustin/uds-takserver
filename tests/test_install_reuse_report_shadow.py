@@ -57,6 +57,10 @@ class ShadowDriverTests(unittest.TestCase):
         self.assertEqual(set(out['scenario_errors']), {'amd64', 'amd64-airgap', 'arm64'})
         self.assertEqual(out['scenario_errors']['amd64'], 'no-pull-request-run')
 
+    def test_missing_image_comparison_blocks(self):
+        result, out = run({'push_install': {}, 'push_prospective': []}, fake_gh=False)
+        self.assertIn('runner-image-unknown', out['decision']['blockers'])
+
     def test_missing_artifacts_are_named(self):
         result, out = run({'pull_request': 7, 'pr_run': 5, 'pr_receipts': [], 'push_prospective': [],
                            'push_install': {}}, fake_gh=False)
@@ -71,8 +75,14 @@ class ShadowDriverTests(unittest.TestCase):
                                        'install-prospective-ARM64-online-9-1'],
                   'push_install': {'amd64': {'runner': ['ubuntu-22.04']}, 'amd64-airgap': {'runner': ['ubuntu-22.04']},
                                    'arm64': {'runner': ['ubuntu-22.04-arm']}}}
+        image = {'arch': 'x86_64', 'image_os': 'ubuntu22', 'image_version': '1', 'kernel': 'k'}
+        report['runner_image_comparison'] = {
+            'amd64': {'pr': image, 'push': image, 'equal': True},
+            'amd64-airgap': {'pr': image, 'push': dict(image, image_version='2'), 'equal': False},
+            'arm64': {'pr': image, 'push': image, 'equal': True}}
         result, out = run(report)
         self.assertEqual(result.returncode, 0)
+        self.assertIn('runner-image-differs', out['decision']['blockers'])
         # The bundle download must find the receipt (relative paths) and reach the shadow.
         self.assertFalse([v for v in out['scenario_errors'].values() if v.startswith('bundle-download-failed')],
                          out['scenario_errors'])

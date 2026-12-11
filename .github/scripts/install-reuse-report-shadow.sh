@@ -74,6 +74,17 @@ if ((${#sets[@]} > 0)); then
   jq -e . <<<"${decision}" >/dev/null 2>&1 || decision='{"decision":"execute-fresh","blockers":["decide-output-invalid"]}'
 fi
 
+# The runner image and kernel are not in the receipt; the report compares them
+# from each job's annotation. Any scenario that is not equal, or any missing
+# comparison, blocks (the decision script itself does not know about it).
+image_blockers="$(jq -c '
+  (.runner_image_comparison // {}) as $c
+  | if ($c | length) == 0 then ["runner-image-unknown"]
+    elif ([$c[] | select(.equal != true)] | length) > 0 then ["runner-image-differs"]
+    else [] end' "${report}" 2>/dev/null || echo '["runner-image-unknown"]')"
+decision="$(jq -c --argjson extra "${image_blockers}" \
+  '.blockers = ((.blockers // []) + $extra | unique) | .decision = "execute-fresh"' <<<"${decision}" 2>/dev/null || echo "${decision}")"
+
 shadows='[]'
 for file in "${sets[@]}"; do
   shadows="$(jq -c --slurpfile s "${file}" '. + $s' <<<"${shadows}")"
