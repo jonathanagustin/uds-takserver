@@ -19,11 +19,27 @@ import sys
 REPO_RE = re.compile(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+')
 SHA_RE = re.compile(r'[0-9a-f]{40}')
 INSTALL_JOB = re.compile(r'^validate-install \((amd64|arm64)(, airgap)?\)$')
+IMAGE_NOTE = re.compile(r'runner arch=(\S+) kernel=(\S+) ImageOS=(\S+) ImageVersion=(\S+)')
 
 
 def gh(path):
     out = subprocess.run(['gh', 'api', path], check=True, capture_output=True, text=True, timeout=60)
     return json.loads(out.stdout)
+
+
+def runner_image(api, repo, job_id):
+    """The runner image and kernel that the job reported in its own annotation, or None."""
+    if not isinstance(job_id, int):
+        return None
+    try:
+        for note in api(f'repos/{repo}/check-runs/{job_id}/annotations?per_page=50'):
+            match = IMAGE_NOTE.search(note.get('message') or '')
+            if match:
+                return {'arch': match.group(1), 'kernel': match.group(2),
+                        'image_os': match.group(3), 'image_version': match.group(4)}
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        pass
+    return None
 
 
 def install_results(api, repo, run_id):
@@ -35,7 +51,8 @@ def install_results(api, repo, run_id):
             found[match.group(1) + ('-airgap' if match.group(2) else '')] = {
                 'conclusion': job.get('conclusion'),
                 'runner': job.get('runner_name') and job.get('labels'),
-                'runner_group': job.get('runner_group_name')}
+                'runner_group': job.get('runner_group_name'),
+                'image': runner_image(api, repo, job.get('id'))}
     return found
 
 
@@ -50,7 +67,7 @@ def prospective(api, repo, run_id):
 
 
 def report(api, repo, sha, run_id):
-    blockers = ['signed-receipt-verification-not-wired']
+    blockers = ['reuse-disabled']
     out = {'schema_version': 1, 'mode': 'report-only', 'reuse_authorized': False,
            'decision': 'execute-fresh', 'push_commit': sha, 'push_run': run_id}
     out['push_install'] = install_results(api, repo, run_id)
@@ -70,6 +87,14 @@ def report(api, repo, sha, run_id):
             out['pr_run'] = best['id']
             out['pr_install'] = install_results(api, repo, best['id'])
             out['pr_receipts'] = receipts(api, repo, best['id'])
+            # The receipt records only the runner label, so the image and kernel
+            # come from each job's own annotation. Equal only when both are known.
+            out['runner_image_comparison'] = {
+                key: {'pr': out['pr_install'].get(key, {}).get('image'),
+                      'push': out['push_install'].get(key, {}).get('image'),
+                      'equal': bool(out['pr_install'].get(key, {}).get('image')) and
+                      out['pr_install'].get(key, {}).get('image') == out['push_install'].get(key, {}).get('image')}
+                for key in sorted(out['push_install'])}
             if len(out['pr_receipts']) < 3:
                 blockers.append('fewer-than-three-install-receipts')
     out['blockers'] = blockers
