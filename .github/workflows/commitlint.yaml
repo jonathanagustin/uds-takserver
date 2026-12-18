@@ -29,12 +29,13 @@ jobs:
         with:
           node-version: 24
       - name: Check the PR title without checking out PR code
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ inputs.pull_number }}
         run: |
-          set -euo pipefail
-          title=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .title)
+          set -eu
+          title=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .title)
           unset GH_TOKEN
           npm install --ignore-scripts --no-save @commitlint/config-conventional@21.2.4 @commitlint/cli@21.2.4
-          printf '%s\n' "$title" | ./node_modules/.bin/commitlint --extends @commitlint/config-conventional
+          printf '%s\n' "${title}" | ./node_modules/.bin/commitlint --extends @commitlint/config-conventional
