@@ -4,16 +4,7 @@
 
 Pushing commits or tags and opening, updating or labeling a pull request do not start workflows. Use **Actions → select a workflow → Run workflow** and select the branch to test. A local Git pull never sends a GitHub event. The tables below list active events. Older descriptions of PR and push behavior describe conditional logic retained for compatibility, not active triggers.
 
-For a trusted branch in this repository, update it from main first. Run these commands from its checkout after the manual triggers reach the default branch. They start hosted jobs for the four [required checks](branch-protection.md).
-
-```bash
-branch=$(git branch --show-current)
-gh workflow run lint.yaml --ref "$branch"
-gh workflow run codeql.yaml --ref "$branch"
-gh workflow run dependency-review.yaml --ref "$branch" -f base=main
-```
-
-Verify that GitHub reports all four checks on the latest PR commit before merging. Run them again after updating the branch. A fork branch is outside this dispatch flow. Never dispatch privileged jobs on unreviewed fork code. The first PR that changes the triggers may need an owner-approved rollout because GitHub requires dispatch to exist on the default branch first.
+To run the four [required checks](branch-protection.md), mark a draft PR **Ready for review**. This starts Lint, CodeQL and Dependency Review. If the PR is already open for review, convert it to a draft first. Repeat after pushing more commits or rebasing. Manual dispatch is useful for diagnostics, but GitHub may exclude those results from required PR checks.
 
 For local planning, run `python3 tests/manual_paths.py path/to/file another/file` to see suggestions based on [file patterns](../.github/manual-paths.json). This list is advisory and excludes general checks. Run `.github/scripts/act-list.sh` to list jobs with act 0.2.99. It omits unsupported queue and permission keys only from temporary copies for listing. To select one supported workflow directly use `act -l -W .github/workflows/docs.yaml`.
 
@@ -29,15 +20,15 @@ Package-schema migration remains separate. [Zarf 1.0 deprecates `v1alpha1`](http
 
 | Workflow | File | Runs on | What it does |
 | --- | --- | --- | --- |
-| Lint | `lint.yaml` | manual | Runs `hk check` (the checks in [`hk.pkl`](../hk.pkl)) and the shared uds-common lint workflow |
+| Lint | `lint.yaml` | Ready for review, manual | Runs `hk check` (the checks in [`hk.pkl`](../hk.pkl)) and the shared uds-common lint workflow |
 | PR Title Check | `commitlint.yaml` | manual | Checks that the title follows Conventional Commits, with the shared uds-common commitlint workflow |
 | Test | `test.yaml` | manual | Builds the CloudTAK and PostGIS images when their inputs changed, waits for the six TAK images, then runs the install test and the upgrade test from the last release, each on amd64 and arm64. On pushes to `main`, and on pull requests with the `upgrade-pg15` label, it also runs the upgrade from release 0.6.0 (PostgreSQL 15) on both architectures. `verify-test` reports the result. A superseded run skips `verify-test` instead of failing it |
 | Unit tests | `unit-tests.yaml` | manual | Pepr module tests and the Python upgrade helper tests, with coverage in the job summary. Also the Loki query helper, CoreConfig cache listener, profile, benchmark harness, and Full Core summary tests, and the package values render. See [Coverage](../CONTRIBUTING.md#coverage) |
 | Zarf Next live qualification | `zarf-next-qualification.yaml` | manual | Creates a disposable single-node `k3d` cluster and qualifies signed Next-mode bundle deploy (`--set` values, wrong-key rejection), `optional_components` opt-out, live `v1alpha1` → `v1beta1` in-place upgrade, direct `v1beta1` `uds zarf package deploy` `--components` opt-in, and a mixed signed `v1alpha1` + `v1beta1` Next-mode bundle |
 | Package | `package.yaml` | manual | Waits for the images, then creates the dev package on amd64 and arm64, checks its architecture, and publishes it as `ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver:<arch>-<key>`. See [Package reuse](#package-reuse) |
 | Scan | `scan.yaml` | manual | Compares every selected image against authenticated released SBOMs through the strict adapter, retains the report and receipt, and comments on same-repository pull requests |
-| CodeQL | `codeql.yaml` | manual, schedule (0 6 * * 1 UTC) | CodeQL code scanning |
-| Dependency Review | `dependency-review.yaml` | manual | GitHub dependency review of the changed dependencies |
+| CodeQL | `codeql.yaml` | Ready for review, manual, schedule (0 6 * * 1 UTC) | CodeQL code scanning |
+| Dependency Review | `dependency-review.yaml` | Ready for review, manual | GitHub dependency review of the changed dependencies |
 | Docs | `docs.yaml` | workflow_call, manual, release | Builds the docs site and runs its browser tests. A broken internal link fails the build. On `main` it also deploys the site to GitHub Pages |
 
 [Review rules for main](branch-protection.md) describes the applied solo-maintainer policy, its current ruleset readback, and the optional independent-review policy. Required approvals on `main` remain at zero while the repository has one maintainer.

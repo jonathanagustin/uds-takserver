@@ -155,7 +155,7 @@ class CodeQLLanguageTests(unittest.TestCase):
         # The required JavaScript and Actions workflow stays unfiltered.
         required = yaml.load(codeql, Loader=WorkflowLoader)
         self.assertNotIn('paths', required['on'].get('pull_request') or {})
-        self.assertEqual(set(required['on']), {'workflow_dispatch', 'schedule'})
+        self.assertEqual(set(required['on']), {'workflow_dispatch', 'schedule', 'pull_request'})
 
 
 if __name__ == '__main__':

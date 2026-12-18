@@ -15,6 +15,9 @@ class WorkflowEvents(unittest.TestCase):
                 events = yaml.load(path.read_text(), Loader=yaml.BaseLoader)["on"]
                 names = {events} if isinstance(events, str) else set(events)
                 self.assertTrue(names)
+                if path.stem in {"lint", "codeql", "dependency-review"}:
+                    self.assertEqual(events["pull_request"], {"types": ["ready_for_review"]})
+                    names.remove("pull_request")
                 self.assertFalse(names - allowed, names - allowed)
                 if "schedule" in names:
                     self.assertIn("workflow_dispatch", names)

@@ -4,6 +4,8 @@
 name: Dependency Review
 
 on:
+  pull_request:
+    types: [ready_for_review]
   workflow_dispatch:
     inputs:
       base:
@@ -34,6 +36,6 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           # Findings go to the check summary; this job cannot modify PR comments.
-          base-ref: ${{ inputs.base }}
-          head-ref: ${{ github.sha }}
+          base-ref: ${{ github.event.pull_request.base.sha || inputs.base }}
+          head-ref: ${{ github.event.pull_request.head.sha || github.sha }}
           comment-summary-in-pr: never
