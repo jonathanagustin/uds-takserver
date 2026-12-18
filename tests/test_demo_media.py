@@ -1,6 +1,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 """Exercise complete redacted media errors, bounds, and pre-deploy ordering."""
+from tests.manual_paths import manual_paths
 import contextlib
 import importlib.util
 import io
@@ -135,8 +136,7 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(prepare['timeout-minutes'], '6')
         self.assertEqual(install['timeout-minutes'], '3')
         self.assertEqual(install['run'], 'timeout --kill-after=5 150 npx playwright install chromium')
-        for event in ('pull_request', 'push'):
-            self.assertIn('.github/scripts/ci-apt.py', workflow['on'][event]['paths'])
+        self.assertIn('.github/scripts/ci-apt.py', manual_paths('docs'))
 
     def test_upgrade_chapter_is_manual_only_with_default_preserved(self):
         workflow=yaml.load((ROOT/'.github/workflows/demo.yaml').read_text(),Loader=yaml.BaseLoader)

@@ -12,6 +12,7 @@ moving forward and all but two staying on the major.minor line upstream chose,
 plus one change to a unit test that the newer Tomcat requires.
 """
 
+from tests.manual_paths import manual_paths
 import re
 import subprocess
 import unittest
@@ -221,8 +222,8 @@ class FederationHubTests(unittest.TestCase):
         self.assertLess(version, netty)
         self.assertLess(netty, self.dockerfile.index("./gradlew --no-daemon"))
         self.assertIn("`netty-openssl-classes.patch`", (self.fedhub / "NOTICE.md").read_text(encoding="utf-8"))
-        workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
-        self.assertEqual(workflow.count(".github/container-and-chart/docker/netty-openssl-classes.patch"), 2)
+        workflow = manual_paths("fedhub-image")
+        self.assertEqual(workflow.count(".github/container-and-chart/docker/netty-openssl-classes.patch"), 1)
 
     def test_the_hub_gets_the_library_floors_because_the_override_covers_its_subprojects(self):
         netty = self.dockerfile.index("apply --check /tmp/netty-openssl-classes.patch")
@@ -230,16 +231,16 @@ class FederationHubTests(unittest.TestCase):
         self.assertLess(netty, floors)
         self.assertLess(floors, self.dockerfile.index("./gradlew --no-daemon"))
         self.assertIn("`transitive-library-floors.patch`", (self.fedhub / "NOTICE.md").read_text(encoding="utf-8"))
-        workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
-        self.assertEqual(workflow.count(".github/container-and-chart/docker/transitive-library-floors.patch"), 2)
+        workflow = manual_paths("fedhub-image")
+        self.assertEqual(workflow.count(".github/container-and-chart/docker/transitive-library-floors.patch"), 1)
 
     def test_the_hub_notice_and_the_ledger_say_so(self):
         self.assertIn("`dependency-security-updates.patch`", (self.fedhub / "NOTICE.md").read_text(encoding="utf-8"))
         self.assertIn("../fedhub/Dockerfile", (DOCKER / "PATCHES.md").read_text(encoding="utf-8"))
 
     def test_a_patch_change_rebuilds_the_hub_image(self):
-        workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
-        self.assertEqual(workflow.count(".github/container-and-chart/docker/dependency-security-updates.patch"), 2)
+        workflow = manual_paths("fedhub-image")
+        self.assertEqual(workflow.count(".github/container-and-chart/docker/dependency-security-updates.patch"), 1)
 
 
 class TransitiveFloorTests(unittest.TestCase):

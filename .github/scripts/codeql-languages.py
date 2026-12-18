@@ -79,7 +79,7 @@ def fetch_changed(urlopen=urllib.request.urlopen):
 
 
 def decide(urlopen=urllib.request.urlopen):
-    if os.environ.get('EVENT_NAME') == 'schedule':
+    if os.environ.get('EVENT_NAME') in ('schedule', 'workflow_dispatch'):
         return {name: True for name in LANGUAGES}
     if 'CHANGED' in os.environ:
         return classify(os.environ['CHANGED'].splitlines())

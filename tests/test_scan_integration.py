@@ -3,6 +3,7 @@
 
 """Execute Scan's handoff without substituting scanner/source acceptance."""
 
+from tests.manual_paths import manual_paths
 import copy
 import hashlib
 import importlib.util
@@ -251,7 +252,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn('tests.test_strict_scan_compare tests.test_scan_integration', units)
         self.assertEqual(units.count('tests.test_copa_evidence'), 1)
         for path in ('.github/scripts/strict-scan-compare.py', '.github/scripts/candidate-*.py'):
-            self.assertIn(path, document[True]['pull_request']['paths'])
+            self.assertIn(path, manual_paths('scan'))
 
     def test_missing_receipt_retention_and_comparison_bypass_are_rejected(self):
         for target, key, value in (('Upload exact comparison receipt', 'path', 'comment.md'),

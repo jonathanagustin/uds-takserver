@@ -4,38 +4,6 @@
 name: TAKX Mesa Xvfb GL qualification
 
 on:
-  pull_request:
-    paths:
-      - "takx/client58-public-api/**"
-      - "takx/compat/**"
-      - "takx/contour-elevation/**"
-      - "takx/contour-style/**"
-      - "takx/gl-qualification/**"
-      - "takx/kernel-client-interop/**"
-      - "takx/kernel-elevation-jni/**"
-      - "takx/kernel-feature-jni/**"
-      - "takx/kernel-java/**"
-      - "takx/kernel-native/**"
-      - "takx/kernel-regressions/**"
-      - "takx/kernel-render-context/**"
-      - "takx/kernel-spatial-db/**"
-      - "takx/kernel-texture/**"
-      - "takx/contour-grid/**"
-      - "takx/cot-conformance/**"
-      - "takx/elevation-download-compat/**"
-      - "takx/gis-java/**"
-      - "takx/mission-package/**"
-      - "takx/native-gdal-jni/**"
-      - "takx/native-las/**"
-      - "takx/sdk-coexist/**"
-      - "takx/sdk-package/**"
-      - "takx/sqlite-jdbc/**"
-      - "takx/ui-java/**"
-      - "takx/worldwind-java/**"
-      - "takx/worldwind-consumers/**"
-      - "takx/upstream_inputs.py"
-      - "takx/upstream-lfs.lock.json"
-      - ".github/workflows/takx-gl-qualification.yaml"
   workflow_dispatch:
 
 permissions:

@@ -1,8 +1,14 @@
 # CI workflows
 
-Continuous integration (CI) checks for Team Awareness Kit (TAK) services run as GitHub Actions workflows in [`.github/workflows/`](../.github/workflows/). This page lists each workflow, what starts it, and what it checks. Times are in Coordinated Universal Time (UTC).
+## Choosing checks
 
-Docs, device, benchmark, demo, unit-test-only, and repository metadata changes skip the install and upgrade matrices. Test and Package ignore the paths in [`.github/scripts/runtime-paths.sh`](../.github/scripts/runtime-paths.sh). A chart, Pepr module, network policy, value, bundle, task, image build, dependency pin, or script those jobs run still starts them. A chart SVG is one of those files. So is [`mise.toml`](../mise.toml): it pins Node, k3d, Helm, the Unified Defense Stack (UDS) command-line interface (CLI), and pnpm in the same file as the linters, and a change to any of those pins starts Test and Package. The Docs workflow builds and deploys documentation independently of package releases. Ordinary `docs:` commits do not open a package release or appear in package release notes; `feat:`, `fix:` and the configured `chore:` entries still do. Full Core decides in its own `changes` job.
+Pushing commits or tags and opening, updating or labeling a pull request do not start workflows. Use **Actions → select a workflow → Run workflow** and select the branch to test. A local Git pull never sends a GitHub event. The tables below list active events. Older descriptions of PR and push behavior describe conditional logic retained for compatibility, not active triggers.
+
+To run the four [required checks](branch-protection.md), mark a draft PR **Ready for review**. This starts Lint, CodeQL and Dependency Review. If the PR is already open for review, convert it to a draft first. Repeat after pushing more commits or rebasing. Manual dispatch is useful for diagnostics, but GitHub may exclude those results from required PR checks.
+
+For local planning, run `python3 tests/manual_paths.py path/to/file another/file` to see suggestions based on [file patterns](../.github/manual-paths.json). This list is advisory and excludes general checks. Run `.github/scripts/act-list.sh` to list jobs with act 0.2.99. It omits unsupported queue and permission keys only from temporary copies for listing. To select one supported workflow directly use `act -l -W .github/workflows/docs.yaml`.
+
+Nine timers remain active. On this public repository [standard hosted runners are free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Scheduled Benchmark and Full Core use standard runners even if a manual runner override is set. Larger runners, storage and third-party services have separate billing rules. Release events, workflow calls, workflow completion and branch protection events can also start jobs.
 
 ## Zarf CLI compatibility
 
@@ -10,26 +16,24 @@ The pinned UDS CLI 0.42.0 embeds Zarf 1.0.1. Direct Zarf package commands avoid 
 
 Package-schema migration remains separate. [Zarf 1.0 deprecates `v1alpha1`](https://github.com/zarf-dev/zarf/releases/tag/v1.0.0), which the root and common authored packages currently use implicitly (`atak/zarf.yaml` and `tests/upgrade-agent-gate/zarf.yaml` already use `zarf.dev/v1beta1`). All ten root inputs are exposed as Zarf package values and verified in `package-values` via [`tests/zarf_beta_contract.py`](../tests/zarf_beta_contract.py) (alpha/beta value parity, `chartOverrides`, `optional: true`, schema rejection, Cosign signing, and Next-mode bundle verification), [`tests/test_package_values.py`](../tests/test_package_values.py), and [`tests/test_zarf_beta_production_parity.py`](../tests/test_zarf_beta_production_parity.py) (production `v1alpha1` vs coordinated staged `zarf.dev/v1beta1` render parity, `actions.onDeploy.onSuccess` wait mapping, and `uds zarf dev lint`). In addition, [`zarf-next-qualification.yaml`](../.github/workflows/zarf-next-qualification.yaml) runs [`tests/zarf_next_live_qualification.py`](../tests/zarf_next_live_qualification.py) on a disposable `k3d` cluster to qualify signed Next-mode bundle deploy (`--set` values and wrong-key rejection), `optional_components` opt-out, live `v1alpha1` → `v1beta1` in-place upgrade, direct `v1beta1` `uds zarf package deploy` optional-component opt-in (`--components`), and a mixed signed `v1alpha1` + `v1beta1` Next-mode bundle. Moving production `zarf.yaml` and `common/zarf.yaml` to `zarf.dev/v1beta1` still awaits UDS Core bundle compatibility and direct-deploy `cloudtak` opt-in/opt-out cutover.
 
-## Pull request checks
+## Manual checks
 
 | Workflow | File | Runs on | What it does |
 | --- | --- | --- | --- |
-| Lint | `lint.yaml` | every pull request, and pushes to `main` | Runs `hk check` (the checks in [`hk.pkl`](../hk.pkl)) and the shared uds-common lint workflow |
-| PR Title Check | `commitlint.yaml` | every pull request | Checks that the title follows Conventional Commits, with the shared uds-common commitlint workflow |
-| Test | `test.yaml` | pull requests and pushes to `main` that change a relevant path ([`runtime-paths.sh`](../.github/scripts/runtime-paths.sh)) | Builds the CloudTAK and PostGIS images when their inputs changed, waits for the six TAK images, then runs the install test and the upgrade test from the last release, each on amd64 and arm64. On pushes to `main`, and on pull requests with the `upgrade-pg15` label, it also runs the upgrade from release 0.6.0 (PostgreSQL 15) on both architectures. `verify-test` reports the result. A superseded run skips `verify-test` instead of failing it |
-| Unit tests | `unit-tests.yaml` | every pull request, and pushes to `main` | Pepr module tests and the Python upgrade helper tests, with coverage in the job summary. Also the Loki query helper, CoreConfig cache listener, profile, benchmark harness, and Full Core summary tests, and the package values render. See [Coverage](../CONTRIBUTING.md#coverage) |
-| Zarf Next live qualification | `zarf-next-qualification.yaml` | pull requests touching `tests/zarf_next_live_qualification.py`, `tests/fixtures/zarf-beta-contract/**`, or the workflow, and by hand | Creates a disposable single-node `k3d` cluster and qualifies signed Next-mode bundle deploy (`--set` values, wrong-key rejection), `optional_components` opt-out, live `v1alpha1` → `v1beta1` in-place upgrade, direct `v1beta1` `uds zarf package deploy` `--components` opt-in, and a mixed signed `v1alpha1` + `v1beta1` Next-mode bundle |
-| Package | `package.yaml` | the same relevant paths as Test, pushes of those paths to `main`, and by hand | Waits for the images, then creates the dev package on amd64 and arm64, checks its architecture, and publishes it as `ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver:<arch>-<key>`. See [Package reuse](#package-reuse) |
-| Scan | `scan.yaml` | pull requests that change the package, charts, values, bundle, image builds, or submodules | Compares every selected image against authenticated released SBOMs through the strict adapter, retains the report and receipt, and comments on same-repository pull requests |
-| CodeQL | `codeql.yaml` | every pull request, pushes to `main`, and Mondays at 06:00 | CodeQL code scanning |
-| Dependency Review | `dependency-review.yaml` | every pull request | GitHub dependency review of the changed dependencies |
-| Docs | `docs.yaml` | changes to `docs-site/`, `docs/`, `adr/`, `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, or `CHANGELOG.md` | Builds the docs site and runs its browser tests. A broken internal link fails the build. On `main` it also deploys the site to GitHub Pages |
-
-A pull request whose files are all on that ignore list skips Test and Package. One relevant file still runs them, on amd64 and arm64. Full Core decides in its own `changes` job and skips the deploy when the diff does not need it. The checks that `main` requires still report on every pull request: `hk`, both CodeQL `Analyze` jobs, and `dependency-review`. Those workflows have no path filter. Lint, unit tests, and the PR title check run on every pull request too. JavaScript, TypeScript, and GitHub Actions stay in that CodeQL workflow. Python, Java/Kotlin, and C/C++ are in `codeql-extended.yaml` (see [Scheduled and opt-in gates](#scheduled-and-opt-in-gates)).
+| Lint | `lint.yaml` | Ready for review, manual | Runs `hk check` (the checks in [`hk.pkl`](../hk.pkl)) and the shared uds-common lint workflow |
+| PR Title Check | `commitlint.yaml` | manual | Checks that the title follows Conventional Commits, with the shared uds-common commitlint workflow |
+| Test | `test.yaml` | manual | Builds the CloudTAK and PostGIS images when their inputs changed, waits for the six TAK images, then runs the install test and the upgrade test from the last release, each on amd64 and arm64. On pushes to `main`, and on pull requests with the `upgrade-pg15` label, it also runs the upgrade from release 0.6.0 (PostgreSQL 15) on both architectures. `verify-test` reports the result. A superseded run skips `verify-test` instead of failing it |
+| Unit tests | `unit-tests.yaml` | manual | Pepr module tests and the Python upgrade helper tests, with coverage in the job summary. Also the Loki query helper, CoreConfig cache listener, profile, benchmark harness, and Full Core summary tests, and the package values render. See [Coverage](../CONTRIBUTING.md#coverage) |
+| Zarf Next live qualification | `zarf-next-qualification.yaml` | manual | Creates a disposable single-node `k3d` cluster and qualifies signed Next-mode bundle deploy (`--set` values, wrong-key rejection), `optional_components` opt-out, live `v1alpha1` → `v1beta1` in-place upgrade, direct `v1beta1` `uds zarf package deploy` `--components` opt-in, and a mixed signed `v1alpha1` + `v1beta1` Next-mode bundle |
+| Package | `package.yaml` | manual | Waits for the images, then creates the dev package on amd64 and arm64, checks its architecture, and publishes it as `ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver:<arch>-<key>`. See [Package reuse](#package-reuse) |
+| Scan | `scan.yaml` | manual | Compares every selected image against authenticated released SBOMs through the strict adapter, retains the report and receipt, and comments on same-repository pull requests |
+| CodeQL | `codeql.yaml` | Ready for review, manual, schedule (0 6 * * 1 UTC) | CodeQL code scanning |
+| Dependency Review | `dependency-review.yaml` | Ready for review, manual | GitHub dependency review of the changed dependencies |
+| Docs | `docs.yaml` | workflow_call, manual, release | Builds the docs site and runs its browser tests. A broken internal link fails the build. On `main` it also deploys the site to GitHub Pages |
 
 [Review rules for main](branch-protection.md) describes the applied solo-maintainer policy, its current ruleset readback, and the optional independent-review policy. Required approvals on `main` remain at zero while the repository has one maintainer.
 
-### Scan results from fork pull requests
+### Scan results
 
 A successful Scan comparison always uploads the complete `comment.md` as the
 `scan-comparison` artifact and links it from the job summary. This applies to
@@ -37,12 +41,7 @@ small and large comparisons, before any optional conversation update. The exact
 `receipt.json` is retained separately as `scan-comparison-receipt`. A failed
 scan or comparison still fails the job.
 
-Same-repository pull requests also receive the normal result comment, with an
-artifact link for a large comparison. Fork pull requests use the artifact and
-job summary because their read-only token cannot write to the upstream PR
-conversation. They keep the ordinary `pull_request` trigger and do not need an
-upstream write token for reporting.
-
+Manual scans have no pull request payload, so use the uploaded evidence and job summary.
 The [strict comparison adapter](../.github/test-infra/strict-scan-compare.md)
 uses the union of upstream and common package images, exact native image digests
 and authenticated released software bills of materials (SBOMs). Fork inputs use
@@ -93,11 +92,11 @@ The upgrade test deploys only the `takserver` package on the upgrade step when t
 
 | Workflow | File | Runs on | What it does |
 | --- | --- | --- | --- |
-| Container | `container.yaml` | changes to `.github/container-and-chart/`, the TAK submodule, or the workflow, and by hand | Builds the six TAK images on native amd64 and arm64 runners when their inputs changed, scans them, writes software bills of materials (SBOMs), and joins the two architectures into one index. See [Building the images](building.md) |
-| CloudTAK image | `cloudtak-image.yaml` | changes to the CloudTAK submodule or its build, and by hand | Builds the CloudTAK image per architecture and writes the multi-arch index. See [CloudTAK](cloudtak.md#image) |
-| PostGIS image | `postgis-image.yaml` | changes to the PostGIS build, and by hand | Builds the PostGIS image per architecture and writes the multi-arch index. See [architecture decision record (ADR) 13](../adr/0013-build-the-postgis-image-here.md) |
-| Federation Hub image | `fedhub-image.yaml` | changes to the hub's build, its chart, or the TAK submodule, and by hand | Builds the Federation Hub image per architecture, runs its smoke test and installs the chart in four configurations on a k3d cluster. On `main` it pushes the tested image, writes the multi-arch index and attests both. See [Federation Hub](federation-hub.md) |
-| Cosign | `cosign.yaml` | by hand only, with the `sign` input | Signs the published TAK images with keyless Cosign |
+| Container | `container.yaml` | manual | Builds the six TAK images on native amd64 and arm64 runners when their inputs changed, scans them, writes software bills of materials (SBOMs), and joins the two architectures into one index. See [Building the images](building.md) |
+| CloudTAK image | `cloudtak-image.yaml` | manual | Builds the CloudTAK image per architecture and writes the multi-arch index. See [CloudTAK](cloudtak.md#image) |
+| PostGIS image | `postgis-image.yaml` | manual | Builds the PostGIS image per architecture and writes the multi-arch index. See [architecture decision record (ADR) 13](../adr/0013-build-the-postgis-image-here.md) |
+| Federation Hub image | `fedhub-image.yaml` | manual | Builds the Federation Hub image per architecture, runs its smoke test and installs the chart in four configurations on a k3d cluster. On `main` it pushes the tested image, writes the multi-arch index and attests both. See [Federation Hub](federation-hub.md) |
+| Cosign | `cosign.yaml` | manual | Signs the published TAK images with keyless Cosign |
 
 The image workflows also attest the images they push. See [Verify a release](how-to/verify-a-release.md).
 
@@ -107,10 +106,10 @@ The device runs Android Tactical Assault Kit for Civilian Use (ATAK-CIV) in an A
 
 | Workflow | File | Runs on | What it does |
 | --- | --- | --- | --- |
-| ATAK | `atak.yaml` | changes to the Android application package (APK) build or the `upstream/atak-civ` submodule, and by hand | Builds the ATAK-CIV APK and uploads it |
-| ATAK device VM | `atak-vm.yaml` | changes to `atak/vm/`, `atak/ci/`, or `atak/viewer/`, and by hand | Builds the containerDisk and the viewer, boots Android under KubeVirt on k3d, reaches it over adb, and opens the phone view in a browser |
-| ATAK e2e | `atak-e2e.yaml` | changes to `atak/`, pushes to `main` that change `atak/`, and by hand | Deploys UDS Core slim and TAK Server, then the device, and checks that it connects. The device images come from GitHub Container Registry (GHCR) when their inputs are unchanged. A push to `main` moves the `5.5.1.10` tags to the tested images. See [Reused build outputs](#reused-build-outputs) and [ATAK test device](atak-device.md) |
-| ATAK uptime native | `atak-uptime-native.yaml` | changes to the viewer freshness check or that workflow, and by hand | Runs the freshness check against Prometheus 3.16.0 on a standard runner. A fresh success passes. A success still inside the lookback, and a broken status, fail. It does not deploy the device |
+| ATAK | `atak.yaml` | manual | Builds the ATAK-CIV APK and uploads it |
+| ATAK device VM | `atak-vm.yaml` | manual | Builds the containerDisk and the viewer, boots Android under KubeVirt on k3d, reaches it over adb, and opens the phone view in a browser |
+| ATAK e2e | `atak-e2e.yaml` | manual | Deploys UDS Core slim and TAK Server, then the device, and checks that it connects. The device images come from GitHub Container Registry (GHCR) when their inputs are unchanged. A push to `main` moves the `5.5.1.10` tags to the tested images. See [Reused build outputs](#reused-build-outputs) and [ATAK test device](atak-device.md) |
+| ATAK uptime native | `atak-uptime-native.yaml` | manual | Runs the freshness check against Prometheus 3.16.0 on a standard runner. A fresh success passes. A success still inside the lookback, and a broken status, fail. It does not deploy the device |
 
 Manual **ATAK e2e** runs accept an `uptime_probe` boolean. It adds only the Core
 monitoring layer, leaves Grafana at zero replicas, and checks the authenticated
@@ -135,11 +134,11 @@ The ATAK e2e run reuses anything whose inputs have not changed, so a typical run
 - **ATAK Zarf package.** After a passing run, the job publishes the package to `packages/atak-device:5.5.1.10-<hash>`. The next run with the same package inputs and images deploys it from GHCR instead of creating it.
 - **UDS Core slim checkpoint.** [`deploy-slim-core.sh`](../.github/scripts/deploy-slim-core.sh) pulls `k3d-core-slim-dev` from this repository's mirror (`checkpoints/k3d-core-slim-dev`) and checks its digest. The `mirror-checkpoint.yaml` workflow copies new versions from upstream. When the mirror lacks a version, the script pulls from upstream (`ghcr.io/defenseunicorns/dev/uds/checkpoints`). ATAK e2e also keeps the 5.5 GB tarball in the Actions cache. Only `main` and manual runs save it.
 
-A Renovate bump of `slim_core_version` runs the mirror workflow on its pull request. The workflow copies the new version and prints the digest line to add to `slim_core_digests`. Until that line is added, the script pulls the new version by tag and warns.
+For a Core version bump, dispatch the checkpoint mirror manually before running dependent jobs.
 
 ### Who can publish a keyed image
 
-A pull request from a branch of this repository can push keyed image tags and keyed Zarf packages to GHCR, and sign them with the pull request run's identity. Pull requests from forks cannot: every publishing step is conditioned on `github.event.pull_request.head.repo.full_name == github.repository`. Plain tags and release tags are published only from `main` or a release.
+Only dispatch workflows with package write permissions on trusted refs. A manual image build may publish signed keyed tags to GHCR. Opening a pull request alone cannot publish packages.
 
 A later run on `main` that finds a keyed tag for its inputs reuses it. It checks that the tag exists and that its digest and configuration match what it expects, but it does not check which run pushed it. The first push to a key wins and tags are not rewritten. So keyed images are trusted at the level of write access to this repository: someone who can push a branch here can pre-seed a key with other content.
 
@@ -151,35 +150,27 @@ To force a rebuild of every keyed image, change `KEY_SALT` in `device-images.sh`
 
 | Workflow | File | Runs on | What it does |
 | --- | --- | --- | --- |
-| Full Core | `full-core.yaml` | daily at 07:17, by hand, pull requests labeled `full-core`, and pull requests or pushes to `main` that change backup, monitoring, UDS Core integration, the bundles, or Full Core's own workflow and tests (`.github/scripts/full-core-paths.sh`) | The `full-core` job reports success when the run passed or was not needed, so it can be a required check. A cancelled validation skips that job instead of failing it. Deploys full UDS Core and the package on amd64 and arm64, then runs `test:all` and `test:full-core`. See [ADR 15](../adr/0015-full-core-is-a-scheduled-gate.md) |
-| Benchmark | `benchmark.yaml` | Mondays at 09:41, by hand, and pull requests labeled `benchmark` | Installs the current branch, runs the TAK load tester, and plots the results. Adding a different label does not start it and does not cancel a run already going. See [Benchmarks](benchmarks.md) |
-| Scorecard | `scorecard.yaml` | Saturdays at 01:30, pushes to `main`, branch protection changes, and by hand | OpenSSF Scorecard, through the shared uds-common workflow |
-| Native sanitizers | `native-sanitizers.yaml` | pushes to `main` that change the SystemClock JNI sources or their test, and Wednesdays at 04:30 | AddressSanitizer and UndefinedBehaviorSanitizer on `takx/compat` `system-clock.c`, `clock-reference.c`, and `clock-routing-fixture.c`. The libLAS consumer sanitizer stays in the opt-in native-las proof. This job does not run on pull requests |
-| Rerun runner port conflict | `rerun-runner-port-conflict.yaml` | when Test, Full Core or ATAK e2e finishes with a failure on its first attempt | Reruns the failed jobs once when a failed job's log shows `failed to bind host port for 0.0.0.0:443` (a runner that already had a listener on 443, [issue #928](https://github.com/jonathanagustin/uds-takserver/issues/928)). Does nothing on a second attempt or for any other failure, checks out only the default branch, and reads no secret |
-| Install reuse report | `install-reuse-report.yaml` | when Test finishes on a push to `main` | Report-only step of [issue #419](https://github.com/jonathanagustin/uds-takserver/issues/419) (rollout set in #1098). Prints the real install results of the push next to the pull request run that would have been reused, with its receipt artifacts. A second step downloads the pull request run's signed receipts and the push's `install-prospective-*` snapshots, runs `install-reuse-shadow.py` per scenario and `install-reuse-decide.py` on the set, and prints the result (`install-reuse-report-shadow.sh`). The first step also compares the runner image and kernel that the pull request run's job and the push's job each report in their own annotation (`runner_image_comparison`; unknown counts as different), which the receipt does not record; every failure is recorded and nothing is skipped, `INSTALL_REUSE_ENABLED` is unset, so the decision is always `execute-fresh`, and it is not a required check. Reads run metadata only and checks out only the default branch |
-| Mirror the UDS Core checkpoint | `mirror-checkpoint.yaml` | changes to the checkpoint versions, and by hand | Copies each `k3d-core-slim-dev` version that CI deploys into this repository's GHCR, with the same digest |
-| Demo Video | `demo.yaml` | pull requests that change the demo scripts, and by hand | Records the demo videos. Only a manual run from `main` publishes and signs them. See [Demo videos](../CONTRIBUTING.md#demo-videos) |
-| CodeQL languages | `codeql-extended.yaml` | pushes to `main` that change Python, TAKX Java, or first-party C/C++ under `takx/`, and Tuesdays at 05:00 | CodeQL for Python, Java/Kotlin, and C/C++ with `build-mode: none`. A push runs only the languages whose paths changed. The Tuesday run scans all three. Pull requests do not start it. Checkout and CodeQL use the same pinned digests as `codeql.yaml` |
-| Docker Hardened Images (DHI) TAK Server spike | `dhi-takserver-spike.yaml` | pull requests touching `.github/workflows/dhi-takserver-spike.yaml`, and by hand | Evaluation-only spike for [issue #852](https://github.com/jonathanagustin/uds-takserver/issues/852). Builds `takserver-api` on amd64 and arm64 using DHI Temurin 17 Debian 13 `-dev` base images and smoke-tests the entrypoint toolchain (`java`, `keytool`, `curl`, `nc`, `ps`, `openssl`). Does not change shipped images or replace full [ADR 25](../adr/0025-temurin-runtime-candidate.md) qualification |
-
-A pull request without the `benchmark` label skips Benchmark. Adding that label, or pushing to a pull request that already has it, runs the job. Adding any other label does not. Full Core also runs without its label when the path filter matches. Adding the `full-core` label, or pushing to a pull request that already has it, runs that job. A push to `main` still runs Full Core when the pushed commits change a Full Core path.
+| Full Core | `full-core.yaml` | manual, schedule (17 7 * * * UTC) | The `full-core` job reports success when the run passed or was not needed, so it can be a required check. A cancelled validation skips that job instead of failing it. Deploys full UDS Core and the package on amd64 and arm64, then runs `test:all` and `test:full-core`. See [ADR 15](../adr/0015-full-core-is-a-scheduled-gate.md) |
+| Benchmark | `benchmark.yaml` | manual, schedule (41 9 * * 1 UTC) | Installs the current branch, runs the TAK load tester, and plots the results. Adding a different label does not start it and does not cancel a run already going. See [Benchmarks](benchmarks.md) |
+| Scorecard | `scorecard.yaml` | branch_protection_rule, schedule (30 1 * * 6 UTC), manual | OpenSSF Scorecard, through the shared uds-common workflow |
+| Native sanitizers | `native-sanitizers.yaml` | manual, schedule (30 4 * * 3 UTC) | AddressSanitizer and UndefinedBehaviorSanitizer on `takx/compat` `system-clock.c`, `clock-reference.c`, and `clock-routing-fixture.c`. The libLAS consumer sanitizer stays in the opt-in native-las proof. This job does not run on pull requests |
+| Rerun runner port conflict | `rerun-runner-port-conflict.yaml` | workflow_run | Reruns the failed jobs once when a failed job's log shows `failed to bind host port for 0.0.0.0:443` (a runner that already had a listener on 443, [issue #928](https://github.com/jonathanagustin/uds-takserver/issues/928)). Does nothing on a second attempt or for any other failure, checks out only the default branch, and reads no secret |
+| Install reuse report | `install-reuse-report.yaml` | workflow_run | Report-only step of [issue #419](https://github.com/jonathanagustin/uds-takserver/issues/419) (rollout set in #1098). Prints the real install results of the push next to the pull request run that would have been reused, with its receipt artifacts. A second step downloads the pull request run's signed receipts and the push's `install-prospective-*` snapshots, runs `install-reuse-shadow.py` per scenario and `install-reuse-decide.py` on the set, and prints the result (`install-reuse-report-shadow.sh`). The first step also compares the runner image and kernel that the pull request run's job and the push's job each report in their own annotation (`runner_image_comparison`; unknown counts as different), which the receipt does not record; every failure is recorded and nothing is skipped, `INSTALL_REUSE_ENABLED` is unset, so the decision is always `execute-fresh`, and it is not a required check. Reads run metadata only and checks out only the default branch |
+| Mirror the UDS Core checkpoint | `mirror-checkpoint.yaml` | manual | Copies each `k3d-core-slim-dev` version that CI deploys into this repository's GHCR, with the same digest |
+| Demo Video | `demo.yaml` | manual | Records the demo videos. Only a manual run from `main` publishes and signs them. See [Demo videos](../CONTRIBUTING.md#demo-videos) |
+| CodeQL languages | `codeql-extended.yaml` | manual, schedule (0 5 * * 2 UTC) | CodeQL for Python, Java/Kotlin, and C/C++ with `build-mode: none`. A push runs only the languages whose paths changed. The Tuesday run scans all three. Pull requests do not start it. Checkout and CodeQL use the same pinned digests as `codeql.yaml` |
+| Docker Hardened Images (DHI) TAK Server spike | `dhi-takserver-spike.yaml` | manual | Evaluation-only spike for [issue #852](https://github.com/jonathanagustin/uds-takserver/issues/852). Builds `takserver-api` on amd64 and arm64 using DHI Temurin 17 Debian 13 `-dev` base images and smoke-tests the entrypoint toolchain (`java`, `keytool`, `curl`, `nc`, `ps`, `openssl`). Does not change shipped images or replace full [ADR 25](../adr/0025-temurin-runtime-candidate.md) qualification |
 
 ## Concurrency
 
-Test, Package, Benchmark, the image workflows, and the ATAK workflows each use one concurrency group per workflow and ref. A newer pull request push cancels only that pull request's older run. A newer push to `main` cancels only that workflow's older push. Two pull requests do not cancel each other, and a pull request does not cancel `main`.
-
-A schedule and a `workflow_dispatch` each get a group of their own, so they are not cancelled and they do not wait behind a push. Benchmark's weekly run uses that same isolation. A pull request label other than `benchmark` also gets its own run id, so it does not cancel a benchmark validation. Release keeps `cancel-in-progress: false` and groups by tag. Demo Video is unchanged. A finished run is kept.
-
-On `main`, the previous setting left the running validation in place (`cancel-in-progress` false) and queued the newest push behind it. One pending run was allowed, so an older hung run held every later push until the job timeout. Cancelling the superseded push drops that run. The nightly Full Core and a manual benchmark stay in their own groups, so a push does not cancel them.
-
-Full Core puts that group on `validate-full-core`, per architecture, and only when the path check said to run. A docs push still reports the `full-core` check, and it does not cancel a validation that is already in progress. `verify-test` and `full-core` skip themselves when the run was cancelled, so the cancelled run does not leave a failed aggregate on the new head.
+Scheduled and manual jobs use separate concurrency groups in Test, Benchmark and Full Core. In Lint and Dependency Review, a newer dispatch on the same ref cancels the previous run. PR title checks group by PR number.
 
 ## Releases
 
 | Workflow | File | Runs on | What it does |
 | --- | --- | --- | --- |
-| Release Please | `release-please.yaml` | pushes to `main` | Opens or updates the release pull request. Creates a draft with its exact Git tag, verifies charts, then calls the package publisher. Promotes the draft only after both signed architecture packages and provenance verify; Docs follows promotion |
-| Release | `release.yaml` | a published release, a call from Release Please, and by hand with an existing tag | Builds the released package with its SBOM on amd64 and arm64, signs it keylessly, publishes it, and attests its build provenance. See [Verify a release](how-to/verify-a-release.md) |
+| Release Please | `release-please.yaml` | manual | Opens or updates the release pull request. Creates a draft with its exact Git tag, verifies charts, then calls the package publisher. Promotes the draft only after both signed architecture packages and provenance verify; Docs follows promotion |
+| Release | `release.yaml` | release, workflow_call, manual | Builds the released package with its SBOM on amd64 and arm64, signs it keylessly, publishes it, and attests its build provenance. See [Verify a release](how-to/verify-a-release.md) |
 
 ## Other clusters
 
@@ -259,12 +250,7 @@ Cluster workflows select Python 3.12 explicitly before deployment and test virtu
 environments. The pinned QUIC dependencies require a newer interpreter than the
 Ubuntu 22 system Python 3.10; their package versions and assertions stay pinned.
 
-Lint, Unit tests, CodeQL, dependency review, image scanning, and PR title checks
-cancel superseded runs for the same pull request or branch. CodeQL schedules
-remain separate from push validation. Test, Lint, Unit tests,
-and PR title checks do not rerun when a milestone is assigned. PR title checks
-still validate title and body edits, so a skipped edit cannot replace a failed
-required title check.
+After editing a PR title, dispatch PR Title Check with its number. Check the latest commit again after rebasing.
 
 ## Limits on supporting jobs
 
@@ -459,7 +445,6 @@ never the terminal or an issue. Verify the artifact's run, attempt and source
 through GitHub metadata before interpreting its contents. Encryption protects
 confidentiality; it does not turn diagnostics into acceptance, recover discarded
 tail bytes, establish a causal explanation or authorize another trial.
-
 
 ### Release readiness
 

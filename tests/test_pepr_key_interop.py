@@ -3,6 +3,7 @@
 
 """Static checks on the config image to Pepr controller key check."""
 
+from tests.manual_paths import manual_paths
 import pathlib
 import unittest
 
@@ -55,7 +56,7 @@ class PeprKeyInteropTests(unittest.TestCase):
             "pepr/package.json",
         ):
             with self.subTest(path=path):
-                self.assertIn(f"      - {path}\n", workflow)
+                self.assertIn(path, manual_paths("pepr-key-interop"))
         self.assertIn("schedule:", workflow)
         self.assertIn("./tests/pepr-key-interop.sh", workflow)
 

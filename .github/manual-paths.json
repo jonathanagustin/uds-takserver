@@ -1,0 +1,297 @@
+{
+  "api-suite-standalone": [
+    "tests/crud/standalone/**",
+    "tests/vrtak/**",
+    "pepr/capabilities/takclient-pki.ts",
+    ".github/workflows/api-suite-standalone.yaml"
+  ],
+  "atak-e2e": [
+    "atak/**",
+    "!atak/scenarios/**",
+    "atak/scenarios/android-interoperability.py",
+    "atak/scenarios/observe-peer.py",
+    "atak/scenarios/android-ui.py",
+    "atak/scenarios/radial-details.py",
+    "atak/scenarios/details-icon.json",
+    "takx/mission-package/build_fixture.py",
+    "takx/mission-package/fixtures.lock.json",
+    "takx/mission-package/fixtures/manifest.xml",
+    "takx/mission-package/fixtures/point.cot",
+    "takx/mission-package/fixtures/README.txt",
+    "demo/atak-adb.sh",
+    ".github/workflows/atak-e2e.yaml"
+  ],
+  "atak-uptime-native": [
+    "atak/ci/uptime-probe.py",
+    "tests/test_atak_uptime_native.py",
+    ".github/workflows/atak-uptime-native.yaml"
+  ],
+  "atak-vm": [
+    "atak/vm/**",
+    "atak/viewer/**",
+    "atak/deploy/**",
+    "atak/ci/vm-smoke.sh",
+    "atak/ci/viewer-smoke.sh",
+    ".github/scripts/redact-then-filter.sh",
+    ".github/scripts/redact-logs.py",
+    ".github/scripts/ci-tool.sh",
+    ".github/ci-tools/tools.tsv",
+    ".dockerignore",
+    ".github/workflows/atak-vm.yaml"
+  ],
+  "atak": [
+    "atak/apk/**",
+    "atak/ci/build-apk.sh",
+    "upstream/atak-civ",
+    ".gitmodules",
+    ".github/workflows/atak.yaml"
+  ],
+  "cloudtak-image": [
+    ".gitmodules",
+    "upstream/cloudtak",
+    ".github/container-and-chart/cloudtak/**",
+    ".github/workflows/cloudtak-image.yaml",
+    ".github/workflows/image-keys.yaml",
+    ".github/actions/attest-images/**",
+    ".github/scripts/candidate-*.py"
+  ],
+  "codeql-extended": [
+    "*.py",
+    "*.pyi",
+    "**/*.py",
+    "**/*.pyi",
+    "takx/*.java",
+    "takx/**/*.java",
+    "tests/*.java",
+    "tests/**/*.java",
+    "takx/*.c",
+    "takx/**/*.c",
+    "takx/*.cc",
+    "takx/**/*.cc",
+    "takx/*.cpp",
+    "takx/**/*.cpp",
+    "takx/*.cxx",
+    "takx/**/*.cxx",
+    "takx/*.h",
+    "takx/**/*.h",
+    "takx/*.hh",
+    "takx/**/*.hh",
+    "takx/*.hpp",
+    "takx/**/*.hpp",
+    "takx/*.hxx",
+    "takx/**/*.hxx",
+    ".github/workflows/codeql-extended.yaml",
+    ".github/workflows/codeql-language.yaml",
+    ".github/scripts/codeql-languages.py"
+  ],
+  "container": [
+    ".github/container-and-chart/**",
+    ".github/workflows/container.yaml",
+    ".github/scripts/merge-image-manifests.sh",
+    ".github/scripts/copa-patch.sh",
+    ".github/scripts/copa-evidence.py",
+    "tests/test_copa_evidence.py",
+    ".github/actions/attest-images/**",
+    ".github/scripts/candidate-*.py",
+    ".gitmodules",
+    "upstream/takserver"
+  ],
+  "demo": [
+    ".github/workflows/demo.yaml",
+    "demo/**",
+    "!demo/ui-reel/**",
+    "!demo/README.md",
+    "tests/demo/**",
+    "tests/playwright.demo.config.ts"
+  ],
+  "dhi-takserver-spike": [
+    ".github/workflows/dhi-takserver-spike.yaml"
+  ],
+  "dhi-verify": [
+    ".github/workflows/dhi-verify.yaml",
+    ".github/scripts/verify-dhi-bases.sh",
+    ".github/dhi/**",
+    ".github/container-and-chart/**/Dockerfile*"
+  ],
+  "docs": [
+    "docs-site/**",
+    "docs/**",
+    "adr/**",
+    "README.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "CHANGELOG.md",
+    ".github/workflows/docs.yaml",
+    ".github/scripts/ci-apt.py",
+    ".github/scripts/check-docs-browser.py",
+    ".github/scripts/docs-browser-smoke.cjs",
+    ".github/scripts/redact-logs.py"
+  ],
+  "fedhub-image": [
+    ".github/container-and-chart/fedhub/**",
+    "charts/federation-hub/**",
+    "fedhub/**",
+    ".github/container-and-chart/docker/maven-central-mirror.init.gradle",
+    ".github/container-and-chart/docker/dependency-security-updates.patch",
+    ".github/container-and-chart/docker/netty-openssl-classes.patch",
+    ".github/container-and-chart/docker/transitive-library-floors.patch",
+    ".github/scripts/ci-tool.sh",
+    ".github/scripts/k3d-load-image.sh",
+    ".github/ci-tools/tools.tsv",
+    ".github/workflows/fedhub-image.yaml",
+    ".gitmodules",
+    "upstream/takserver"
+  ],
+  "garage-image": [
+    "upstream/garage",
+    ".gitmodules",
+    ".github/container-and-chart/garage/**",
+    ".github/workflows/garage-image.yaml"
+  ],
+  "geos-local-qualification": [
+    "takx/geos-cache/**",
+    "takx/native-geos/**",
+    ".github/workflows/geos-local-qualification.yaml"
+  ],
+  "gles-cache": [
+    "takx/gles-cache/**",
+    ".github/workflows/gles-cache.yaml"
+  ],
+  "mdbtools-cache": [
+    "takx/mdbtools-cache/**",
+    ".github/workflows/mdbtools-cache.yaml"
+  ],
+  "mirror-checkpoint": [
+    ".github/scripts/deploy-slim-core.sh",
+    ".github/workflows/mirror-checkpoint.yaml",
+    "tasks.yaml",
+    "tests/upgrade.sh"
+  ],
+  "mirror-ci-tools": [
+    ".github/ci-tools/tools.tsv",
+    ".github/scripts/ci-tool.sh",
+    ".github/workflows/mirror-ci-tools.yaml"
+  ],
+  "native-cache-pr": [
+    "takx/registry-cache/**",
+    "takx/native-deps/build.py",
+    "takx/native-deps/DracoSourceProbe.cpp",
+    "takx/geos-cache/**",
+    "takx/native-geos/**",
+    ".github/workflows/native-cache-pr.yaml"
+  ],
+  "native-sanitizers": [
+    "takx/compat/build-system-clock.py",
+    "takx/compat/test-system-clock.py",
+    "takx/compat/src/main/native/**",
+    "takx/compat/src/test/native/**",
+    "takx/compat/src/main/java/android/os/SystemClock.java",
+    "takx/compat/src/test/java/clock/**",
+    ".github/workflows/native-sanitizers.yaml",
+    "tests/test_native_sanitizers.py"
+  ],
+  "package-key-portability": [
+    ".github/scripts/dev-package.sh",
+    ".github/scripts/publish-dev-package.py",
+    "tests/test_dev_package_key.py",
+    ".github/workflows/package-key-portability.yaml"
+  ],
+  "pepr-key-interop": [
+    ".github/container-and-chart/docker/publish-cert-configmap.sh",
+    "pepr/capabilities/takclient-pki.ts",
+    "pepr/package.json",
+    "pepr/package-lock.json",
+    "tests/pepr-key-interop.sh",
+    ".github/workflows/pepr-key-interop.yaml"
+  ],
+  "postgis-image": [
+    ".github/container-and-chart/postgis/**",
+    ".github/workflows/postgis-image.yaml",
+    ".github/workflows/image-keys.yaml",
+    ".github/actions/attest-images/**",
+    ".github/scripts/candidate-*.py"
+  ],
+  "proj-cache": [
+    "takx/proj-cache/**",
+    ".github/workflows/proj-cache.yaml"
+  ],
+  "scan-maintenance": [
+    ".github/scripts/scan-maintenance.py"
+  ],
+  "scan": [
+    "zarf.yaml",
+    "common/**/zarf.yaml",
+    "charts/takserver/**",
+    "charts/**",
+    "values/**",
+    "bundle/**",
+    ".github/container-and-chart/**",
+    ".github/workflows/scan.yaml",
+    ".github/actions/install-uds-cli/**",
+    ".github/scripts/ci-tool.sh",
+    ".github/ci-tools/tools.tsv",
+    ".github/actions/wait-for-app-images/**",
+    ".github/scripts/pin-image-tags.sh",
+    ".github/scripts/strict-scan-compare.py",
+    ".github/scan-new-repositories.txt",
+    ".github/scan-unscannable-repositories.txt",
+    ".github/scan-lockfiles.txt",
+    ".github/scan-lockfiles/**",
+    ".github/scripts/candidate-*.py",
+    ".github/test-infra/release-binding.py",
+    ".github/test-infra/release-readiness.py",
+    "tests/test_strict_scan_compare.py",
+    ".gitmodules",
+    "upstream/**"
+  ],
+  "takx-desktop-prototype": [
+    "takx/desktop-prototype/ci/trigger"
+  ],
+  "takx-gl-qualification": [
+    "takx/client58-public-api/**",
+    "takx/compat/**",
+    "takx/contour-elevation/**",
+    "takx/contour-style/**",
+    "takx/gl-qualification/**",
+    "takx/kernel-client-interop/**",
+    "takx/kernel-elevation-jni/**",
+    "takx/kernel-feature-jni/**",
+    "takx/kernel-java/**",
+    "takx/kernel-native/**",
+    "takx/kernel-regressions/**",
+    "takx/kernel-render-context/**",
+    "takx/kernel-spatial-db/**",
+    "takx/kernel-texture/**",
+    "takx/contour-grid/**",
+    "takx/cot-conformance/**",
+    "takx/elevation-download-compat/**",
+    "takx/gis-java/**",
+    "takx/mission-package/**",
+    "takx/native-gdal-jni/**",
+    "takx/native-las/**",
+    "takx/sdk-coexist/**",
+    "takx/sdk-package/**",
+    "takx/sqlite-jdbc/**",
+    "takx/ui-java/**",
+    "takx/worldwind-java/**",
+    "takx/worldwind-consumers/**",
+    "takx/upstream_inputs.py",
+    "takx/upstream-lfs.lock.json",
+    ".github/workflows/takx-gl-qualification.yaml"
+  ],
+  "takx-gl-runner-image": [
+    "takx/gl-runner/**",
+    ".github/workflows/takx-gl-runner-image.yaml"
+  ],
+  "takx-native-caches": [
+    "takx/native-caches/**",
+    ".github/workflows/takx-native-caches.yaml"
+  ],
+  "zarf-next-qualification": [
+    "tests/zarf_next_live_qualification.py",
+    "tests/zarf_beta_package_qualification.py",
+    "tests/fixtures/zarf-beta-contract/**",
+    ".github/workflows/zarf-next-qualification.yaml"
+  ]
+}

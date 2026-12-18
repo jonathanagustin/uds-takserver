@@ -1,11 +1,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 
-# Python, Java/Kotlin, and C/C++ CodeQL. JavaScript, TypeScript, and Actions
-# stay in codeql.yaml, which remains a pull-request check with no path filter.
-#
-# These languages run on a push to main only when a changed path belongs to
-# that language, and on Tuesday at 05:00 UTC. They do not run on pull requests.
+# Run all three languages manually or weekly on Tuesday at 05:00 UTC.
 # build-mode none avoids autobuild: the TAKX Java and C/C++ trees are opt-in
 # source profiles, not a repository build CodeQL can compile. C/C++ is limited
 # to takx/. Java is takx/ plus the two first-party tests outside it.
@@ -13,45 +9,14 @@
 name: CodeQL languages
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "*.py"
-      - "*.pyi"
-      - "**/*.py"
-      - "**/*.pyi"
-      - "takx/*.java"
-      - "takx/**/*.java"
-      - "tests/*.java"
-      - "tests/**/*.java"
-      - "takx/*.c"
-      - "takx/**/*.c"
-      - "takx/*.cc"
-      - "takx/**/*.cc"
-      - "takx/*.cpp"
-      - "takx/**/*.cpp"
-      - "takx/*.cxx"
-      - "takx/**/*.cxx"
-      - "takx/*.h"
-      - "takx/**/*.h"
-      - "takx/*.hh"
-      - "takx/**/*.hh"
-      - "takx/*.hpp"
-      - "takx/**/*.hpp"
-      - "takx/*.hxx"
-      - "takx/**/*.hxx"
-      - ".github/workflows/codeql-extended.yaml"
-      - ".github/workflows/codeql-language.yaml"
-      - ".github/scripts/codeql-languages.py"
+  workflow_dispatch:
   schedule:
     - cron: "0 5 * * 2"
 
 permissions:
   contents: read
 
-# A main push cancels only an older push of this workflow. The Tuesday run
-# uses a different event name, so it stays in its own group.
+# Keep scheduled and manual runs separate.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}

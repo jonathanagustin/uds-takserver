@@ -4,11 +4,6 @@
 name: GEOS local qualification
 
 on:
-  pull_request:
-    paths:
-      - "takx/geos-cache/**"
-      - "takx/native-geos/**"
-      - ".github/workflows/geos-local-qualification.yaml"
   workflow_dispatch:
     inputs:
       publish:

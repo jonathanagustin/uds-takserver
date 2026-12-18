@@ -4,16 +4,6 @@
 name: TAKX libglvnd native cache
 
 on:
-  pull_request:
-    paths:
-      - "takx/gles-cache/**"
-      - ".github/workflows/gles-cache.yaml"
-  push:
-    branches:
-      - main
-    paths:
-      - "takx/gles-cache/**"
-      - ".github/workflows/gles-cache.yaml"
   workflow_dispatch:
     inputs:
       publish:

@@ -2,19 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: Package key portability
 on:
-  pull_request:
-    paths:
-      - .github/scripts/dev-package.sh
-      - .github/scripts/publish-dev-package.py
-      - tests/test_dev_package_key.py
-      - .github/workflows/package-key-portability.yaml
-  push:
-    branches: [main]
-    paths:
-      - .github/scripts/dev-package.sh
-      - .github/scripts/publish-dev-package.py
-      - tests/test_dev_package_key.py
-      - .github/workflows/package-key-portability.yaml
   workflow_dispatch:
 permissions:
   contents: read

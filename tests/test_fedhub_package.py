@@ -3,6 +3,7 @@
 
 """Static checks on the Federation Hub Zarf package (fedhub/)."""
 
+from tests.manual_paths import manual_paths
 import pathlib
 import re
 import unittest
@@ -80,13 +81,12 @@ class DeployTestTests(unittest.TestCase):
     def test_the_password_is_not_a_fixed_string(self):
         self.assertRegex(self.script, r'password="deploy-test-\$\(openssl rand -hex 8\)"')
 
-    def test_ci_runs_it_after_zarf_init(self):
+    def test_manual_ci_runs_it_after_zarf_init(self):
         workflow = read(".github/workflows/fedhub-image.yaml")
         step = workflow.split("- name: Create and deploy the Federation Hub package", 1)[1].split("\n      - name:", 1)[0]
         self.assertLess(step.index("uds zarf init"), step.index("./fedhub/ci/deploy-test.sh"))
         self.assertIn("uds zarf package create fedhub", step)
-        paths = workflow.split("pull_request:", 1)[1].split("push:", 1)[0]
-        self.assertIn("- fedhub/**", re.sub(r"[ \t]+", " ", paths))
+        self.assertIn("fedhub/**", manual_paths("fedhub-image"))
 
 
 if __name__ == "__main__":

@@ -124,10 +124,10 @@ if [[ "$(${script} benchmark-runs pull_request synchronize "" true)" == true \
 else
   bad "benchmark run predicate"
 fi
-if grep -F -q 'push:' "${wf}/full-core.yaml" && grep -F -q 'branches: [main]' "${wf}/full-core.yaml"; then
-  ok "full-core still validates relevant main pushes"
+if grep -q '^  workflow_dispatch:' "${wf}/full-core.yaml" && grep -q '^  schedule:' "${wf}/full-core.yaml" && ! grep -Eq '^  (push|pull_request):' "${wf}/full-core.yaml"; then
+  ok "full-core runs manually and on schedule"
 else
-  bad "full-core lost main push validation"
+  bad "unexpected full-core events"
 fi
 require_expr "${wf}/codeql.yaml" '${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}' "codeql separates scheduled scans from push validation"
 require_expr "${wf}/codeql.yaml" "${gate_cancel}" "codeql cancels only superseded PR and push validation"

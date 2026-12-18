@@ -42,16 +42,6 @@ on:
         description: Signing attempt of that candidate (capture attempt remains separately recorded).
         required: false
         default: ""
-  pull_request:
-    types: [opened, reopened, synchronize]
-    paths:
-      - ".github/workflows/demo.yaml"
-      - "demo/**"
-      # Editing recorded footage or its instructions does not need a cluster.
-      - "!demo/ui-reel/**"
-      - "!demo/README.md"
-      - "tests/demo/**"
-      - "tests/playwright.demo.config.ts"
 
 permissions:
   contents: read

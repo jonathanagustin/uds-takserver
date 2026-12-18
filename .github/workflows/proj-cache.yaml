@@ -4,16 +4,6 @@
 name: TAKX PROJ native cache
 
 on:
-  pull_request:
-    paths:
-      - "takx/proj-cache/**"
-      - ".github/workflows/proj-cache.yaml"
-  push:
-    branches:
-      - main
-    paths:
-      - "takx/proj-cache/**"
-      - ".github/workflows/proj-cache.yaml"
   workflow_dispatch:
     inputs:
       publish:

@@ -8,19 +8,6 @@ name: Garage image
 # image that ships is still upstream's until the package switches to this one.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - upstream/garage
-      - .gitmodules
-      - .github/container-and-chart/garage/**
-      - .github/workflows/garage-image.yaml
-  push:
-    branches:
-      - main
-    paths:
-      - upstream/garage
-      - .github/container-and-chart/garage/**
-      - .github/workflows/garage-image.yaml
 
 permissions:
   contents: read

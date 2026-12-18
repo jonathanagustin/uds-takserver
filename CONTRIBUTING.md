@@ -25,7 +25,7 @@ Do not report security vulnerabilities in a public issue. Follow [SECURITY.md](S
 2. Make your change, with tests and documentation (see below).
 3. Run the lint checks and the tests that cover your change.
 4. Open a pull request against `main` and fill in the template.
-5. CI runs lint, CodeQL, dependency review, and the k3d install test (see [CI workflows](docs/ci.md)). All required checks must pass.
+5. Mark your draft PR ready for review to run lint, CodeQL and dependency review on the latest commit. See [CI workflows](docs/ci.md) for the commands and additional checks. All required checks must pass.
 6. The maintainer reviews the pull request. When it is approved and green, it is squash-merged, so the pull request title becomes the commit message on `main`.
 
 Release Please builds the changelog and the release pull requests from the merged titles. Leave `CHANGELOG.md` and the version numbers for that pull request.

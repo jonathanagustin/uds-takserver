@@ -44,8 +44,8 @@ def require_dependency_review(document):
 def require_fork_scan_reporting(document):
     """Optional conversation writes cannot replace retained scan evidence."""
     triggers = document.get('on', document.get(True, {}))
-    if set(triggers) != {'pull_request'}:
-        raise ValueError('scan must use the unprivileged pull-request trigger')
+    if set(triggers) != {'workflow_dispatch'}:
+        raise ValueError('scan must run only by manual dispatch')
     job = document['jobs']['scan-and-compare']
     if job.get('if') is not None or job.get('continue-on-error', False):
         raise ValueError('the scan job must run normally and fail on errors')

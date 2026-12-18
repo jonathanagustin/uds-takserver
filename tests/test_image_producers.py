@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 """Queue contracts and real build-script registry reuse, without hosted builds."""
+from tests.manual_paths import manual_paths
 import concurrent.futures
 import fcntl
 import fnmatch
@@ -25,19 +26,18 @@ class ProducerQueues(unittest.TestCase):
         events = workflow.get('on', workflow.get(True))
         runtime = ['atak/scenarios/android-interoperability.py', 'atak/scenarios/observe-peer.py', 'atak/scenarios/android-ui.py', 'atak/scenarios/radial-details.py', 'atak/scenarios/details-icon.json', 'takx/mission-package/build_fixture.py', 'takx/mission-package/fixtures.lock.json', 'takx/mission-package/fixtures/manifest.xml', 'takx/mission-package/fixtures/point.cot', 'takx/mission-package/fixtures/README.txt']
         expected = ['atak/**', '!atak/scenarios/**', *runtime, 'demo/atak-adb.sh', '.github/workflows/atak-e2e.yaml']
-        for event in ('pull_request', 'push'):
-            patterns = events[event]['paths']
-            self.assertEqual(patterns, expected)
-            def included(path):
-                answer = False
-                for pattern in patterns:
-                    if fnmatch.fnmatchcase(path, pattern.lstrip('!')):
-                        answer = not pattern.startswith('!')
-                return answer
-            self.assertFalse(included('atak/scenarios/README.md'))
-            self.assertFalse(included('atak/scenarios/fixtures/atak-marker-radial.json'))
-            for path in [*runtime, 'demo/atak-adb.sh', 'atak/ci/e2e.sh', 'atak/ci/interoperability.py', 'atak/ci/reverse-marker.py', 'atak/ci/cleanup-scenario.py', 'atak/ci/interoperability.sh', 'atak/driver/drive.sh', 'atak/vm/Dockerfile', 'atak/apk/Dockerfile', 'atak/deploy/device.yaml', '.github/workflows/atak-e2e.yaml']:
-                with self.subTest(event=event, path=path): self.assertTrue(included(path))
+        patterns = manual_paths('atak-e2e')
+        self.assertEqual(patterns, expected)
+        def included(path):
+            answer = False
+            for pattern in patterns:
+                if fnmatch.fnmatchcase(path, pattern.lstrip('!')):
+                    answer = not pattern.startswith('!')
+            return answer
+        self.assertFalse(included('atak/scenarios/README.md'))
+        self.assertFalse(included('atak/scenarios/fixtures/atak-marker-radial.json'))
+        for path in [*runtime, 'demo/atak-adb.sh', 'atak/ci/e2e.sh', 'atak/ci/interoperability.py', 'atak/ci/reverse-marker.py', 'atak/ci/cleanup-scenario.py', 'atak/ci/interoperability.sh', 'atak/driver/drive.sh', 'atak/vm/Dockerfile', 'atak/apk/Dockerfile', 'atak/deploy/device.yaml', '.github/workflows/atak-e2e.yaml']:
+            with self.subTest(path=path): self.assertTrue(included(path))
         self.assertIn('workflow_dispatch', events)
         step = next(step for step in workflow['jobs']['e2e']['steps'] if step.get('name') == 'ATAK device end to end')
         self.assertEqual(step['env']['ATAK_INTEROP_SCENARIO'], 'true')

@@ -48,17 +48,13 @@ on:
         type: boolean
   schedule:
     - cron: "41 9 * * 1"
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
   packages: read
 
 concurrency:
-  # A newer pull request push or main push cancels the older run of this
-  # workflow on that ref. Schedule and workflow_dispatch each get their own
-  # run id: they are not cancelled, and they do not wait behind a push.
+  # Keep each scheduled or manually dispatched run independent.
   # Release and Demo Video are not in this group. A finished run is kept.
   # A labeled event for any other label gets its own run id, so it does not
   # cancel a benchmark validation already running on this pull request.
@@ -85,7 +81,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           ARCHITECTURE: ${{ inputs.architecture }}
           RUNNER_PROFILE: ${{ inputs.runner_profile }}
-          TEST_RUNNER: ${{ vars.TEST_RUNNER }}
+          TEST_RUNNER: ${{ github.event_name == 'workflow_dispatch' && vars.TEST_RUNNER || 'ubuntu-22.04' }}
         run: python3 .github/scripts/benchmark-matrix.py
 
   benchmark:
@@ -151,7 +147,7 @@ jobs:
           version: v0.42.0
 
       - name: Trim the runner
-        if: vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || runner.arch == 'ARM64' || (github.event_name == 'workflow_dispatch' && (inputs.runner_profile == 'ubuntu-24.04' || inputs.runner_profile == 'ubuntu-26.04'))
+        if: github.event_name == 'schedule' || vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || runner.arch == 'ARM64' || (github.event_name == 'workflow_dispatch' && (inputs.runner_profile == 'ubuntu-24.04' || inputs.runner_profile == 'ubuntu-26.04'))
         run: ./.github/scripts/trim-runner.sh
         env:
           TRIM_SKIP_ABOVE_GB: "60"

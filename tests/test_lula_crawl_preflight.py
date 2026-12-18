@@ -34,8 +34,7 @@ class CrawlPreflight(unittest.TestCase):
         manual = yaml.safe_load((ROOT / ".github/workflows/lula-crawl.yaml").read_text())
         self.assertEqual(set(auto["jobs"]), {"mappings"})
         trigger = manual.get("on", manual.get(True))
-        self.assertEqual(set(trigger), {"workflow_dispatch", "pull_request_target"})
-        self.assertEqual(trigger["pull_request_target"]["branches"], ["main"])
+        self.assertEqual(set(trigger), {"workflow_dispatch"})
         self.assertFalse(trigger["workflow_dispatch"]["inputs"]["post_comments"]["default"])
         job = manual["jobs"]["crawl"]
         for guard in ["github.ref == 'refs/heads/main'", "inputs.post_comments",

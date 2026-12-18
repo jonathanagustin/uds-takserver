@@ -4,40 +4,12 @@
 name: Scan
 
 on:
-  pull_request:
-    paths:
-      - "zarf.yaml"
-      - "common/**/zarf.yaml"
-      - "charts/takserver/**"
-      - "charts/**"
-      - "values/**"
-      - "bundle/**"
-      - ".github/container-and-chart/**"
-      - ".github/workflows/scan.yaml"
-      - ".github/actions/install-uds-cli/**"
-      - ".github/scripts/ci-tool.sh"
-      - ".github/ci-tools/tools.tsv"
-      - ".github/actions/wait-for-app-images/**"
-      - ".github/scripts/pin-image-tags.sh"
-      - ".github/scripts/strict-scan-compare.py"
-      - ".github/scan-new-repositories.txt"
-      - ".github/scan-unscannable-repositories.txt"
-      - ".github/scan-lockfiles.txt"
-      - ".github/scan-lockfiles/**"
-      - ".github/scripts/candidate-*.py"
-      - ".github/test-infra/release-binding.py"
-      - ".github/test-infra/release-readiness.py"
-      - "tests/test_strict_scan_compare.py"
-      - ".github/actions/install-uds-cli/**"
-      - ".github/scripts/ci-tool.sh"
-      - ".github/ci-tools/tools.tsv"
-      - ".gitmodules"
-      - "upstream/**"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Keep only the latest validation for each pull request or branch.
+# Keep only the latest validation on the selected ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

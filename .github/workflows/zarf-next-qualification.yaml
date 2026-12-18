@@ -10,13 +10,6 @@ on:
         description: Deploy the signed production beta package without CloudTAK
         type: boolean
         default: false
-  pull_request:
-    types: [opened, reopened, synchronize]
-    paths:
-      - "tests/zarf_next_live_qualification.py"
-      - "tests/zarf_beta_package_qualification.py"
-      - "tests/fixtures/zarf-beta-contract/**"
-      - ".github/workflows/zarf-next-qualification.yaml"
 
 permissions:
   contents: read

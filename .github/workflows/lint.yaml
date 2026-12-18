@@ -5,15 +5,13 @@ name: Lint
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize]
-  push:
-    branches:
-      - main
+    types: [ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Keep only the latest validation for each pull request or branch.
+# Keep only the latest validation on the selected ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

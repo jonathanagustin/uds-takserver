@@ -18,38 +18,6 @@ on:
         required: true
   release:
     types: [published]
-  pull_request:
-    paths:
-      - "docs-site/**"
-      - "docs/**"
-      - "adr/**"
-      - "README.md"
-      - "SECURITY.md"
-      - "CONTRIBUTING.md"
-      - "CODE_OF_CONDUCT.md"
-      - "CHANGELOG.md"
-      - ".github/workflows/docs.yaml"
-      - ".github/scripts/ci-apt.py"
-      - ".github/scripts/check-docs-browser.py"
-      - ".github/scripts/docs-browser-smoke.cjs"
-      - ".github/scripts/redact-logs.py"
-  push:
-    branches:
-      - main
-    paths:
-      - "docs-site/**"
-      - "docs/**"
-      - "adr/**"
-      - "README.md"
-      - "SECURITY.md"
-      - "CONTRIBUTING.md"
-      - "CODE_OF_CONDUCT.md"
-      - "CHANGELOG.md"
-      - ".github/workflows/docs.yaml"
-      - ".github/scripts/ci-apt.py"
-      - ".github/scripts/check-docs-browser.py"
-      - ".github/scripts/docs-browser-smoke.cjs"
-      - ".github/scripts/redact-logs.py"
 
 permissions:
   contents: read

@@ -3,14 +3,6 @@
 name: Native cache PR consumer
 
 on:
-  pull_request:
-    paths:
-      - "takx/registry-cache/**"
-      - "takx/native-deps/build.py"
-      - "takx/native-deps/DracoSourceProbe.cpp"
-      - "takx/geos-cache/**"
-      - "takx/native-geos/**"
-      - ".github/workflows/native-cache-pr.yaml"
   workflow_dispatch:
 
 permissions:
