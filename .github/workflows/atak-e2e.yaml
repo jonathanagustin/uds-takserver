@@ -13,7 +13,6 @@ on:
         description: Add Core monitoring and prove the authenticated viewer probe
         type: boolean
         default: false
-  # Publishes the device images under the ATAK release tag after a merge.
 
 permissions:
   contents: read

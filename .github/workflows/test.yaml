@@ -21,8 +21,6 @@ on:
         default: none
         options: [none, upgrade-amd64, pg15-amd64, pg15-both, airgap-amd64]
 
-  # The same install runs again after a relevant pull request merges.
-
 permissions:
   contents: read
   packages: read
