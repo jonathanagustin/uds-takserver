@@ -7,6 +7,7 @@
 night; the install that followed sat in ImagePullBackOff until it timed out.
 """
 
+from tests.manual_paths import manual_paths
 import os
 import stat
 import subprocess
@@ -83,7 +84,7 @@ class K3dLoadImageTests(unittest.TestCase):
     def test_the_workflow_uses_it_and_reruns_when_it_changes(self):
         workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
         self.assertIn('.github/scripts/k3d-load-image.sh fedhub "fedhub-ci/takserver-federation-hub:${TAG}"', workflow)
-        self.assertEqual(workflow.count("      - .github/scripts/k3d-load-image.sh\n"), 2)
+        self.assertEqual(manual_paths("fedhub-image").count(".github/scripts/k3d-load-image.sh"), 1)
 
 
 if __name__ == "__main__":

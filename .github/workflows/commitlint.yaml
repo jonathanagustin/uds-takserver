@@ -4,18 +4,37 @@
 name: PR Title Check
 
 on:
-  pull_request:
-    types: [opened, reopened, edited, synchronize]
+  workflow_dispatch:
+    inputs:
+      pull_number:
+        description: Pull request number whose current title to check
+        type: number
+        required: true
 
 permissions:
   contents: read
   pull-requests: read
 
-# Keep only the latest validation for each pull request or branch.
+# Keep the latest check for this PR.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.pull_number }}
   cancel-in-progress: true
 
 jobs:
   validate:
-    uses: defenseunicorns/uds-common/.github/workflows/callable-commitlint.yaml@807de6f4efca9f51ee5e8d3e466d5f089c9eaab8 # v1.34.1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Check the PR title without checking out PR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull_number }}
+        run: |
+          set -euo pipefail
+          title=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .title)
+          unset GH_TOKEN
+          npm install --ignore-scripts --no-save @commitlint/config-conventional@21.2.4 @commitlint/cli@21.2.4
+          printf '%s\n' "$title" | ./node_modules/.bin/commitlint --extends @commitlint/config-conventional

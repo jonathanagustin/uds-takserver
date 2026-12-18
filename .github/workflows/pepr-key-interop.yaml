@@ -12,14 +12,6 @@ on:
   schedule:
     - cron: "43 10 * * 3"
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/container-and-chart/docker/publish-cert-configmap.sh
-      - pepr/capabilities/takclient-pki.ts
-      - pepr/package.json
-      - pepr/package-lock.json
-      - tests/pepr-key-interop.sh
-      - .github/workflows/pepr-key-interop.yaml
 
 permissions:
   contents: read

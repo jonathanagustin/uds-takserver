@@ -1,6 +1,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 """VM workflow consumption contracts; no Docker, VM, registry or hosted run."""
+from tests.manual_paths import manual_paths
 import copy
 from pathlib import Path
 import re
@@ -88,7 +89,7 @@ def require_covered(document, patterns):
 class VmPaths(unittest.TestCase):
     def setUp(self):
         self.document = workflow()
-        self.patterns = self.document['on']['pull_request']['paths']
+        self.patterns = manual_paths('atak-vm')
 
     def test_all_actual_workflow_docker_and_smoke_inputs_are_covered(self):
         require_covered(self.document, self.patterns)

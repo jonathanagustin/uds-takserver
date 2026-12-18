@@ -9,9 +9,6 @@
 name: dhi-takserver-spike
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/dhi-takserver-spike.yaml
   workflow_dispatch:
     inputs:
       builder_image:

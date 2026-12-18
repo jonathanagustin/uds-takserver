@@ -4,17 +4,14 @@
 name: CodeQL
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
   schedule:
     - cron: "0 6 * * 1"
 
 permissions:
   contents: read
 
-# Keep only the latest validation for each pull request or branch.
+# Keep only the latest validation on the selected ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}

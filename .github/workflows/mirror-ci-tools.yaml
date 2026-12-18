@@ -14,17 +14,6 @@ on:
   workflow_dispatch:
   # A pull request that adds a row copies it before it merges, so its own
   # jobs can use the copy. Forks cannot push (see the job).
-  pull_request:
-    paths:
-      - ".github/ci-tools/tools.tsv"
-      - ".github/scripts/ci-tool.sh"
-      - ".github/workflows/mirror-ci-tools.yaml"
-  push:
-    branches: [main]
-    paths:
-      - ".github/ci-tools/tools.tsv"
-      - ".github/scripts/ci-tool.sh"
-      - ".github/workflows/mirror-ci-tools.yaml"
 
 permissions:
   contents: read

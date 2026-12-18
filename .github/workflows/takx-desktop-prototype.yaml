@@ -29,11 +29,6 @@
 name: TAKX desktop prototype
 
 on:
-  push:
-    branches:
-      - takx/desktop-prototype
-    paths:
-      - "takx/desktop-prototype/ci/trigger"
   # Usable only once this file is on the default branch.
   workflow_dispatch:
     inputs:

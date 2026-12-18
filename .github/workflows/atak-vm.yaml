@@ -5,29 +5,12 @@ name: ATAK device VM
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "atak/vm/**"
-      - "atak/viewer/**"
-      - "atak/deploy/**"
-      # Only these CI scripts are used by the VM/browser smoke test.
-      - "atak/ci/vm-smoke.sh"
-      - "atak/ci/viewer-smoke.sh"
-      - ".github/scripts/redact-then-filter.sh"
-      - ".github/scripts/redact-logs.py"
-      - ".github/scripts/ci-tool.sh"
-      - ".github/ci-tools/tools.tsv"
-      # The builds use the repository root as their Docker context.
-      - ".dockerignore"
-      - ".github/workflows/atak-vm.yaml"
 
 permissions:
   contents: read
 
 concurrency:
-  # A newer pull request push or main push cancels the older run of this
-  # workflow on that ref. Schedule and workflow_dispatch each get their own
-  # run id: they are not cancelled, and they do not wait behind a push.
+  # Keep each scheduled or manually dispatched run independent.
   # Release and Demo Video are not in this group. A finished run is kept.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || 'gate' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}

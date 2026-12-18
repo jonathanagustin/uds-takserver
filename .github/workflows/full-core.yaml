@@ -1,11 +1,8 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 
-# Full UDS Core plus TAK. This is its own workflow so a nightly schedule does
-# not rerun the per-PR validate-install jobs in test.yaml. No workflow in
-# this repo sets a larger GitHub-hosted runner label, so amd64 uses
-# vars.TEST_RUNNER when set, otherwise ubuntu-22.04 as a temporary #300
-# label comparison; metadata observes an older 6.8 kernel on 22.
+# Schedules use standard hosted runners. Only manual dispatch can
+# opt into a different amd64 runner via TEST_RUNNER (see #300).
 # Changing the image is not proof of a kernel fix. Use native ARM 22 and
 # retain disk trimming, swap, and the per-job image/kernel notice.
 # See docs/ci.md and adr/0015-full-core-is-a-scheduled-gate.md.
@@ -15,23 +12,12 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "17 7 * * *"
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
   packages: read
 
 jobs:
-  # Decides whether this event needs Full Core. The nightly run, a manual
-  # run, and a pull request with the full-core label always do. A push to
-  # main does only when the pushed commits change a Full Core path, same as
-  # a pull request. This is a job, not workflow-level paths, so the
-  # "full-core" check below always reports and can be required. Concurrency
-  # is on the validate job, so a docs push does not cancel a validation that
-  # is already running and does not wait behind it.
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -74,7 +60,7 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ${{ vars.TEST_RUNNER || 'ubuntu-22.04' }}
+            runner: ${{ github.event_name == 'workflow_dispatch' && vars.TEST_RUNNER || 'ubuntu-22.04' }}
           - arch: arm64
             runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
@@ -138,13 +124,13 @@ jobs:
           version: v0.42.0
 
       - name: Trim the runner
-        if: vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
+        if: github.event_name == 'schedule' || vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
         run: ./.github/scripts/trim-runner.sh
         env:
           TRIM_SKIP_ABOVE_GB: "60"
 
       - name: Add swap
-        if: vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
+        if: github.event_name == 'schedule' || vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
         run: ./.github/scripts/add-runner-swap.sh
 
       - name: Install k3d and uds-pk

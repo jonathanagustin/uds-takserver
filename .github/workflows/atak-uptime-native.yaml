@@ -8,11 +8,6 @@ name: ATAK uptime native
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "atak/ci/uptime-probe.py"
-      - "tests/test_atak_uptime_native.py"
-      - ".github/workflows/atak-uptime-native.yaml"
 
 permissions:
   contents: read

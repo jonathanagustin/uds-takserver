@@ -10,42 +10,12 @@ on:
         description: Push the tags to GHCR
         default: false
         type: boolean
-  pull_request:
-    paths:
-      - .github/container-and-chart/**
-      - .github/workflows/container.yaml
-      - .github/scripts/merge-image-manifests.sh
-      - .github/scripts/copa-patch.sh
-      - .github/scripts/copa-evidence.py
-      - tests/test_copa_evidence.py
-      - .github/actions/attest-images/**
-      - .github/scripts/candidate-*.py
-      - .gitmodules
-      - upstream/takserver
-  push:
-    branches:
-      - takserver-scaffold
-      - main
-      - develop
-    paths:
-      - .github/container-and-chart/**
-      - .github/workflows/container.yaml
-      - .github/scripts/merge-image-manifests.sh
-      - .github/scripts/copa-patch.sh
-      - .github/scripts/copa-evidence.py
-      - tests/test_copa_evidence.py
-      - .github/actions/attest-images/**
-      - .github/scripts/candidate-*.py
-      - .gitmodules
-      - upstream/takserver
 
 permissions:
   contents: read
 
 concurrency:
-  # A newer pull request push or main push cancels the older run of this
-  # workflow on that ref. Schedule and workflow_dispatch each get their own
-  # run id: they are not cancelled, and they do not wait behind a push.
+  # Keep each scheduled or manually dispatched run independent.
   # Release and Demo Video are not in this group. A finished run is kept.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || 'gate' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}

@@ -4,16 +4,6 @@
 name: TAKX MDBTools native cache
 
 on:
-  pull_request:
-    paths:
-      - "takx/mdbtools-cache/**"
-      - ".github/workflows/mdbtools-cache.yaml"
-  push:
-    branches:
-      - main
-    paths:
-      - "takx/mdbtools-cache/**"
-      - ".github/workflows/mdbtools-cache.yaml"
   workflow_dispatch:
     inputs:
       publish:

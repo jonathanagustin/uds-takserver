@@ -3,9 +3,6 @@
 name: Maintenance evidence
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [.github/scripts/scan-maintenance.py]
 permissions:
   contents: read
   security-events: read

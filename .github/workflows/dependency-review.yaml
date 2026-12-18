@@ -4,12 +4,18 @@
 name: Dependency Review
 
 on:
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base branch or SHA to compare against the selected ref
+        required: true
+        default: main
+        type: string
 
 permissions:
   contents: read
 
-# Keep only the latest validation for each pull request or branch.
+# Keep only the latest validation on the selected ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -28,4 +34,6 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           # Findings go to the check summary; this job cannot modify PR comments.
+          base-ref: ${{ inputs.base }}
+          head-ref: ${{ github.sha }}
           comment-summary-in-pr: never

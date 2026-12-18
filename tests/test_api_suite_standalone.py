@@ -47,7 +47,8 @@ class StandaloneRigTests(unittest.TestCase):
         self.assertEqual(self.script.count('sha="$(source_id)"'), 2)
         self.assertIn('cat "${patches[@]}" | sha256sum', self.script)
         dockerfile = (ROOT / ".github/container-and-chart/docker/Dockerfile").read_text(encoding="utf-8")
-        applied = set(re.findall(r"COPY (\S+\.patch) ", dockerfile))
+        applied = {source for line in dockerfile.splitlines() if line.startswith("COPY ")
+                   for source in line.split()[1:-1] if source.endswith(".patch")}
         present = {p.name for p in (ROOT / ".github/container-and-chart/docker").glob("*.patch")}
         self.assertTrue(applied)
         self.assertEqual(applied, present, "the image build and the rig must apply the same patches")
@@ -91,16 +92,7 @@ class StandaloneRigTests(unittest.TestCase):
     def test_the_workflow_is_weekly_and_on_demand_not_per_pull_request(self):
         self.assertIn("schedule:", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
-        paths = self.workflow.split("pull_request:", 1)[1].split("permissions:", 1)[0]
-        self.assertEqual(
-            sorted(re.findall(r"^\s+- (\S+)$", paths, flags=re.M)),
-            [
-                ".github/workflows/api-suite-standalone.yaml",
-                "pepr/capabilities/takclient-pki.ts",
-                "tests/crud/standalone/**",
-                "tests/vrtak/**",
-            ],
-        )
+        self.assertNotIn("  pull_request:", self.workflow)
         self.assertIn("contents: read", self.workflow)
         self.assertNotIn("packages: write", self.workflow)
 

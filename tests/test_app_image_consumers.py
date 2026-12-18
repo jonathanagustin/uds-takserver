@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 """Consumers wait for keyed producer outputs and Demo keys identify app HEAD."""
+from tests.manual_paths import manual_paths
 import os
 import json
 import shutil
@@ -59,13 +60,13 @@ class ConsumerWorkflowTests(unittest.TestCase):
 
 
 class DemoTriggerTests(unittest.TestCase):
-    def test_reediting_footage_skips_recording_but_live_recorder_changes_do_not(self):
+    def test_manual_recommendations_exclude_footage_but_include_recorder_changes(self):
         # BaseLoader keeps the GitHub "on" key, rather than YAML 1.1's bool True.
         workflow = yaml.load((ROOT / '.github/workflows/demo.yaml').read_text(), Loader=yaml.BaseLoader)
         triggers = workflow['on']
         self.assertIn('workflow_dispatch', triggers)
-        self.assertEqual(triggers['pull_request']['types'], ['opened', 'reopened', 'synchronize'])
-        patterns = triggers['pull_request']['paths']
+        self.assertEqual(set(triggers), {'workflow_dispatch'})
+        patterns = manual_paths('demo')
 
         def selected(path):
             included = False

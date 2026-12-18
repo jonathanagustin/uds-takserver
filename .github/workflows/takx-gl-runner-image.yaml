@@ -4,16 +4,6 @@
 name: TAKX GL runner image
 
 on:
-  pull_request:
-    paths:
-      - "takx/gl-runner/**"
-      - ".github/workflows/takx-gl-runner-image.yaml"
-  push:
-    branches:
-      - main
-    paths:
-      - "takx/gl-runner/**"
-      - ".github/workflows/takx-gl-runner-image.yaml"
   workflow_dispatch:
     inputs:
       publish:

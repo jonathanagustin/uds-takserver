@@ -1,6 +1,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 """CodeQL language selection and the scheduled workflow contract."""
+from tests.manual_paths import manual_paths
 import importlib.util
 import io
 import json
@@ -115,8 +116,8 @@ class CodeQLLanguageTests(unittest.TestCase):
         selector = load_selector()
         text, document = workflow()
         self.assertNotIn('pull_request', document['on'])
-        self.assertEqual(document['on']['push']['branches'], ['main'])
-        self.assertEqual(document['on']['push']['paths'], selector.push_paths())
+        self.assertEqual(set(document['on']), {'workflow_dispatch', 'schedule'})
+        self.assertEqual(manual_paths('codeql-extended'), selector.push_paths())
         self.assertEqual(document['on']['schedule'], [{'cron': '0 5 * * 2'}])
         self.assertEqual(document['permissions'], {'contents': 'read'})
         codeql = (ROOT / '.github/workflows/codeql.yaml').read_text()
@@ -154,7 +155,7 @@ class CodeQLLanguageTests(unittest.TestCase):
         # The required JavaScript and Actions workflow stays unfiltered.
         required = yaml.load(codeql, Loader=WorkflowLoader)
         self.assertNotIn('paths', required['on'].get('pull_request') or {})
-        self.assertNotIn('paths', required['on']['push'])
+        self.assertEqual(set(required['on']), {'workflow_dispatch', 'schedule'})
 
 
 if __name__ == '__main__':

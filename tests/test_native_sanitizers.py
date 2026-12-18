@@ -1,6 +1,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 """Sanitizer flags and the scheduled native-sanitizer workflow contract."""
+from tests.manual_paths import manual_paths
 import importlib.util
 from pathlib import Path
 import unittest
@@ -50,8 +51,7 @@ class NativeSanitizerTests(unittest.TestCase):
         text = (ROOT / '.github/workflows/native-sanitizers.yaml').read_text()
         document = yaml.load(text, Loader=WorkflowLoader)
         self.assertNotIn('pull_request', document['on'])
-        push = document['on']['push']
-        self.assertEqual(push['branches'], ['main'])
+        self.assertIn('workflow_dispatch', document['on'])
         for path in (
             'takx/compat/src/main/native/**',
             'takx/compat/src/test/native/**',
@@ -62,7 +62,7 @@ class NativeSanitizerTests(unittest.TestCase):
             '.github/workflows/native-sanitizers.yaml',
             'tests/test_native_sanitizers.py',
         ):
-            self.assertIn(path, push['paths'])
+            self.assertIn(path, manual_paths('native-sanitizers'))
         self.assertEqual(document['on']['schedule'], [{'cron': '30 4 * * 3'}])
         self.assertEqual(document['permissions'], {'contents': 'read'})
         job = document['jobs']['system-clock']

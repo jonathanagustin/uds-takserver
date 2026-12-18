@@ -8,12 +8,6 @@ name: Verify DHI base images
 # (issue #1137). It is its own workflow, off the image build path, so an outage
 # at Docker or a change in the attestation shape cannot turn a required check red.
 on:
-  pull_request:
-    paths:
-      - .github/workflows/dhi-verify.yaml
-      - .github/scripts/verify-dhi-bases.sh
-      - .github/dhi/**
-      - .github/container-and-chart/**/Dockerfile*
   schedule:
     - cron: "41 5 * * 3"
   workflow_dispatch:

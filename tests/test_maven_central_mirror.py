@@ -9,6 +9,7 @@ plugin POM. A Gradle init script now puts the mirror ahead of the repositories
 the TAK build declares and leaves those in place as the fallback.
 """
 
+from tests.manual_paths import manual_paths
 import unittest
 from pathlib import Path
 
@@ -64,7 +65,7 @@ class MavenCentralMirrorTests(unittest.TestCase):
                 self.assertIn(FLAG, line, f"{dockerfile.name}: {line.strip()}")
 
     def test_a_change_to_the_script_rebuilds_the_hub_image_in_ci(self):
-        workflow = (ROOT / ".github/workflows/fedhub-image.yaml").read_text(encoding="utf-8")
+        workflow = manual_paths("fedhub-image")
         self.assertIn(".github/container-and-chart/docker/maven-central-mirror.init.gradle", workflow)
 
 

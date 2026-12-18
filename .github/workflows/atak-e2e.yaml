@@ -13,42 +13,7 @@ on:
         description: Add Core monitoring and prove the authenticated viewer probe
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - "atak/**"
-      # Only inactive scenario docs are excluded; runtime helpers stay active.
-      - "!atak/scenarios/**"
-      - "atak/scenarios/android-interoperability.py"
-      - "atak/scenarios/observe-peer.py"
-      - "atak/scenarios/android-ui.py"
-      - "atak/scenarios/radial-details.py"
-      - "atak/scenarios/details-icon.json"
-      - "takx/mission-package/build_fixture.py"
-      - "takx/mission-package/fixtures.lock.json"
-      - "takx/mission-package/fixtures/manifest.xml"
-      - "takx/mission-package/fixtures/point.cot"
-      - "takx/mission-package/fixtures/README.txt"
-      - "demo/atak-adb.sh"
-      - ".github/workflows/atak-e2e.yaml"
   # Publishes the device images under the ATAK release tag after a merge.
-  push:
-    branches: [main]
-    paths:
-      - "atak/**"
-      # Only inactive scenario docs are excluded; runtime helpers stay active.
-      - "!atak/scenarios/**"
-      - "atak/scenarios/android-interoperability.py"
-      - "atak/scenarios/observe-peer.py"
-      - "atak/scenarios/android-ui.py"
-      - "atak/scenarios/radial-details.py"
-      - "atak/scenarios/details-icon.json"
-      - "takx/mission-package/build_fixture.py"
-      - "takx/mission-package/fixtures.lock.json"
-      - "takx/mission-package/fixtures/manifest.xml"
-      - "takx/mission-package/fixtures/point.cot"
-      - "takx/mission-package/fixtures/README.txt"
-      - "demo/atak-adb.sh"
-      - ".github/workflows/atak-e2e.yaml"
 
 permissions:
   contents: read

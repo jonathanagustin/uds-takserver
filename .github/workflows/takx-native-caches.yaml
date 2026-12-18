@@ -4,16 +4,6 @@
 name: TAKX native OCI caches
 
 on:
-  pull_request:
-    paths:
-      - "takx/native-caches/**"
-      - ".github/workflows/takx-native-caches.yaml"
-  push:
-    branches:
-      - main
-    paths:
-      - "takx/native-caches/**"
-      - ".github/workflows/takx-native-caches.yaml"
   workflow_dispatch:
     inputs:
       publish:

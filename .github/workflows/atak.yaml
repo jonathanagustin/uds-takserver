@@ -5,13 +5,6 @@ name: ATAK
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "atak/apk/**"
-      - "atak/ci/build-apk.sh"
-      - "upstream/atak-civ"
-      - ".gitmodules"
-      - ".github/workflows/atak.yaml"
 
 permissions:
   contents: read

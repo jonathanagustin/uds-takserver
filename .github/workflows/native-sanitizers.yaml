@@ -7,24 +7,12 @@
 # fetched third-party trees. native-las already instruments its consumer inside
 # that opt-in proof, and those builds stay off this workflow.
 #
-# A push to main runs only when one of the paths below changes. Wednesday 04:30
-# UTC is the weekly backstop. Pull requests do not start this job.
+# Run manually or weekly on Wednesday at 04:30 UTC.
 
 name: Native sanitizers
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "takx/compat/build-system-clock.py"
-      - "takx/compat/test-system-clock.py"
-      - "takx/compat/src/main/native/**"
-      - "takx/compat/src/test/native/**"
-      - "takx/compat/src/main/java/android/os/SystemClock.java"
-      - "takx/compat/src/test/java/clock/**"
-      - ".github/workflows/native-sanitizers.yaml"
-      - "tests/test_native_sanitizers.py"
+  workflow_dispatch:
   schedule:
     - cron: "30 4 * * 3"
 

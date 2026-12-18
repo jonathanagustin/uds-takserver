@@ -9,7 +9,7 @@
 #
 # The versions come from deploy-slim-core.sh (slim_core_version and the
 # pinned digests) and the SLIM_CORE_VERSION overrides in tasks.yaml and
-# tests/upgrade.sh. A Renovate bump of slim_core_version merged to main runs
+# tests/upgrade.sh. After updating slim_core_version, manually dispatch
 # this workflow, which mirrors the new version and prints the digest line to
 # pin. An existing mirror tag is never overwritten.
 name: Mirror the UDS Core checkpoint
@@ -18,17 +18,6 @@ on:
   workflow_dispatch:
   # A pull request that changes a version mirrors it before it merges, so
   # its own test runs can use the mirror. Forks cannot push (see the job).
-  pull_request:
-    paths:
-      - ".github/scripts/deploy-slim-core.sh"
-      - ".github/workflows/mirror-checkpoint.yaml"
-  push:
-    branches: [main]
-    paths:
-      - ".github/scripts/deploy-slim-core.sh"
-      - "tasks.yaml"
-      - "tests/upgrade.sh"
-      - ".github/workflows/mirror-checkpoint.yaml"
 
 permissions:
   contents: read
