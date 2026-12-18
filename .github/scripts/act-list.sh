@@ -6,9 +6,9 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 preview=$(mktemp -d)
-trap 'rm -rf -- "$preview"' EXIT
+trap 'rm -rf -- "${preview}"' EXIT
 for file in .github/workflows/*.yaml; do
   sed -E '/^ +queue: max$/d; /^ +(artifact-metadata|code-quality|drives|vulnerability-alerts): read$/d' \
-    "$file" > "$preview/${file##*/}"
+    "${file}" > "${preview}/${file##*/}"
 done
-act --list --workflows "$preview"
+act --list --workflows "${preview}"
