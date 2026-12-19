@@ -396,6 +396,7 @@
         "playwright",
         "mcr.microsoft.com/playwright"
       ],
+      "groupName": null,
       "dependencyDashboardApproval": true,
       "addLabels": [
         "held",
@@ -407,6 +408,7 @@
       "matchDepNames": [
         "java"
       ],
+      "groupName": null,
       "dependencyDashboardApproval": true,
       "addLabels": [
         "held",

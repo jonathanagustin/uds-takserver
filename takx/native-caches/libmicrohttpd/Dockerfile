@@ -1,7 +1,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 
-FROM docker.io/library/gcc@sha256:e39ae7249417fb9ffc7a0dde6c830297a69184af2fe02994a57bf3c292ec57e2 AS builder
+FROM docker.io/library/gcc@sha256:82549aa8f90ada3236a8be70c74543132a76662ef33f0c3271ed802b81584a82 AS builder
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 

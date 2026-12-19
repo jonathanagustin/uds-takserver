@@ -13,7 +13,7 @@ inputs:
   uds-pk-version:
     description: uds-pk release tag. The default is the one uds-common installs.
     # renovate: datasource=github-tags depName=defenseunicorns/uds-pk versioning=semver-coerced
-    default: v0.3.3
+    default: v0.2.0
 outputs:
   upstream-install:
     description: >-
