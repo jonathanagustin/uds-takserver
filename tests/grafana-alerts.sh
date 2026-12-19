@@ -440,7 +440,7 @@ if command -v docker >/dev/null 2>&1; then
     -v "${root}/tests:/app" \
     -w /app \
     mcr.microsoft.com/playwright:v1.66.1@sha256:07fc423d482c7c7f6d901f2f0ed3b1c8d091210f10d413a4ea03d8d3a24ec8d7 \
-    bash -lc 'export HOME=/tmp COREPACK_HOME=/tmp/corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && mkdir -p "$COREPACK_HOME" && corepack pnpm install --frozen-lockfile && corepack pnpm exec playwright test grafana.spec.ts'
+    bash ./run-playwright.sh grafana.spec.ts
   echo "grafana-alerts: saved tests/.playwright/screenshots/tak-dashboard.png"
 else
   echo "grafana-alerts: playwright screenshot skipped: docker is not available" >&2

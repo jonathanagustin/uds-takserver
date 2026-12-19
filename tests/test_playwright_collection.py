@@ -24,13 +24,6 @@ NODE_UNITS = (
 )
 
 
-def pnpm(*args):
-    # The UI job uses corepack. A checkout without it uses the same pnpm release.
-    if shutil.which("corepack"):
-        return ["corepack", "pnpm", *args]
-    return ["npx", "--yes", "pnpm@12.18.0", *args]
-
-
 class PlaywrightCollectionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -44,9 +37,9 @@ class PlaywrightCollectionTests(unittest.TestCase):
             else:
                 shutil.copy2(path, dest)
         subprocess.run(
-            pnpm("install", "--frozen-lockfile"),
+            ["bash", "./run-playwright.sh", "--list"],
             cwd=cls.mount, check=True, capture_output=True, text=True, timeout=180,
-            env={**os.environ, "CI": "true", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"},
+            env={**os.environ, "CI": "true"},
         )
 
     @classmethod
@@ -60,7 +53,7 @@ class PlaywrightCollectionTests(unittest.TestCase):
         else:
             env.pop("SKIP_SSO_SETUP", None)
         result = subprocess.run(
-            pnpm("exec", "playwright", "test", "--list"),
+            ["./node_modules/.bin/playwright", "test", "--list"],
             cwd=self.mount, check=True, capture_output=True, text=True, timeout=60, env=env,
         )
         return result.stdout
