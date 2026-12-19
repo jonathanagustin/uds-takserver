@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   qualify:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 70
     outputs:
       artifact_id: ${{ steps.artifact.outputs.artifact-id }}
@@ -116,7 +116,7 @@ jobs:
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish
     needs: qualify
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     permissions:
       contents: read

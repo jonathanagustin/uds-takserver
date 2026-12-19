@@ -60,7 +60,7 @@ env:
 jobs:
   mode:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -638,7 +638,7 @@ jobs:
   sign:
     needs: [mode, record]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.mode.outputs.mode == 'record'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -709,7 +709,7 @@ jobs:
   publish:
     needs: mode
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.mode.outputs.mode == 'publish'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     concurrency:
       group: immutable-demo-publication

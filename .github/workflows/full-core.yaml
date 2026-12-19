@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   changes:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -383,7 +383,7 @@ jobs:
   # A cancelled validation skips this job. always() would run and fail it,
   # and that failure is what a superseded head leaves behind.
   full-core:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [changes, validate-full-core]
     if: ${{ always() && !cancelled() && needs.changes.result != 'cancelled' && needs.validate-full-core.result != 'cancelled' }}
     timeout-minutes: 5

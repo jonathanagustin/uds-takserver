@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   prometheus:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
       # Update the version and the sha256 together. The digest is
