@@ -25,6 +25,36 @@ revocation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(revocation)
 
 
+
+class OwnershipTests(unittest.TestCase):
+    @patch.object(revocation.ssl, "create_default_context", new=MagicMock())
+    def test_existing_control_is_never_deleted(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {
+            "TAKCLIENT_TEST_RUN": "a" * 32, "TAKCLIENT_KEY_PASS": "fixture"
+        }), patch.object(revocation.sys, "argv", ["test", root, "8443", "device", "test", root]), \
+                patch.object(revocation, "kubectl", side_effect=RuntimeError("AlreadyExists")) as client:
+            with self.assertRaisesRegex(RuntimeError, "AlreadyExists"):
+                revocation.main()
+            self.assertEqual(client.call_count, 1)
+            self.assertEqual(client.call_args.args[0], "create")
+
+    def test_failed_preflight_does_not_delete_an_existing_client(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake = root / "uds"
+            fake.write_text('#!/bin/sh\necho "$*" >> "$CALLS"\nexit 1\n')
+            fake.chmod(0o700)
+            calls = root / "calls"
+            script = Path(__file__).with_name("takclient.sh")
+            result = subprocess.run(["bash", script], capture_output=True, env={
+                **os.environ, "PATH": tmp + os.pathsep + os.environ["PATH"], "CALLS": str(calls),
+                "TAKCLIENT_NAME": "existing-device",
+            })
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("get crd", calls.read_text())
+            self.assertNotIn("delete", calls.read_text())
+
+
 class PrivateMaterialTests(unittest.TestCase):
     certificate = b"private-certificate-sentinel-643"
     key = b"private-key-sentinel-643"
