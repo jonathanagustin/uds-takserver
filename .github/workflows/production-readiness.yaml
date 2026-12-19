@@ -1,0 +1,46 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+name: Production readiness
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signatures:
+    uses: ./.github/workflows/dhi-verify.yaml
+    secrets:
+      DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
+      DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+  recovery:
+    uses: ./.github/workflows/guest-reboot.yaml
+    with:
+      qualify: true
+  full-core:
+    uses: ./.github/workflows/full-core.yaml
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      id-token: write
+      pull-requests: read
+    with:
+      standard_runner: true
+  report:
+    if: always()
+    needs: [signatures, recovery, full-core]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Record every result and require all checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo "## Qualification for ${GITHUB_SHA}"
+            echo '| Check | Result |'
+            echo '| --- | --- |'
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "${RESULTS}"
+            echo
+            echo 'Recovery uses the pinned guest package. Full Core uses the selected commit.'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          jq -e 'length == 3 and all(.[]; .result == "success")' <<< "${RESULTS}"

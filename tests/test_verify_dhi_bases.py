@@ -53,7 +53,8 @@ class VerifyDhiBasesTests(unittest.TestCase):
         self.assertIn("NOT VERIFIED", result.stderr)
 
     def test_a_signature_for_another_digest_or_repository_fails(self):
-        for out in (payload(digest="sha256:" + "b" * 64), payload(reference="docker.io/someone/else")):
+        for out in (payload(digest="sha256:" + "b" * 64), payload(reference="docker.io/someone/else"),
+                    payload(reference="index.docker.io/dhi/another-image")):
             with self.subTest(out=out[:80]):
                 result = self.run_script(out)
                 self.assertEqual(result.returncode, 1)

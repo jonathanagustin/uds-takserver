@@ -10,6 +10,11 @@ name: Full Core
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      standard_runner:
+        type: boolean
+        default: true
   schedule:
     - cron: "17 7 * * *"
 
@@ -60,7 +65,7 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ${{ github.event_name == 'workflow_dispatch' && vars.TEST_RUNNER || 'ubuntu-22.04' }}
+            runner: ${{ github.event_name == 'workflow_dispatch' && !inputs.standard_runner && vars.TEST_RUNNER || 'ubuntu-22.04' }}
           - arch: arm64
             runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
@@ -123,13 +128,13 @@ jobs:
           version: v0.42.0
 
       - name: Trim the runner
-        if: github.event_name == 'schedule' || vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
+        if: inputs.standard_runner || github.event_name == 'schedule' || vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
         run: ./.github/scripts/trim-runner.sh
         env:
           TRIM_SKIP_ABOVE_GB: "60"
 
       - name: Add swap
-        if: github.event_name == 'schedule' || vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
+        if: inputs.standard_runner || github.event_name == 'schedule' || vars.TEST_RUNNER == '' || vars.TEST_RUNNER == 'ubuntu-22.04' || vars.TEST_RUNNER == 'ubuntu-24.04' || vars.TEST_RUNNER == 'ubuntu-26.04' || runner.arch == 'ARM64'
         run: ./.github/scripts/add-runner-swap.sh
 
       - name: Install k3d and uds-pk
