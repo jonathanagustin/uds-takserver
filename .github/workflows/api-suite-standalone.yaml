@@ -66,17 +66,22 @@ jobs:
         run: ./tests/crud/standalone/server.sh up
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Install the test dependencies
         shell: bash
         working-directory: tests
         run: |
           set -euo pipefail
-          corepack enable
-          corepack pnpm install --frozen-lockfile
+          # Node 26 no longer bundles Corepack. Keep pnpm on PATH for server.sh.
+          manager=$(node -p "require('./package.json').packageManager")
+          [[ "${manager}" =~ ^pnpm@[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          npm install --prefix "${RUNNER_TEMP}/tak-tools" --ignore-scripts --no-audit --no-fund "${manager}"
+          bin="${RUNNER_TEMP}/tak-tools/node_modules/.bin"
+          echo "${bin}" >> "${GITHUB_PATH}"
+          "${bin}/pnpm" install --frozen-lockfile
 
       - name: Run the API suite with a password, then with the admin certificate
         shell: bash
