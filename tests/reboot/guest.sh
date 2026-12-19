@@ -38,6 +38,7 @@ case "$1" in
       echo "Guest setup failed on line $1" >&2
       df -h /
       docker ps -a --format '{{.Names}} {{.Status}}'
+      k -n takserver get events --sort-by=.lastTimestamp 2>/dev/null | .github/scripts/redact-then-filter.sh --tail 12 || true
       for log in "${state}"/*.log; do
         echo "== ${log##*/}"
         .github/scripts/redact-then-filter.sh --tail 18 < "${log}" || true
@@ -49,6 +50,9 @@ case "$1" in
     echo 'Deploying the slim Core checkpoint'
     .github/scripts/deploy-slim-core.sh >"${state}/core.log" 2>&1
     .github/scripts/fit-runner.sh >"${state}/fit.log" 2>&1
+    # The pinned OCI package supplies the keyed tag of the images it carries.
+    # A plain release tag overrides that default and stalls cert-init.
+    sed -i "/^    TAK_IMAGE_TAG:/d" bundle/uds-config.yaml
     echo 'Creating and deploying the TAK bundle'
     uds run create:test-bundle --set FLAVOR=upstream --no-progress >"${state}/create.log" 2>&1
     uds run deploy:test-bundle --with config=bundle/uds-config.yaml --with options=--force-conflicts --no-progress >"${state}/deploy.log" 2>&1
