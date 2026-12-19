@@ -17,7 +17,7 @@
 set -euo pipefail
 
 # renovate: datasource=github-tags depName=defenseunicorns/uds-core versioning=semver
-slim_core_version=1.18.0
+slim_core_version=1.20.0
 # Index digest of each checkpoint version, checked before a pull. A version
 # without an entry (a fresh Renovate bump) is pulled by tag with a warning;
 # the mirror workflow prints the line to add here.
@@ -28,6 +28,7 @@ declare -A slim_core_digests=(
   [1.16.0]=sha256:d47b4ef370fd0e1ca2d5976fb1bedc7132178784e9b7453b28ff228509bb1d51
   [1.16.1]=sha256:7e92dbc888a8181357d249f08f97de669f899a36c820ec39e8babd866203e76d
   [1.18.0]=sha256:6c10080c704c1cc4ee2391c70fb5dedb8b7935fc3437a0bf14b38cda79f45bcc
+  [1.20.0]=sha256:57117bda99d839b554e367000e3f4042d782d4bcd70b28ddcfd50054e227cbc3
 )
 version="${SLIM_CORE_VERSION:-${slim_core_version}}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
