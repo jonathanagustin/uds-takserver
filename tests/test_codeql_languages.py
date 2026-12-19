@@ -128,8 +128,8 @@ class CodeQLLanguageTests(unittest.TestCase):
         self.assertIn(checkout, text)
         for pin in (
             checkout,
-            'github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4',
-            'github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4',
+            'github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7',
+            'github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7',
         ):
             self.assertIn(pin, called_text)
             self.assertIn(pin, codeql)

@@ -1,6 +1,6 @@
 {
-  "schemaSource": "https://raw.githubusercontent.com/googleapis/release-please/v17.6.0/schemas/config.json",
-  "schemaSHA256": "82ae5d0a805cd3e4c437ce7a4d3eae1e3db51706ad414c624cc749ca02e7c1c5",
+  "schemaSource": "https://raw.githubusercontent.com/googleapis/release-please/v17.13.1/schemas/config.json",
+  "schemaSHA256": "721bc363c2e56d2385ee3b2b5357f4ec4efcf2bc1580a89be0eaaf33d9866ccf",
   "properties": {
     "draft": {
       "description": "Create the GitHub release in draft mode. Defaults to `false`.",
@@ -11,7 +11,7 @@
       "type": "boolean"
     }
   },
-  "actionRef": "45996ed1f6d02564a971a2fa1b5860e934307cf7",
-  "actionLockSHA256": "e9b82ebdef8b0efc1d9bb62c8b605e07f863544cd124cb6cb0362dd55c79d3aa",
-  "releasePleaseVersion": "17.6.0"
+  "actionRef": "27f1e904f8f8f51ba798e71484ab92895a74d0dc",
+  "actionLockSHA256": "794e464573d3847000e4f34035c793d208ea9bfa2bcb2cd26067fe861a4fd623",
+  "releasePleaseVersion": "17.13.1"
 }

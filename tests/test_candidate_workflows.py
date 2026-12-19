@@ -231,10 +231,15 @@ def require_test_consumption(documents):
         require(active(document['jobs'][name], context()), 'selected fork application validation is skipped')
 
 
+# Exercise retained fork safeguards even when the six known consumers are
+# manual or scheduled. New pull-request consumers are still discovered.
+KNOWN_CONSUMERS = {'package.yaml', 'test.yaml', 'full-core.yaml', 'benchmark.yaml', 'scan.yaml', 'atak-e2e.yaml'}
+
+
 def fork_jobs(documents):
     for filename, document in documents.items():
         events = document.get('on', document.get(True, {}))
-        if 'pull_request' not in events:
+        if filename not in KNOWN_CONSUMERS and 'pull_request' not in events:
             continue
         for name, job in document.get('jobs', {}).items():
             values = environment(document, job, context())
@@ -246,7 +251,7 @@ def require_consumers(documents):
     jobs = list(fork_jobs(documents))
     consumers = [entry for entry in jobs if any(PIN_OR_CREATE.search(step.get('run', ''))
                                               for step in entry[3].get('steps', []))]
-    require({'package.yaml', 'test.yaml', 'full-core.yaml', 'benchmark.yaml', 'scan.yaml', 'atak-e2e.yaml'}
+    require(KNOWN_CONSUMERS
             <= {filename for filename, *_ in consumers}, 'a fork packaging consumer disappeared from validation')
     selected = {(filename, name) for filename, name, *_ in jobs}
     for filename, names in {'package.yaml': ('package',),
