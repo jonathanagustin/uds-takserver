@@ -120,7 +120,11 @@ def wait_for_revoked_endpoint(name, fetch, check_controls, *, clock=time.monoton
 def main():
     work, port, name, domain, admin_dir = sys.argv[1:]
     root, port = Path(work), int(port)
-    control = f"{name[:54]}-control"
+    run_id = os.environ["TAKCLIENT_TEST_RUN"]
+    if len(run_id) != 32 or any(c not in "0123456789abcdef" for c in run_id):
+        raise ValueError("invalid test run ID")
+    control = f"{name[:42]}-control-{run_id[:10]}"
+    control_created = False
     password = os.environ["TAKCLIENT_KEY_PASS"]
     sockets = []
 
@@ -157,11 +161,13 @@ def main():
                     "node", "/home/etl/uds/bootstrap.mjs", "status")
 
     try:
-        kubectl("apply", "-f", "-", data=json.dumps({
+        kubectl("create", "-f", "-", data=json.dumps({
             "apiVersion": "tak.uds.dev/v1alpha1", "kind": "TakClient",
-            "metadata": {"name": control, "namespace": "takclients"},
+            "metadata": {"name": control, "namespace": "takclients",
+                         "labels": {"tak.uds.dev/test-run": run_id + "-control"}},
             "spec": {"callsign": control, "groups": ["Operators"]},
         }))
+        control_created = True
         kubectl("wait", "takclient", control, "-n", "takclients", "--for=condition=Ready", "--timeout=180s")
         secret = json.loads(kubectl("get", "secret", control, "-n", "takclients", "-o", "json"))
         with control_material(root, secret["data"]) as (cert, key):
@@ -178,7 +184,8 @@ def main():
             assert all(read_available(stream) for stream in sockets), "a control stream closed before revoke"
         cloudtak()
         before = snapshot()
-        kubectl("delete", "takclient", name, "-n", "takclients", "--timeout=60s")
+        kubectl("delete", "takclient", "-l", f"tak.uds.dev/test-run={run_id}",
+                "-n", "takclients", "--timeout=60s")
         deadline = time.monotonic() + 30
         closed = False
         while time.monotonic() < deadline:
@@ -222,7 +229,9 @@ def main():
     finally:
         for stream in sockets:
             stream.close()
-        kubectl("delete", "takclient", control, "-n", "takclients", "--ignore-not-found", "--wait=false")
+        if control_created:
+            kubectl("delete", "takclient", "-l", f"tak.uds.dev/test-run={run_id}-control",
+                    "-n", "takclients", "--ignore-not-found", "--wait=false")
 
 
 if __name__ == "__main__":
