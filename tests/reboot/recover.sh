@@ -47,6 +47,11 @@ YAML
   echo "PASS restored cot on ${node} with original marker"
   if [[ "${index}" == 0 ]]; then
     docker kill "${node}"
-    k wait "node/${node}" --for=condition=Ready=false --timeout=90s || k wait "node/${node}" --for=condition=Ready=Unknown --timeout=90s
+    for _ in {1..36}; do
+      readiness="$(k get node "${node}" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
+      if [[ "${readiness}" == False || "${readiness}" == Unknown ]]; then break; fi
+      sleep 5
+    done
+    [[ "${readiness}" == False || "${readiness}" == Unknown ]]
   fi
 done

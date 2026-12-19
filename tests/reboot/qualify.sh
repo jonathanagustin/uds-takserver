@@ -14,9 +14,15 @@ k -n cloudtak get deployment/cloudtak-tiles statefulset/cloudtak-garage
 CLOUDTAK_TILES_FETCH_STRICT=true bash tests/cloudtak-tiles.sh
 # Use the locally installed Node runtime. No API token or client key is
 # mounted in the disposable desktop namespace.
-image="$(k -n cloudtak get pods -l app=cloudtak-tiles -o jsonpath='{.items[0].spec.containers[?(@.name=="tiles")].image}')"
+image="$(k -n cloudtak get deployment cloudtak-tiles -o jsonpath='{.spec.template.spec.containers[?(@.name=="tiles")].image}')"
 [[ -n "${image}" ]]
 k create namespace desktop-check
+# A fresh namespace lacks the Zarf registry pull secret. Pass only that
+# credential to the kubelet, without printing or mounting it in the pod.
+k -n cloudtak get secret private-registry -o json |
+  jq -e 'select(.type == "kubernetes.io/dockerconfigjson") |
+    {apiVersion, kind, type, data, metadata: {name: "private-registry", namespace: "desktop-check"}}' |
+  k create -f - >/dev/null
 k create -f - <<YAML
 apiVersion: v1
 kind: Pod
@@ -24,6 +30,7 @@ metadata:
   name: desktop
   namespace: desktop-check
 spec:
+  imagePullSecrets: [{name: private-registry}]
   automountServiceAccountToken: false
   restartPolicy: Never
   securityContext:

@@ -25,6 +25,7 @@ class Recovery(unittest.TestCase):
 echo "$*" >>events
 case "$*" in
   *'get ns kube-system'*) echo "${UID_RESULT}" ;;
+  *"get node "*) echo Unknown ;;
   *'pg_restore'*) cat >/dev/null; [[ "$FAULT" != restore ]] ;;
   *'SELECT marker'*) echo "${RESULT}" ;;
   *'create -f -'*) cat >> manifests ;;
