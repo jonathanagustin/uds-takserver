@@ -179,7 +179,7 @@ packages:
 
   - name: core-portal
     repository: ghcr.io/defenseunicorns/packages/uds/core-portal
-    ref: 1.18.0-upstream
+    ref: 1.20.0-upstream
     keylessVerification: *core-keyless
 
   - name: takserver
