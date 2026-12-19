@@ -37,6 +37,8 @@ variables:
     default: ""
   - name: RESOLVED_CREATE_OPTIONS
     default: ""
+  - name: FULL_BUNDLE_PREBUILT
+    default: "false"
   - name: DEV_PACKAGE_PREBUILT
     default: "false"
   # Shared lint:all checks SPDX headers when this is true.
@@ -208,7 +210,7 @@ tasks:
       - description: Deploy the slim checkpoint at the bundle's Core version
         cmd: SLIM_CORE_VERSION=1.18.0 ./.github/scripts/deploy-slim-core.sh
       - task: create-dev-package
-        if: ${{ ne .variables.CREATE_CANDIDATE_BEFORE_CORE "true" }}
+        if: ${{ and (ne .variables.CREATE_CANDIDATE_BEFORE_CORE "true") (ne .variables.FULL_BUNDLE_PREBUILT "true") }}
       - description: Validate Keycloak endpoint
         wait:
           network:
@@ -220,6 +222,7 @@ tasks:
       - description: Create the local-path-local StorageClass
         cmd: ./tests/local-path-local.sh
       - task: create:test-bundle
+        if: ${{ ne .variables.FULL_BUNDLE_PREBUILT "true" }}
         with:
           path: bundle/full
       - task: deploy:test-bundle
