@@ -13,7 +13,7 @@ import { afterEach, test } from "node:test";
 import forge from "node-forge";
 import { ENROLLMENT_SECRET, readCredential } from "./takclient-credentials.ts";
 import type { ConfigMapDoc, DeploymentDoc, SecretDoc } from "../cluster.ts";
-import { runtime } from "../cluster.ts";
+import { runtime, takClientAnnotationPatch } from "../cluster.ts";
 import {
   deps,
   FINALIZE_RETRY_MS,
@@ -1516,3 +1516,14 @@ test("crds/takclient.yaml is what pepr crd generate writes from api/", () => {
 });
 
 afterEach(() => resetMessaging());
+
+test("retry writes preserve certificate and user annotations and reject stale versions", () => {
+  const annotations = { "tak.uds.dev/serial": "123", owner: "ops", retry: "old" };
+  const metadata = { resourceVersion: "42", annotations };
+  assert.deepEqual(takClientAnnotationPatch({ metadata }, { retry: "new" }), [
+    { op: "test", path: "/metadata/resourceVersion", value: "42" },
+    { op: "add", path: "/metadata/annotations", value: { ...annotations, retry: "new" } },
+  ]);
+  assert.deepEqual(takClientAnnotationPatch({ metadata: { resourceVersion: "1" } }, annotations)[1].value, annotations);
+  assert.throws(() => takClientAnnotationPatch({}, annotations), /resourceVersion/);
+});

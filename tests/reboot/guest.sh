@@ -23,7 +23,7 @@ case "$1" in
     mkdir "${state}"
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq docker.io jq zstd python3-yaml curl git openssl >/dev/null
+    apt-get install -y -qq docker.io docker-compose-v2 jq zstd make rsync python3-yaml curl git openssl >/dev/null
     systemctl enable --now docker
     fallocate -l 8G /swapfile
     chmod 600 /swapfile
@@ -34,12 +34,25 @@ case "$1" in
     echo 'fs.inotify.max_user_instances=8192' > /etc/sysctl.d/90-tak.conf
     sysctl -p /etc/sysctl.d/90-tak.conf
     # Keep deployment logs and credentials inside the ephemeral disk.
-    trap 'echo "Guest setup failed on line ${LINENO}" >&2' ERR
+    report() {
+      echo "Guest setup failed on line $1" >&2
+      df -h /
+      docker ps -a --format '{{.Names}} {{.Status}}'
+      k -n takserver get events --sort-by=.lastTimestamp 2>/dev/null | .github/scripts/redact-then-filter.sh --tail 12 || true
+      for log in "${state}"/*.log; do
+        echo "== ${log##*/}"
+        .github/scripts/redact-then-filter.sh --tail 18 < "${log}" || true
+      done
+    }
+    trap 'report "${LINENO}"' ERR
     echo 'Pulling the immutable amd64 TAK dev package'
-    uds zarf package pull oci://ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver@sha256:c7aef88a079e742cfc830a2f42ed2eb60cdaa6c69f4488388d16e6bcc656e8b5 --output-directory . >"${state}/pull.log" 2>&1
+    uds zarf package pull oci://ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver@sha256:4c73f278710baaea5ff9dc5ce3a7a1d5a2c3e411451e0b14568da41270ce97cd --output-directory . >"${state}/pull.log" 2>&1
     echo 'Deploying the slim Core checkpoint'
-    uds run deploy-slim-core --no-progress >"${state}/core.log" 2>&1
-    uds run fit-runner --no-progress >"${state}/fit.log" 2>&1
+    .github/scripts/deploy-slim-core.sh >"${state}/core.log" 2>&1
+    .github/scripts/fit-runner.sh >"${state}/fit.log" 2>&1
+    # The pinned OCI package supplies the keyed tag of the images it carries.
+    # A plain release tag overrides that default and stalls cert-init.
+    sed -i "/^    TAK_IMAGE_TAG:/d" bundle/uds-config.yaml
     echo 'Creating and deploying the TAK bundle'
     uds run create:test-bundle --set FLAVOR=upstream --no-progress >"${state}/create.log" 2>&1
     uds run deploy:test-bundle --with config=bundle/uds-config.yaml --with options=--force-conflicts --no-progress >"${state}/deploy.log" 2>&1
@@ -52,17 +65,32 @@ case "$1" in
     ;;
   *) exit 2 ;;
 esac
-for _ in {1..80}; do
-  if ready 2>/dev/null; then break; fi
-  sleep 8
-done
-ready
+wait_for_cluster() {
+  for attempt in {1..100}; do
+    if ready; then return 0; fi
+    if (( attempt % 10 == 0 )); then
+      df -h /
+      free -m
+      docker ps -a --format '{{.Names}} {{.Status}}'
+      docker exec k3d-uds-server-0 kubectl --request-timeout=5s get --raw /readyz || true
+    fi
+    sleep 8
+  done
+  docker logs --tail 60 k3d-uds-server-0 2>&1 | .github/scripts/redact-then-filter.sh --tail 20 || true
+  return 1
+}
+wait_for_cluster
 device=reboot-device
 secret() { k -n takclients get secret "${device}" -o "jsonpath={.data.$1}" | base64 -d; }
 identity() {
   k get ns kube-system -o jsonpath='{.metadata.uid}'
   k -n takclients get secret "${device}" -o jsonpath='{.metadata.uid}'
-  k -n takclients get takclient "${device}" -o jsonpath='{.metadata.annotations.tak\.uds\.dev/serial}'
+  k -n takclients get takclient "${device}" -o json | python3 -c '
+import json, sys
+serial = json.load(sys.stdin)["metadata"]["annotations"]["tak.uds.dev/serial"]
+assert serial
+print(serial)'
+  k -n takserver get secret takclient-enrollment -o jsonpath='{.metadata.uid}'
 }
 if [[ "$1" == before ]]; then
   cat /proc/sys/kernel/random/uuid > "${state}/marker"
@@ -85,8 +113,14 @@ else
   k -n takclients wait "takclient/${device}" --for=condition=Ready --timeout=300s
 fi
 [[ "$(sql 'SELECT marker FROM reboot_probe')" == "$(cat "${state}/marker")" ]]
-identity | cmp - "${state}/identity"
-secret 'client\.pem' | cmp - "${state}/client.pem"
+identity > "${state}/observed"
+if ! cmp "${state}/observed" "${state}/identity" || ! secret 'client\.pem' | cmp - "${state}/client.pem"; then
+  echo 'Device state changed. Comparing object identities and serial.'
+  diff -u "${state}/identity" "${state}/observed" || true
+  k logs -n pepr-system -l pepr.dev/controller=watcher --all-containers --tail=-1 |
+    .github/scripts/redact-then-filter.sh --grep 'TakClient reboot-device: issuing a certificate because' --tail 20 || true
+  exit 1
+fi
 uds zarf tools kubectl -n istio-passthrough-gateway port-forward svc/passthrough-ingressgateway 28443:443 >"${state}/forward.log" 2>&1 &
 pf=$!
 trap 'kill "${pf}" 2>/dev/null || true' EXIT

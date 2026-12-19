@@ -169,6 +169,17 @@ function restartOps(hasAnnotations: boolean): JsonOp[] {
   return [{ op: "add", path: `/spec/template/metadata/annotations/${pointer(RESTART)}`, value }];
 }
 
+// A retry writes only a timestamp. Applying that subset with the same SSA
+// manager as issuance would prune the serial and force a new certificate.
+export function takClientAnnotationPatch(current: KubernetesObject, updates: Record<string, string>) {
+  const version = current.metadata?.resourceVersion;
+  if (!version) throw new Error("Cannot patch a TakClient without a resourceVersion");
+  return [
+    { op: "test" as const, path: "/metadata/resourceVersion", value: version },
+    { op: "add" as const, path: "/metadata/annotations", value: { ...current.metadata?.annotations, ...updates } },
+  ];
+}
+
 const live: TakClientCluster = {
   getTakClient: (namespace, name) => read(() => K8s(TakClient).InNamespace(namespace).Get(name)) as Promise<TakClientDoc | undefined>,
   getConfigMap: (namespace, name) => read(() => K8s(kind.ConfigMap).InNamespace(namespace).Get(name)),
@@ -253,15 +264,8 @@ const live: TakClientCluster = {
     await K8s(TakClient).PatchStatus({ metadata: { name, namespace }, status: { conditions } } as unknown as TakClient);
   },
   annotateTakClient: async (namespace, name, annotations) => {
-    // Server-side apply of the annotations only. The spec stays the user's.
-    await K8s(TakClient).Apply(
-      {
-        apiVersion: "tak.uds.dev/v1alpha1",
-        kind: "TakClient",
-        metadata: { name, namespace, annotations },
-      } as TakClient,
-      { force: true },
-    );
+    const current: KubernetesObject = await K8s(TakClient).InNamespace(namespace).Get(name);
+    await K8s(TakClient, { namespace, name }).Patch(takClientAnnotationPatch(current, annotations));
   },
   listTakClients: async namespace => {
     const list = await K8s(TakClient).InNamespace(namespace).Get();
