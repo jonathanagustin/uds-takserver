@@ -43,6 +43,7 @@ jobs:
           uv run --no-project --with-requirements dev/requirements.txt python -m unittest \
             tests.test_dependency_alignment tests.test_dev_tools tests.test_scorecard_permissions tests.test_codeql_languages \
             tests.test_lula_crawl_preflight.CrawlPreflight.test_runtime_lock_binds_only_the_crawl_externals_and_every_dependency
+          uv run --no-project --with-requirements dev/requirements.txt python -m unittest discover -s .github/test-infra -p test_release_readiness.py -k test_official_pinned_contract
 
       - name: hk check
         run: hk check --all
