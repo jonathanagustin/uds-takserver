@@ -78,9 +78,8 @@ jobs:
     env:
       TEST_FLAVOR: upstream
       CORE_RESTORE_QUALIFICATION: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 597 && github.event.pull_request.head.repo.full_name == github.repository }}
-      # Test's package job publishes the dev package for these inputs; pull
-      # it instead of creating it (.github/scripts/dev-package.sh).
-      DEV_PACKAGE_WAIT_SECONDS: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '900' || '0' }}
+      # Package is manual. A miss should build immediately.
+      DEV_PACKAGE_WAIT_SECONDS: '0'
       DEV_PACKAGE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       GH_TOKEN: ${{ github.token }}
       CANDIDATE_API_TOKEN: ${{ github.token }}
@@ -152,11 +151,23 @@ jobs:
           --set CHAINGUARD_IDENTITY="${{ secrets.CHAINGUARD_IDENTITY }}"
         shell: bash
 
-      # pin-image-tags.sh points the package at <version>-<key>. Those tags
-      # do not exist until Container, CloudTAK and PostGIS publish them.
-      # Creating the package first fails with "reference does not exist".
-      # A keyed tag that is already published returns immediately.
+      - name: Use this commit's TAK, CloudTAK and PostGIS images
+        run: ./.github/scripts/pin-image-tags.sh
+
+      - name: Restore the complete bundle before waiting for image builds
+        id: stack
+        if: github.ref == 'refs/heads/main' && env.CORE_RESTORE_QUALIFICATION != 'true'
+        env:
+          FLAVOR: upstream
+        run: |
+          if timeout 30m python3 .github/scripts/full-stack-cache.py restore; then
+            echo 'hit=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::notice::No matching full bundle. Using the standard package path.'
+          fi
+
       - name: Wait for the six TAK images
+        if: steps.stack.outputs.hit != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BUILD_IF_MISSING: "false"
@@ -164,13 +175,12 @@ jobs:
         run: ./.github/scripts/wait-for-tak-images.sh
 
       - name: Wait for the CloudTAK image
+        if: steps.stack.outputs.hit != 'true'
         run: ./.github/container-and-chart/cloudtak/build.sh --wait
 
       - name: Wait for the PostGIS image
+        if: steps.stack.outputs.hit != 'true'
         run: ./.github/container-and-chart/postgis/build.sh --wait
-
-      - name: Use this commit's TAK, CloudTAK and PostGIS images
-        run: ./.github/scripts/pin-image-tags.sh
 
       - name: Download the qualified signed Core provider
         if: env.CORE_RESTORE_QUALIFICATION == 'true'
@@ -184,6 +194,7 @@ jobs:
       - name: Deploy full core and test
         env:
           ARCHITECTURE: ${{ matrix.arch }}
+          STACK_HIT: ${{ steps.stack.outputs.hit || 'false' }}
         run: |
           set -euo pipefail
           if [[ "$CORE_RESTORE_QUALIFICATION" == true ]]; then
@@ -201,7 +212,7 @@ jobs:
             mv -- "$candidate" "$definition"
             echo "Full Core qualification tree: $(git rev-parse 'HEAD^{tree}')"
           fi
-          uds run test-full-core --set FLAVOR="$TEST_FLAVOR" --no-progress
+          uds run test-full-core --set FLAVOR="$TEST_FLAVOR" --set FULL_BUNDLE_PREBUILT="$STACK_HIT" --no-progress
         shell: bash
         # Passing amd64 run 42180258293 finished in 68m45s, including a
         # completed api-smoke. The 70 minute cap cut later amd64 runs after
