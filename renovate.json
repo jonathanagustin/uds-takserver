@@ -431,11 +431,10 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "The TAKX digest is the linux/amd64 child of GCC 14.2.0. A digest lookup without a tag follows latest, silently changing the compiler major. Requalify the native cache producers together before moving the toolchain.",
+      "description": "Keep the native cache compiler on the GCC 14 Bookworm line. Newer glibc builds require __isoc23_strtol and cannot link in the Bookworm GL runner.",
       "matchFileNames": ["takx/**/Dockerfile"],
       "matchPackageNames": ["gcc", "docker.io/library/gcc"],
-      "matchUpdateTypes": ["digest"],
-      "enabled": false
+      "allowedVersions": "/^14[.][0-9]+[.][0-9]+-bookworm$/"
     },
     {
       "description": "Exclude synthetic build 100000002 from mise Java proposals. Require review of real toolchain builds.",
