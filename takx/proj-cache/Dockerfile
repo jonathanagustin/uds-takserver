@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 # Multi-stage builder for the prebuilt TAKX PROJ 4.9.1 static PIC OCI cache:
-# - Uses the exact digest-pinned GCC 14.2.0 compiler image from geos-cache.
+# - Uses the exact digest-pinned GCC 14.3.0 Bookworm compiler image for compatibility with the GL runner.
 # - Verifies exact archive and COPYING SHA-256 hashes from takx/native-proj/inputs.lock.json.
 # - Builds untouched PROJ 4.9.1 (--without-jni --disable-shared --enable-static --with-pic).
 # - Runs the genuine C consumer and whole-archive --no-undefined / no-TEXTREL shared link check.
 # - Exports only /proj into a minimal scratch OCI artifact.
 
-FROM docker.io/library/gcc@sha256:82549aa8f90ada3236a8be70c74543132a76662ef33f0c3271ed802b81584a82 AS builder
+FROM docker.io/library/gcc:14.3.0-bookworm@sha256:5e927c284bf55a7dc796262e311a0703344f62f41f5621eb56843111b1d37e15 AS builder
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 

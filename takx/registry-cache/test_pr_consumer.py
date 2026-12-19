@@ -80,10 +80,10 @@ class PrConsumerGuards(unittest.TestCase):
                 with self.assertRaises(ValueError): P.restore(output)
             command.assert_not_called()
 
-    def test_workflow_is_ordinary_pr_read_only_and_hit_miss_paths_are_exclusive(self):
+    def test_workflow_is_manual_read_only_and_hit_miss_paths_are_exclusive(self):
         value = yaml.safe_load((P.local.ROOT / '.github/workflows/native-cache-pr.yaml').read_text())
         triggers = value.get('on', value.get(True))
-        self.assertEqual(set(triggers), {'pull_request', 'workflow_dispatch'})
+        self.assertEqual(set(triggers), {'workflow_dispatch'})
         self.assertEqual(value['permissions'], {'contents': 'read', 'attestations': 'read'})
         steps = value['jobs']['draco']['steps']
         self.assertFalse(any('permissions' in s for s in steps))
