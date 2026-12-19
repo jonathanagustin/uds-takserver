@@ -413,7 +413,32 @@
       ]
     },
     {
-      "description": "The Java that mise installs must resolve to a real Temurin build. Updates wait for approval on the dependency dashboard.",
+      "description": "Keep the Core checkpoint, bundle packages and Pepr runtime in one review. Check the upstream Pepr version and checkpoint digest before merging. Backup-restore has an independent source and restore qualification.",
+      "matchPackageNames": [
+        "defenseunicorns/uds-core",
+        "/^ghcr\\.io/defenseunicorns/packages/uds/core-/",
+        "!ghcr.io/defenseunicorns/packages/uds/core-backup-restore",
+        "pepr"
+      ],
+      "groupName": "UDS Core and Pepr runtime",
+      "separateMajorMinor": false,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The test client, ATAK driver and pinned browser image need the same Playwright release.",
+      "matchPackageNames": ["@playwright/test", "playwright", "mcr.microsoft.com/playwright"],
+      "groupName": "Playwright clients and browsers",
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Keep the native cache compiler on the GCC 14 Bookworm line. Newer glibc builds require __isoc23_strtol and cannot link in the Bookworm GL runner.",
+      "matchFileNames": ["takx/**/Dockerfile"],
+      "matchPackageNames": ["gcc", "docker.io/library/gcc"],
+      "allowedVersions": "/^14[.][0-9]+[.][0-9]+-bookworm$/"
+    },
+    {
+      "description": "Exclude synthetic build 100000002 from mise Java proposals. Require review of real toolchain builds.",
+      "allowedVersions": "!/100000002/",
       "matchDepNames": [
         "java"
       ],
