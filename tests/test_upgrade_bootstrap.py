@@ -32,7 +32,8 @@ class BootstrapTests(unittest.TestCase):
                  ('v0.10.0', '1.16.0-upstream', '2.0.7', '1.16.0'),
                  ('v0.11.0', '1.16.0-upstream', '2.0.7', '1.16.0'),
                  ('v1.9.0', '1.16.1-upstream', '2.0.7', '1.16.1'),
-                 ('v1.11.0', '1.18.0-upstream', '2.0.7', '1.18.0')]
+                 ('v1.11.0', '1.18.0-upstream', '2.0.7', '1.18.0'),
+                 ('candidate', '1.20.0-upstream', '2.1.0', '1.20.0')]
         for tag, core, pepr, expected in cases:
             with self.subTest(release=tag):
                 package = {'dependencies': {'pepr': pepr}, 'pepr': {'peprVersion': pepr}}

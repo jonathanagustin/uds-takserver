@@ -19,8 +19,9 @@ BOOTSTRAPS = {
     ('1.16.1-upstream', '2.0.7'): '1.16.1',
     # v1.11.0 moved the bundles to Core 1.18.0 (#1113). Pepr stays 2.0.7: Core
     # 1.18.0 pins it. The Core 1.18.0 slim checkpoint is mirrored and digest-pinned
-    # in deploy-slim-core.sh, and it is the one the install jobs use.
+    # in deploy-slim-core.sh, for upgrades from those releases.
     ('1.18.0-upstream', '2.0.7'): '1.18.0',
+    ('1.20.0-upstream', '2.1.0'): '1.20.0',
 }
 
 

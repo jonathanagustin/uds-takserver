@@ -15,8 +15,8 @@ def prepare(bundle, exemption):
     # Keycloak (release notes); core-backup-restore stays on 1.16.0. core-base
     # 1.18.0 is also accepted: src/pepr/uds-exemptions/values.yaml and
     # src/pepr/zarf.yaml, which carry the exemptions.custom override used
-    # below, are byte-identical between v1.16.1 and v1.18.0.
-    for name, refs in (('core-base', ('1.16.0-upstream', '1.16.1-upstream', '1.18.0-upstream')),
+    # below, are byte-identical through v1.20.0 from v1.16.1.
+    for name, refs in (('core-base', ('1.16.0-upstream', '1.16.1-upstream', '1.18.0-upstream', '1.20.0-upstream')),
                        ('core-backup-restore', ('1.16.0-upstream',))):
         if packages[name].get('ref') not in refs:
             raise ValueError('experiment requires the reviewed Core 1.16.0 packages')
