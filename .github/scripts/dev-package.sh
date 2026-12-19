@@ -156,7 +156,7 @@ prebuilt() {
     echo false
     return
   fi
-  local r waited=0 wait="${DEV_PACKAGE_WAIT_SECONDS:-0}"
+  local r digest stage waited=0 wait="${DEV_PACKAGE_WAIT_SECONDS:-0}"
   r="$(ref)" || return
   until exists "${r}"; do
     if (( waited >= wait )) || package_run_done "${r}"; then
@@ -167,13 +167,22 @@ prebuilt() {
     sleep 15
     waited=$(( waited + 15 ))
   done
-  echo "dev-package: pulling ${r} (waited ${waited}s)" >&2
-  rm -f "${file}"
-  if ! zarf package pull "oci://${r}" --output-directory . >&2 || [[ ! -f "${file}" ]]; then
+  if ! digest="$(zarf tools registry digest "${r}")" || [[ ! ${digest} =~ ^sha256:[a-f0-9]{64}$ ]]; then
+    echo "dev-package: cannot pin ${r}; creating the package here" >&2
+    echo false
+    return
+  fi
+  echo "dev-package: pulling ${r} at ${digest} (waited ${waited}s)" >&2
+  stage="$(mktemp -d ./.dev-package.XXXXXXXX)" || return
+  if ! zarf package pull "oci://${r%:*}@${digest}" --output-directory "${stage}" >&2 ||
+    [[ ! -s "${stage}/${file}" || -L "${stage}/${file}" ]] ||
+    ! mv -f -- "${stage}/${file}" "${file}"; then
+    rm -rf -- "${stage}"
     echo "dev-package: pull of ${r} failed; creating the package here" >&2
     echo false
     return
   fi
+  rm -rf -- "${stage}"
   echo true
 }
 

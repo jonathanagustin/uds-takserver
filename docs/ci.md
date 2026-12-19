@@ -84,9 +84,28 @@ airgap validation is still in progress; see [issue #256](https://github.com/jona
 
 The artifact key ignores the root `.codespellrc`, `.license_config.yaml`, and `hk.pkl`: they configure validation and do not change package contents. Editing them still receives lint validation. Tool pins, checkout attributes, charts, Pepr code, values, and runtime helpers remain key inputs. This artifact reuse rule does not change validation or execution trust checks.
 
-The dev package is created once per architecture and set of inputs. `.github/scripts/dev-package.sh key` hashes the working tree after `pin-image-tags.sh` (so the image tags count) of every tracked file that can reach the package, plus the UDS CLI version, the create variables and the architecture. The Package workflow publishes it under that key; the tag is written once and never overwritten. Test, Full Core and Benchmark deploy the slim checkpoint first, then `create-dev-package` pulls the published package, waiting up to 10 to 15 minutes for the Package workflow (stopping once that run finishes without the tag), and creates it locally only when no package appears. Fork pull requests cannot publish, so they create in-job as before. `DEV_PACKAGE_REUSE=false` or `KEY_SALT` forces a create.
+The dev package is created once per architecture and set of inputs. `.github/scripts/dev-package.sh key` hashes the working tree after `pin-image-tags.sh` (so the image tags count) of every tracked file that can reach the package, plus the UDS CLI version, the create variables and the architecture. The Package workflow publishes it under that key; the tag is written once and never overwritten. Test and Benchmark deploy the slim checkpoint first, then `create-dev-package` pulls the published package, waiting up to 10 to 15 minutes for the Package workflow (stopping once that run finishes without the tag), and creates it locally only when no package appears. Fork pull requests cannot publish, so they create in-job as before. `DEV_PACKAGE_REUSE=false` or `KEY_SALT` forces a create.
 
 The upgrade test deploys only the `takserver` package on the upgrade step when the branch's `core-base` bundle entry (ref and overrides) is the same as the released one; otherwise it redeploys Core too.
+
+### Full Core bundle cache
+
+To populate both architectures, manually dispatch **Package** on main with `cache_full_stack` enabled. This uses the workflow's package token. Runner time and registry storage may incur charges. The default dispatch only publishes the dev package. No push or pull request starts a build.
+
+The extra step pulls the published TAK Zarf package by digest, then assembles the standard Full Core bundle including CloudTAK and seven Core packages. It publishes to `ghcr.io/<owner>/<repo>/ci-packages/takserver-full:<arch>-<hash>`. Keep this namespace restricted to trusted publishers. Check package visibility before publishing. Treat the generated Pepr webhook material as disposable test credentials. Do not reuse this bundle in production or add deployment secrets to build inputs.
+
+Full Core on main resolves the bundle tag to a digest, downloads into staging and checks its identity, architecture and package order. A hit skips image waits and package and bundle creation. The slim checkpoint, deployment, health probes and backup and restore tests still run. On a miss it checks the individual dev package with no wait for a concurrent Package run, then builds what is missing. Fork candidates and Core provider qualification use the fresh assembly path.
+
+The key covers the architecture, UDS CLI, dev package reference, all eight registry manifest digests, bundle specification, shared test values and both UDS configuration files. Changing any of these selects a new key. Registry access is required to resolve inputs. Keep the source package tags available. With a clean upstream checkout and authenticated Docker credentials, use the following commands from the root on a native runner.
+
+```bash
+.github/scripts/pin-image-tags.sh
+python3 .github/scripts/full-stack-cache.py ref
+python3 .github/scripts/full-stack-cache.py restore
+uds run test-full-core --set FLAVOR=upstream --set FULL_BUNDLE_PREBUILT=true --no-progress
+```
+
+Only set the prebuilt flag after a successful restore. The last command creates and tests a cluster. Run it on a disposable host. The cache contains build artifacts and excludes cluster state, databases and user certificates. The pinned UDS CLI uses the deprecated publish version flag to set the registry tag while preserving the dev filename. Check this behavior on CLI upgrades.
 
 ## Images
 

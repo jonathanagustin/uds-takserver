@@ -5,9 +5,11 @@ name: Package
 
 on:
   workflow_dispatch:
-  # main publishes the package for its inputs too, for the Full Core and
-  # Benchmark runs on main. The ignore list matches Test
-  # (.github/scripts/runtime-paths.sh). A manual run is not filtered.
+    inputs:
+      cache_full_stack:
+        description: Also assemble and publish the Full Core bundle on main
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -105,6 +107,13 @@ jobs:
       - name: Publish the package under its input key
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         run: ./.github/scripts/dev-package.sh publish
+
+      - name: Cache the complete Full Core bundle in GHCR
+        if: inputs.cache_full_stack && github.ref == 'refs/heads/main'
+        timeout-minutes: 90
+        env:
+          FLAVOR: upstream
+        run: python3 .github/scripts/full-stack-cache.py warm
 
       - name: Remove this job's candidate source registry
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
