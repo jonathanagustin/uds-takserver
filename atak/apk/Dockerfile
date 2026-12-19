@@ -15,7 +15,7 @@
 
 # Base of the driver image (adb and python3 for UI Automator dumps).
 ARG DRIVER_IMAGE=ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
-ARG BUILDER_IMAGE=eclipse-temurin:17.0.21.1_2-jdk-jammy@sha256:163b4478e9f04b27dfa6e0c598fe27727b7bf79b75acd2638cff9d264c258735
+ARG BUILDER_IMAGE=eclipse-temurin:25.0.5.1_2-jdk-jammy@sha256:511b1bc3d37a73f53a66a5bb38f15ec4564214eb4db3ecc3dad364352e7429e5
 
 FROM ${BUILDER_IMAGE} AS toolchain
 
