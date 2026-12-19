@@ -23,7 +23,7 @@ case "$1" in
     mkdir "${state}"
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq docker.io jq zstd python3-yaml curl git openssl >/dev/null
+    apt-get install -y -qq docker.io docker-compose-v2 jq zstd make rsync python3-yaml curl git openssl >/dev/null
     systemctl enable --now docker
     fallocate -l 8G /swapfile
     chmod 600 /swapfile
@@ -34,12 +34,21 @@ case "$1" in
     echo 'fs.inotify.max_user_instances=8192' > /etc/sysctl.d/90-tak.conf
     sysctl -p /etc/sysctl.d/90-tak.conf
     # Keep deployment logs and credentials inside the ephemeral disk.
-    trap 'echo "Guest setup failed on line ${LINENO}" >&2' ERR
+    report() {
+      echo "Guest setup failed on line $1" >&2
+      df -h /
+      docker ps -a --format '{{.Names}} {{.Status}}'
+      for log in "${state}"/*.log; do
+        echo "== ${log##*/}"
+        .github/scripts/redact-then-filter.sh --tail 18 < "${log}" || true
+      done
+    }
+    trap 'report "${LINENO}"' ERR
     echo 'Pulling the immutable amd64 TAK dev package'
     uds zarf package pull oci://ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver@sha256:c7aef88a079e742cfc830a2f42ed2eb60cdaa6c69f4488388d16e6bcc656e8b5 --output-directory . >"${state}/pull.log" 2>&1
     echo 'Deploying the slim Core checkpoint'
-    uds run deploy-slim-core --no-progress >"${state}/core.log" 2>&1
-    uds run fit-runner --no-progress >"${state}/fit.log" 2>&1
+    .github/scripts/deploy-slim-core.sh >"${state}/core.log" 2>&1
+    .github/scripts/fit-runner.sh >"${state}/fit.log" 2>&1
     echo 'Creating and deploying the TAK bundle'
     uds run create:test-bundle --set FLAVOR=upstream --no-progress >"${state}/create.log" 2>&1
     uds run deploy:test-bundle --with config=bundle/uds-config.yaml --with options=--force-conflicts --no-progress >"${state}/deploy.log" 2>&1
