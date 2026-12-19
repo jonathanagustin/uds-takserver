@@ -1,3 +1,6 @@
+// Copyright 2026 uds-takserver authors
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Exercise the actual UDS TAK health endpoint with synthetic input only.
 import java.net.HttpURLConnection;
 import java.net.URI;
