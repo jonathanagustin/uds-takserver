@@ -88,7 +88,7 @@ with open(os.environ['TOOL_TEST_CALLS'], 'a') as log:
                     self.assertFalse((root / 'destination').exists())
                     calls = (root / 'calls').read_text().splitlines()
                     self.assertEqual(len(calls), 2, calls)
-                    self.assertEqual(calls[0], f'https://get.helm.sh/helm-v4.3.1-linux-{helm_arch}.tar.gz')
+                    self.assertEqual(calls[0], f'https://get.helm.sh/helm-v4.3.3-linux-{helm_arch}.tar.gz')
                     self.assertEqual(calls[1], 'https://github.com/koalaman/shellcheck/releases/download/'
                                      f'v0.11.0/shellcheck-v0.11.0.linux.{shellcheck_arch}.tar.gz')
 
