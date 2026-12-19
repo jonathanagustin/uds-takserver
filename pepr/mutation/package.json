@@ -6,7 +6,7 @@
     "test": "cd .. && mutation/node_modules/.bin/stryker run mutation/stryker.config.mjs && node mutation/check-report.mjs"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "10.1.1"
+    "@stryker-mutator/core": "10.2.0"
   },
   "license": "GPL-3.0-only",
   "engines": {
@@ -14,6 +14,6 @@
   },
   "overrides": {
     "minimatch": "11.0.18",
-    "qs": "6.17.1"
+    "qs": "6.17.2"
   }
 }

@@ -14,8 +14,8 @@
 # phase that changed.
 
 # Base of the driver image (adb and python3 for UI Automator dumps).
-ARG DRIVER_IMAGE=ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
-ARG BUILDER_IMAGE=eclipse-temurin:17.0.21.1_2-jdk-jammy@sha256:39a7842fefd685466676073a9507666c82e983af8936551c8c3cf825442a123a
+ARG DRIVER_IMAGE=ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+ARG BUILDER_IMAGE=eclipse-temurin:17.0.21.1_2-jdk-jammy@sha256:163b4478e9f04b27dfa6e0c598fe27727b7bf79b75acd2638cff9d264c258735
 
 FROM ${BUILDER_IMAGE} AS toolchain
 
