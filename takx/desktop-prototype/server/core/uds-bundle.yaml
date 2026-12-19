@@ -27,7 +27,7 @@ metadata:
 packages:
   - name: core-base
     repository: ghcr.io/defenseunicorns/packages/uds/core-base
-    ref: 1.16.1-upstream
+    ref: 1.20.0-upstream
     optionalComponents:
       - istio-passthrough-gateway
     keylessVerification:
