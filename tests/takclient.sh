@@ -130,20 +130,24 @@ assert f"{host}:8089:ssl" in pref, pref
 print("data package:", ", ".join(names))
 PY
 
-echo "== 8089 with the TakClient certificate"
-python3 - "${work}" "${gw_port}" "${name}" "${domain}" <<'PY'
-import os, socket, ssl, subprocess, sys, time
-work, port, uid, domain = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+# Always reuse the original export, including after each restart. Historical
+# endpoints can outlive a connection. Send a fresh CoT UID on every check
+# so a pre-restart record cannot satisfy the next lookup.
+check_stream() {
+  echo "== verify the published streaming name and original device identity"
+  python3 - "${work}" "${gw_port}" "${name}" "${domain}" <<'PY'
+import json, os, socket, ssl, subprocess, sys, time, uuid
+work, port, callsign, domain = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+uid = "takclient-" + uuid.uuid4().hex
 cert, key = os.path.join(work, "client.pem"), os.path.join(work, "client.key")
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-ctx.check_hostname = False
-ctx.verify_mode = ssl.CERT_NONE
+ctx.load_verify_locations(cafile=os.path.join(work, "ca.pem"))
 ctx.load_cert_chain(cert, key)
 now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
 stale = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() + 300))
 event = (f'<?xml version="1.0" encoding="UTF-8"?><event version="2.0" uid="{uid}" type="a-f-G-U-C" '
          f'how="m-g" time="{now}" start="{now}" stale="{stale}"><point lat="0" lon="0" hae="0" ce="9999999" le="9999999"/>'
-         f'<detail><contact callsign="{uid}" endpoint="*:-1:stcp"/><takv platform="uds-takclient" version="1"/></detail></event>')
+         f'<detail><contact callsign="{callsign}" endpoint="*:-1:stcp"/><takv platform="uds-takclient" version="1"/></detail></event>')
 api = f"https://takserver-api.{domain}:{port}/Marti/api/clientEndPoints"
 found = False
 # A first connection can create the user's groups, and TAK 5.7 then hides
@@ -154,19 +158,22 @@ for attempt in range(3):
             tls.sendall(event.encode())
             for _ in range(10):
                 time.sleep(2)
-                out = subprocess.run(["curl", "-k", "-sS", "--max-time", "20", "--cert", cert, "--key", key,
+                out = subprocess.run(["curl", "-k", "-fsS", "--max-time", "20", "--cert", cert, "--key", key,
                                       "--resolve", f"takserver-api.{domain}:{port}:127.0.0.1", api],
                                      capture_output=True, text=True).stdout
-                if uid in out:
+                if out and any(row.get("uid") == uid for row in json.loads(out)["data"]):
                     found = True
                     break
     if found:
         break
-    print(f"attempt {attempt + 1}: {uid} not listed yet: {out[:500]}", file=sys.stderr)
+    print(f"attempt {attempt + 1}: {uid} not in the endpoint list yet", file=sys.stderr)
 if not found:
     sys.exit(1)
-print(f"PASS {uid} connected on 8089 and is listed in /Marti/api/clientEndPoints")
+print(f"PASS {uid} connected with verified streaming hostname and published a fresh CoT UID")
 PY
+
+}
+check_stream
 
 echo "== a restart of TAK messaging and of the operator does not reissue the certificate (issue #939)"
 # The operator registers every client again when messaging becomes Available,
@@ -194,6 +201,7 @@ restart_and_check() {
       | "${filter}" --grep "TakClient ${name}" --tail 40 >&2 || echo "omitted unsanitizable watcher log" >&2
     exit 1
   fi
+  check_stream
   echo "PASS: a restart of ${what} left the certificate of ${name} as it was (serial ${now_serial})"
 }
 restart_and_check "TAK messaging" takserver-messaging takserver
