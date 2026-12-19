@@ -121,9 +121,19 @@ if ! cmp "${state}/observed" "${state}/identity" || ! secret 'client\.pem' | cmp
     .github/scripts/redact-then-filter.sh --grep 'TakClient reboot-device: issuing a certificate because' --tail 20 || true
   exit 1
 fi
-uds zarf tools kubectl -n istio-passthrough-gateway port-forward svc/passthrough-ingressgateway 28443:443 >"${state}/forward.log" 2>&1 &
+uds zarf tools kubectl -n istio-passthrough-gateway port-forward svc/passthrough-ingressgateway 28443:443 8443:8443 8089:8089 >"${state}/forward.log" 2>&1 &
 pf=$!
 trap 'kill "${pf}" 2>/dev/null || true' EXIT
 sleep 5
 python3 tests/check-stream.py "${state}" 28443 "${device}" uds.dev
+# Verify the desktop ports separately from the shared 443 SNI listener.
+host=takserver-stream.uds.dev
+openssl s_client -connect 127.0.0.1:8089 -servername "${host}" -verify_hostname "${host}" \
+  -verify_return_error -CAfile "${state}/ca.pem" -cert "${state}/client.pem" -key "${state}/client.key" \
+  </dev/null >/dev/null
+status="$(curl --silent --show-error --noproxy '*' --max-time 30 --resolve "${host}:8443:127.0.0.1" \
+  --cacert "${state}/ca.pem" --cert "${state}/client.pem" --key "${state}/client.key" \
+  --output "${state}/version" --write-out '%{http_code}' "https://${host}:8443/Marti/api/version")"
+[[ "${status}" == 200 && -s "${state}/version" ]]
+echo "PASS $1 reboot: verified desktop hostname on 8089 and authenticated HTTPS on 8443"
 echo "PASS $1 reboot: PostgreSQL marker, cluster, Secret, certificate and live client"
