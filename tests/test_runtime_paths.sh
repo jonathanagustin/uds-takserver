@@ -2,9 +2,7 @@
 # Copyright 2026 uds-takserver authors
 # SPDX-License-Identifier: GPL-3.0-only
 
-# Install, upgrade, and package run only when a changed path is relevant.
-# The globs live in .github/scripts/runtime-paths.sh and are copied into
-# Test and Package as paths-ignore.
+# Exercise runtime path classification independently of manual workflow dispatch.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -466,39 +464,19 @@ while IFS= read -r path; do
 done < <(git -C "${root}" ls-files)
 ok "tracked files relevant=${relevant_n} ignored=${ignored_n}"
 
-# paths-ignore in Test and Package is this glob list, twice (pull_request and push).
-extract_anchor() {
-  awk '
-    $0 ~ /paths-ignore: &ci-ignore$/ { p = 1; next }
-    p && $0 ~ /^      - "/ {
-      line = $0
-      sub(/^      - "/, "", line)
-      sub(/"$/, "", line)
-      print line
-      next
-    }
-    p { exit }
-  ' "$1"
-}
+# Reject any new automatic event, including a trigger without path filters.
+python3 - "${root}" <<'PY_EVENTS'
+from pathlib import Path
+import sys
+import yaml
 
-for wf in test.yaml package.yaml; do
-  file="${root}/.github/workflows/${wf}"
-  got="$(extract_anchor "${file}")"
-  want="$("${script}" globs)"
-  if [[ "${got}" == "${want}" ]]; then
-    ok "${wf} paths-ignore matches runtime-paths.sh"
-  else
-    bad "${wf} paths-ignore drifted from runtime-paths.sh"
-    diff -u <(printf '%s\n' "${want}") <(printf '%s\n' "${got}") || true
-  fi
-  anchors="$(grep -c 'paths-ignore: &ci-ignore' "${file}")"
-  aliases="$(grep -c 'paths-ignore: \*ci-ignore' "${file}")"
-  if [[ "${anchors}" == 1 && "${aliases}" == 1 ]]; then
-    ok "${wf} has one ignore list and one alias"
-  else
-    bad "${wf} anchor=${anchors} alias=${aliases}"
-  fi
-done
+for workflow in ('test.yaml', 'package.yaml'):
+    path = Path(sys.argv[1]) / '.github/workflows' / workflow
+    triggers = yaml.load(path.read_text(), Loader=yaml.BaseLoader)['on']
+    if not isinstance(triggers, dict) or set(triggers) != {'workflow_dispatch'}:
+        raise SystemExit(f"{workflow} must only allow manual dispatch")
+    print(f"ok: {workflow} is manual-only")
+PY_EVENTS
 
 if ((fails > 0)); then
   echo "${fails} case(s) failed"

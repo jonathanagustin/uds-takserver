@@ -30,5 +30,5 @@ docker run --rm \
   -e KEYCLOAK_MAP_USER_PASSWORD="${KEYCLOAK_MAP_USER_PASSWORD:-mapuser123!@#UN}" \
   -v "$(pwd)/tests:/app" \
   -w /app \
-  mcr.microsoft.com/playwright:v1.64.1@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea \
+  mcr.microsoft.com/playwright:v1.66.1@sha256:07fc423d482c7c7f6d901f2f0ed3b1c8d091210f10d413a4ea03d8d3a24ec8d7 \
   bash -lc 'export HOME=/tmp COREPACK_HOME=/tmp/corepack COREPACK_ENABLE_DOWNLOAD_PROMPT=0 && mkdir -p "$COREPACK_HOME" && corepack pnpm install --frozen-lockfile && corepack pnpm exec playwright test portal.spec.ts'

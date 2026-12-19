@@ -9,7 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ('defenseunicorns/uds-common/.github/workflows/callable-scorecard.yaml@'
-            '807de6f4efca9f51ee5e8d3e466d5f089c9eaab8')
+            '490e0a606bcdd36d3f7de7a640c05c3434c680b4')
 # Extracted policy fixture for that exact reusable workflow: top read-all,
 # run job security-events:write for SARIF and id-token:write for badge publication.
 # These are the explicit read scopes its current local caller already grants.
