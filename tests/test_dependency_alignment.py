@@ -29,6 +29,17 @@ class DependencyAlignment(unittest.TestCase):
                 self.assertIn(f'slim_core_version={version}', script.splitlines())
                 self.assertRegex(script, rf'(?m)^  \[{re.escape(version)}\]=sha256:[a-f0-9]{{64}}$')
 
+    def test_postgis_base_matches_migration_target_and_packages(self):
+        folder = '.github/container-and-chart/postgis'
+        dockerfile = read(f'{folder}/Dockerfile')
+        entrypoint = read(f'{folder}/docker-entrypoint-upgrade.sh')
+        major, = re.findall(r'(?m)^new_major=([0-9]+)$', entrypoint)
+        self.assertIn(f'ARG POSTGRES_IMAGE=postgres:{major}-', dockerfile)
+        self.assertIn(f'postgresql-{major}-postgis-3-scripts_', dockerfile)
+        for arch in ('amd64', 'arm64'):
+            self.assertIn(f'--mount=from=postgis{major}-deb-{arch},', dockerfile)
+        self.assertIn(f'version="{major}-', read(f'{folder}/build.sh'))
+
     def test_node_agent_matches_reviewed_server_and_airgap_package(self):
         packages = yaml.safe_load(read('bundle/full/uds-bundle.yaml'))['packages']
         backup, = [p['ref'] for p in packages if p['name'] == 'core-backup-restore']

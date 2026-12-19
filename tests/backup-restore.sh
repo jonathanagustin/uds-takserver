@@ -70,7 +70,16 @@ attempt="$(printf '%s' "${attempt}" | tr -cd '0-9')"
 source "${root}/tests/backup-names.sh"
 
 work="$(mktemp -d)"
+observer=""
+stop_observer() {
+  if [[ -n "${observer}" ]]; then
+    kill "${observer}" 2>/dev/null || true
+    wait "${observer}" 2>/dev/null || true
+    observer=""
+  fi
+}
 cleanup() {
+  stop_observer
   rm -rf "${work}"
 }
 trap cleanup EXIT
@@ -387,7 +396,14 @@ spec:
   ttl: 2h0m0s
 EOF
 
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  # shellcheck source=tests/backup-observe.sh
+  source "${root}/tests/backup-observe.sh"
+  observe_backup "${work}" &
+  observer=$!
+fi
 wait_phase backup.velero.io "${backup_name}" 120
+stop_observer
 say "Backup ${backup_name} Completed"
 
 # Velero skips hostPath PVs in file-system backup (pkg/podvolume/backupper.go,
