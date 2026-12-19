@@ -30,7 +30,7 @@
         </configuration>
       </plugin>
       <plugin>
-        <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.8.0</version>
+        <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.9.0</version>
         <executions>
           <execution>
             <id>existing-contract-tests</id><phase>generate-test-sources</phase><goals><goal>add-test-source</goal></goals>
@@ -39,11 +39,11 @@
         </executions>
       </plugin>
       <plugin>
-        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.6.1</version>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.7.0</version>
         <configuration><failIfNoTests>true</failIfNoTests></configuration>
       </plugin>
       <plugin>
-        <groupId>org.pitest</groupId><artifactId>pitest-maven</artifactId><version>1.30.2</version>
+        <groupId>org.pitest</groupId><artifactId>pitest-maven</artifactId><version>1.31.0</version>
         <dependencies>
           <dependency><groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.3</version></dependency>
         </dependencies>

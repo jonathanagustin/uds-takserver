@@ -19,7 +19,7 @@
 # below; the arm64 ones are also recorded, with their sources, in
 # inputs.arm64.lock.json. TARGETARCH is set by BuildKit; without it the
 # architecture of the base image decides.
-ARG BASE=mirror.gcr.io/library/debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
+ARG BASE=mirror.gcr.io/library/debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 
 FROM ${BASE} AS toolchain
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
