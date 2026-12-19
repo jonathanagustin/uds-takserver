@@ -39,7 +39,7 @@ jobs:
       contents: read
 
   images:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 180
     permissions:
       actions: read
@@ -189,7 +189,7 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 15
     needs: [image-keys, cloudtak-image]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       actions: read
       contents: read
@@ -311,7 +311,7 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 15
     needs: [image-keys, postgis-image]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       actions: read
       contents: read
@@ -879,7 +879,7 @@ jobs:
 
   verify-test:
     timeout-minutes: 5
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [validate-install, validate-upgrade, validate-upgrade-pg15]
     # always() would run after a concurrency cancel and fail this job, and
     # that failed check is what keeps the superseded head red. A cancelled

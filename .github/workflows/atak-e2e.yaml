@@ -32,7 +32,7 @@ env:
 
 jobs:
   admission:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       actions: read
@@ -75,7 +75,7 @@ jobs:
       group: atak-apk-producer
       queue: max
       cancel-in-progress: false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       # Pushes the keyed device images and the GHCR build cache.
@@ -126,7 +126,7 @@ jobs:
     # Pinned like the other cluster jobs (#219). On the ubuntu-26.04 image that
     # ubuntu-latest is moving to, virt-handler exits with 'Failed to create an
     # inotify watcher: too many open files', so KubeVirt never becomes Available.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       # Reads the images job's state while it waits for the images.
       actions: read

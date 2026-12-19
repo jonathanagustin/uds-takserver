@@ -21,7 +21,7 @@ concurrency:
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 12
     outputs:
       artifact_id: ${{ steps.artifact.outputs.artifact-id }}
@@ -78,7 +78,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main' && inputs.publish
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 8
     permissions:
       contents: read

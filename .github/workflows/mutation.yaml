@@ -24,7 +24,7 @@ jobs:
   java:
     name: TAKX Java contracts (PIT)
     if: inputs.suite == 'all' || inputs.suite == 'java'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout
@@ -60,7 +60,7 @@ jobs:
   pepr:
     name: Admission scope (Stryker)
     if: inputs.suite == 'all' || inputs.suite == 'pepr'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout

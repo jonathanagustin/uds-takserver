@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   plan:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -179,7 +179,7 @@ jobs:
   summary:
     if: always()
     needs: [plan, trial]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     env:
       PLAN_RESULT: ${{ needs.plan.result }}

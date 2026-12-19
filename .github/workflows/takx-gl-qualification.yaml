@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   qualify:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
@@ -55,7 +55,7 @@ jobs:
           retention-days: 14
 
   qualify-kernel-texture:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout candidate source
@@ -111,7 +111,7 @@ jobs:
           retention-days: 14
 
   qualify-render-context:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -152,7 +152,7 @@ jobs:
           retention-days: 14
 
   qualify-contour-grid:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
@@ -184,7 +184,7 @@ jobs:
           retention-days: 14
 
   qualify-contour-style:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout candidate source
@@ -239,7 +239,7 @@ jobs:
           retention-days: 14
 
   qualify-compat-java:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
@@ -282,7 +282,7 @@ jobs:
           retention-days: 14
 
   qualify-ui-java:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 15
@@ -315,7 +315,7 @@ jobs:
           retention-days: 14
 
   qualify-mission-package:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
@@ -358,7 +358,7 @@ jobs:
           retention-days: 14
 
   qualify-cot-conformance:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -446,7 +446,7 @@ jobs:
           retention-days: 1
 
   qualify-gdal-data:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
@@ -486,7 +486,7 @@ jobs:
           retention-days: 1
 
   qualify-kernel-spatial-db:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -562,7 +562,7 @@ jobs:
           retention-days: 14
 
   qualify-kernel-scene:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -670,7 +670,7 @@ jobs:
           retention-days: 14
 
   qualify-native-las:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout candidate source
@@ -717,7 +717,7 @@ jobs:
           retention-days: 14
 
   qualify-sqlite-jdbc:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -774,7 +774,7 @@ jobs:
           retention-days: 14
 
   qualify-gis-java:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -836,7 +836,7 @@ jobs:
           retention-days: 1
 
   qualify-native-gdal-jni:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -942,7 +942,7 @@ jobs:
 
   qualify-worldwind-java:
     needs: qualify-gis-java
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 15
@@ -992,7 +992,7 @@ jobs:
           retention-days: 14
 
   qualify-kernel-java:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -1073,7 +1073,7 @@ jobs:
           retention-days: 1
 
   qualify-worldwind-consumers:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
@@ -1127,7 +1127,7 @@ jobs:
     needs:
       - qualify-native-gdal-jni
       - qualify-kernel-java
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - name: Checkout candidate source
@@ -1316,7 +1316,7 @@ jobs:
       - qualify-native-gdal-jni
       - qualify-kernel-java
       - qualify-kernel-native
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Checkout candidate source
@@ -1457,7 +1457,7 @@ jobs:
     needs:
       - qualify-sdk-package
       - qualify-gdal-data
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -1512,7 +1512,7 @@ jobs:
 
   qualify-client58-public-api:
     needs: qualify-kernel-java
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
@@ -1555,7 +1555,7 @@ jobs:
     needs:
       - qualify-sdk-package
       - qualify-cot-conformance
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -1614,7 +1614,7 @@ jobs:
       - qualify-native-gdal-jni
       - qualify-kernel-java
       - qualify-kernel-native
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -1807,7 +1807,7 @@ jobs:
       - qualify-kernel-java
       - qualify-kernel-native
       - qualify-kernel-elevation-jni
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout candidate source
@@ -1906,7 +1906,7 @@ jobs:
   qualify-elevation-download-compat:
     needs:
       - qualify-sdk-package
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout candidate source
@@ -1967,7 +1967,7 @@ jobs:
       - qualify-native-gdal-jni
       - qualify-kernel-java
       - qualify-kernel-native
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Checkout candidate source
@@ -2155,7 +2155,7 @@ jobs:
           retention-days: 1
   qualify-kernel-client-interop:
     needs: qualify-sdk-package
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 15
@@ -2208,7 +2208,7 @@ jobs:
       - qualify-native-gdal-jni
       - qualify-kernel-java
       - qualify-kernel-native
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
       - name: Checkout candidate source
@@ -2388,7 +2388,7 @@ jobs:
           retention-days: 14
 
   qualify-font-jni-control:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64
     timeout-minutes: 10
