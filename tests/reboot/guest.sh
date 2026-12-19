@@ -46,7 +46,7 @@ case "$1" in
     }
     trap 'report "${LINENO}"' ERR
     echo 'Pulling the immutable amd64 TAK dev package'
-    uds zarf package pull oci://ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver@sha256:c7aef88a079e742cfc830a2f42ed2eb60cdaa6c69f4488388d16e6bcc656e8b5 --output-directory . >"${state}/pull.log" 2>&1
+    uds zarf package pull oci://ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver@sha256:4c73f278710baaea5ff9dc5ce3a7a1d5a2c3e411451e0b14568da41270ce97cd --output-directory . >"${state}/pull.log" 2>&1
     echo 'Deploying the slim Core checkpoint'
     .github/scripts/deploy-slim-core.sh >"${state}/core.log" 2>&1
     .github/scripts/fit-runner.sh >"${state}/fit.log" 2>&1
