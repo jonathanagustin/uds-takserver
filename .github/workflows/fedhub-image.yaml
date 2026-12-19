@@ -118,7 +118,7 @@ jobs:
         uses: ./.github/actions/install-uds-cli
         with:
           # renovate: datasource=github-tags depName=defenseunicorns/uds-cli versioning=semver
-          version: v0.42.0
+          version: v0.44.0
 
       - name: Create and deploy the Federation Hub package
         if: matrix.arch == 'amd64'

@@ -13,8 +13,8 @@
 # (supported to 2027-04-30). node-pty only backs the adb shell, which is
 # compiled out, and is not in dist-package-lock.json: the runtime dependencies
 # are plain JavaScript, so the image that ships runs Node 26 LTS.
-ARG BUILD_NODE_IMAGE=node:22.23-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
-ARG NODE_IMAGE=node:26.13-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+ARG BUILD_NODE_IMAGE=node:22.24-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+ARG NODE_IMAGE=node:26.15-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e
 
 FROM ${BUILD_NODE_IMAGE} AS source
 RUN apt-get update \

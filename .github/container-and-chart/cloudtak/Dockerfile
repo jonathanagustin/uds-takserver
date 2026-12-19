@@ -22,7 +22,7 @@
 # npm prune needs npm. This is the same node:26-alpine3.24 tag upstream
 # copies into its image, pinned by the multi-arch index digest. Renovate
 # updates the digest when the tag moves.
-FROM node:26-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS built
+FROM node:26-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS built
 COPY --from=cloudtak-upstream /home/etl/api /home/etl/api
 WORKDIR /home/etl/api
 # dependency-overrides.json raises npm libraries that have published security
@@ -61,7 +61,7 @@ RUN npm prune --omit=dev \
 # are upstream's to run; this build keeps their compile step. The dev
 # dependencies and the esbuild binaries tsx brings are removed as for the API.
 # derived-types.d.ts is where tsconfig.json's path mapping looks for it.
-FROM node:26-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS pmtiles-built
+FROM node:26-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS pmtiles-built
 COPY --from=cloudtak-src api/derived-types.d.ts /workspace/api/derived-types.d.ts
 COPY --from=cloudtak-src tasks/pmtiles/package.json tasks/pmtiles/package-lock.json /workspace/tasks/pmtiles/
 WORKDIR /workspace/tasks/pmtiles

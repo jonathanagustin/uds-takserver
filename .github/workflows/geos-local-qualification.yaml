@@ -33,7 +33,7 @@ jobs:
       - name: Set up qualification Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.15"
           check-latest: false
 
       - name: Require native AMD64 and pull the exact compiler image
@@ -137,7 +137,7 @@ jobs:
           merge-multiple: true
 
       - name: Install pinned registry clients
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           mise_toml: |
             [tools]
