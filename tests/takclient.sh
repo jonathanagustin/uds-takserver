@@ -16,13 +16,21 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 k() { uds zarf tools kubectl "$@"; }
+run_id="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 name="${TAKCLIENT_NAME:-takclient-test}"
+if [[ ${#name} -lt 4 || ! "${name}" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+  echo "TAKCLIENT_NAME must be a valid DNS label of 4 to 63 characters" >&2
+  exit 1
+fi
+created=false
 domain="${DOMAIN:-uds.dev}"
 work="$(mktemp -d)"
 pf=""
 cleanup() {
   if [[ -n "${pf}" ]]; then kill "${pf}" 2>/dev/null || true; fi
-  k delete takclient "${name}" -n takclients --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  if [[ "${created}" == true ]]; then
+    k delete takclient -n takclients -l "tak.uds.dev/test-run=${run_id}" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  fi
   rm -rf "${work}"
 }
 trap cleanup EXIT
@@ -38,7 +46,7 @@ if [[ -z "${gw_port}" ]]; then
   sleep 3
 fi
 
-echo "== apply TakClient ${name}"
+echo "== create TakClient ${name}"
 k get crd takclients.tak.uds.dev -o name
 
 echo "== ServiceAccounts"
@@ -70,17 +78,20 @@ for app in "${uuid}:${uuid}" "${uuid}-watcher:${uuid}-watcher"; do
   account="$(k get deploy "${app%%:*}" -n pepr-system -o jsonpath='{.spec.template.spec.serviceAccountName}')"
   [[ "${account}" = "${app##*:}" ]] || { echo "deploy ${app%%:*} runs as '${account}', want '${app##*:}'" >&2; exit 1; }
 done
-k apply -f - <<YAML
+k create -f - <<YAML
 apiVersion: tak.uds.dev/v1alpha1
 kind: TakClient
 metadata:
   name: ${name}
   namespace: takclients
+  labels:
+    tak.uds.dev/test-run: "${run_id}"
 spec:
   callsign: ${name}
   groups:
     - Operators
 YAML
+created=true
 if ! k wait takclient "${name}" -n takclients --for=condition=Ready --timeout=300s; then
   filter="${script_dir}/../.github/scripts/redact-then-filter.sh"
   k get takclient "${name}" -n takclients -o yaml 2>/dev/null | "${filter}" >&2 || echo "omitted unsanitizable takclient" >&2
@@ -171,6 +182,10 @@ restart_and_check() {
   k wait takclient "${name}" -n takclients --for=condition=Ready --timeout=300s
   now_serial="$(k get takclient "${name}" -n takclients -o jsonpath='{.metadata.annotations.tak\.uds\.dev/serial}')"
   now_uid="$(k get secret "${name}" -n takclients -o jsonpath='{.metadata.uid}')"
+  if ! secret 'client\.pem' | cmp -s "${work}/client.pem" -; then
+    echo "After restarting ${what}, the device certificate changed or could not be read (#939)" >&2
+    exit 1
+  fi
   if [[ "${now_serial}" != "${serial}" || "${now_uid}" != "${secret_uid}" ]]; then
     echo "A restart of ${what} reissued the certificate of ${name}: serial ${serial} -> ${now_serial}, Secret uid changed: $([[ "${now_uid}" != "${secret_uid}" ]] && echo yes || echo no)" >&2
     local filter="${script_dir}/../.github/scripts/redact-then-filter.sh"
@@ -187,7 +202,7 @@ restart_and_check "the operator" "${uuid}-watcher" pepr-system
 echo "== delete revokes access without a TAK restart"
 cert_dir="$("${script_dir}/extract-certs.sh")"
 key_pass="$("${script_dir}/keystore-pass.sh")"
-TAKCLIENT_KEY_PASS="${key_pass}" python3 "${script_dir}/takclient-revocation.py" \
+TAKCLIENT_TEST_RUN="${run_id}" TAKCLIENT_KEY_PASS="${key_pass}" python3 "${script_dir}/takclient-revocation.py" \
   "${work}" "${gw_port}" "${name}" "${domain}" "${cert_dir}"
 if k get secret "${name}" -n takclients >/dev/null 2>&1; then
   echo "Secret takclients/${name} is still there after delete" >&2
