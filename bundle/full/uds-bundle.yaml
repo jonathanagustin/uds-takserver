@@ -93,7 +93,7 @@ packages:
 
   - name: core-logging
     repository: ghcr.io/defenseunicorns/packages/uds/core-logging
-    ref: 1.18.0-upstream
+    ref: 1.20.0-upstream
     keylessVerification: *core-keyless
 
   - name: core-runtime-security
