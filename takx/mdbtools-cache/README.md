@@ -11,7 +11,7 @@ ghcr.io/jonathanagustin/uds-takserver/takx-native-mdbtools:1.0.0-amd64
 
 ## Provenance & Controls
 
-- Uses the digest-pinned GCC 14.2.0 compiler image shared with `takx/geos-cache/` and `takx/proj-cache/`.
+- Uses the digest-pinned GCC 14.3.0 Bookworm compiler image for compatibility with the GL runner.
 - Verifies exact SHA-256 hashes of `mdbtools.tar.gz`, `mdbtools-pgsc.patch`, `COPYING`, and `COPYING.LIB` matching `takx/native-mdbtools/inputs.lock.json`.
 - Compiles static PIC `libmdb.a` (`--disable-glib --disable-sql --disable-man --disable-nls --enable-iconv`), runs `mdb_control.c` (verifying `mdb_ole_read_next`, `mdb_set_boolean_fmt_numbers`, and missing-file rejection), verifies whole-archive `--no-undefined` / zero `TEXTREL`, and re-qualifies the extracted prefix inside `ghcr.io/jonathanagustin/uds-takserver/takx-gl-runner:bookworm-amd64`.
 - No third-party test database is fetched or redistributed.

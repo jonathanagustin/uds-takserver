@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 FROM ghcr.io/jonathanagustin/uds-takserver/takx-native-quictls:3.0.14-quic1-amd64@sha256:3cacf96c423a9ba82779b1fa935e715ec88c4fcc36a1e756c71e6f99a47f4b1b AS quictls_cache
-FROM docker.io/library/gcc@sha256:e39ae7249417fb9ffc7a0dde6c830297a69184af2fe02994a57bf3c292ec57e2 AS builder
+FROM docker.io/library/gcc:14.3.0-bookworm@sha256:5e927c284bf55a7dc796262e311a0703344f62f41f5621eb56843111b1d37e15 AS builder
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
