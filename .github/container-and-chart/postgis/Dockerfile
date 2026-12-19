@@ -10,7 +10,7 @@
 # (the previous image, tag 15-3.4). The entrypoint runs pg_upgrade, so this
 # image also installs the PostgreSQL 15 server and its PostGIS library. See
 # adr/0018-upgrade-postgres-in-place.md.
-ARG POSTGRES_IMAGE=postgres:18-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+ARG POSTGRES_IMAGE=postgres:19-bookworm@sha256:4883da92f5782327992f60b6ce96c4f20040c73bad8486cf8c40f9ed4c0b578b
 
 # The pgdg package version, URL encoded for the file names below. The same
 # PostGIS upload is built for PostgreSQL 15 and 18.
