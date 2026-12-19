@@ -264,14 +264,23 @@
       "enabled": false
     },
     {
-      "description": "The ATAK APK builder runs Python 3.10. Dateutil 4 requires Python 3.11 or newer. Revisit this cap when the builder moves to a compatible Python.",
-      "matchFileNames": [
-        "atak/apk/requirements.txt"
-      ],
-      "matchPackageNames": [
-        "python-dateutil"
-      ],
-      "allowedVersions": "<4"
+      "description": "Conan 1.66.0 requires python-dateutil below 3. Revisit with the APK builder migration in #994.",
+      "matchFileNames": ["atak/apk/requirements.txt"],
+      "matchPackageNames": ["python-dateutil"],
+      "allowedVersions": "<3"
+    },
+    {
+      "description": "The Lula crawler verifies the runtime pins against the official archive. Upgrade the archive and runtime together.",
+      "matchFileNames": [".github/lula/package.json"],
+      "matchPackageNames": ["commander", "@octokit/rest"],
+      "groupName": null,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "astro-mermaid 2.2.x accepts Mermaid through 12. Revisit when the integration supports 13.",
+      "matchFileNames": ["docs-site/package.json"],
+      "matchPackageNames": ["mermaid"],
+      "allowedVersions": "<13"
     },
     {
       "description": "The benchmark's botocore pin requires python-dateutil below 3. Update both locks together when botocore supports a newer release.",
@@ -396,6 +405,7 @@
         "playwright",
         "mcr.microsoft.com/playwright"
       ],
+      "groupName": null,
       "dependencyDashboardApproval": true,
       "addLabels": [
         "held",
@@ -407,6 +417,7 @@
       "matchDepNames": [
         "java"
       ],
+      "groupName": null,
       "dependencyDashboardApproval": true,
       "addLabels": [
         "held",

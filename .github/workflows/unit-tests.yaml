@@ -41,7 +41,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Node, Java, uv, and Helm
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: node java uv helm
           cache: true
@@ -305,16 +305,16 @@ jobs:
         run: python3 -B .github/test-infra/package-render/decide.py
 
       - name: Install Node, uv, Helm, and UDS CLI
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: node uv helm aqua:defenseunicorns/uds-cli
           cache: true
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           # renovate: datasource=github-releases depName=sigstore/cosign versioning=semver
-          cosign-release: v3.1.4
+          cosign-release: v3.1.7
 
       - name: Zarf beta migration value contracts
         run: uv run --no-project --with pyyaml==6.0.3 python -B tests/zarf_beta_contract.py --cli uds --uds
