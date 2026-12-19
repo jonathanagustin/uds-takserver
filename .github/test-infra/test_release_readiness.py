@@ -438,7 +438,7 @@ class WiringTests(unittest.TestCase):
     def test_official_pinned_contract_supports_drafts_with_immediate_tags(self):
         contract = json.loads(Path(__file__).with_name('release-please-contract.json').read_text())
         config = json.loads((ROOT / 'release-please-config.json').read_text())['packages']['.']
-        self.assertEqual(contract['releasePleaseVersion'], '17.6.0')
+        self.assertEqual(contract['releasePleaseVersion'], '17.13.1')
         for name in ('draft', 'force-tag-creation'):
             self.assertEqual(contract['properties'][name]['type'], 'boolean')
             self.assertIs(config[name], True)
