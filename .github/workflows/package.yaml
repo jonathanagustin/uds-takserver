@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       cache_full_stack:
-        description: Also assemble and publish the Full Core bundle on main
+        description: Also assemble and publish the Full Core bundle
         type: boolean
         default: false
 
@@ -109,7 +109,7 @@ jobs:
         run: ./.github/scripts/dev-package.sh publish
 
       - name: Cache the complete Full Core bundle in GHCR
-        if: inputs.cache_full_stack && github.ref == 'refs/heads/main'
+        if: github.event_name == 'workflow_dispatch' && inputs.cache_full_stack && github.ref_type == 'branch'
         timeout-minutes: 90
         env:
           FLAVOR: upstream

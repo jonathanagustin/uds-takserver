@@ -90,7 +90,7 @@ The upgrade test deploys only the `takserver` package on the upgrade step when t
 
 ### Full Core bundle cache
 
-To populate both architectures, manually dispatch **Package** on main with `cache_full_stack` enabled. This uses the workflow's package token. Runner time and registry storage may incur charges. The default dispatch only publishes the dev package. No push or pull request starts a build.
+To populate both architectures, manually dispatch **Package** on main with `cache_full_stack` enabled. A manual dispatch on a trusted repository branch can also prebuild its own inputs before merge. This uses the workflow's package token. Runner time and registry storage may incur charges. The default dispatch only publishes the dev package. No push or pull request starts a build.
 
 The extra step pulls the published TAK Zarf package by digest, then assembles the standard Full Core bundle including CloudTAK and seven Core packages. It publishes to `ghcr.io/<owner>/<repo>/ci-packages/takserver-full:<arch>-<hash>`. Keep this namespace restricted to trusted publishers. Check package visibility before publishing. Treat the generated Pepr webhook material as disposable test credentials. Do not reuse this bundle in production or add deployment secrets to build inputs.
 
