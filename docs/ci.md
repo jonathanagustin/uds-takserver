@@ -10,6 +10,35 @@ For local planning, run `python3 tests/manual_paths.py path/to/file another/file
 
 Nine timers remain active. On this public repository [standard hosted runners are free](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Scheduled Benchmark and Full Core use standard runners even if a manual runner override is set. Larger runners, storage and third-party services have separate billing rules. Release events, workflow calls, workflow completion and branch protection events can also start jobs.
 
+## Manual production qualification
+
+Run `gh workflow run production-readiness.yaml --ref main` on a trusted
+revision. The run summary records three required results. A skipped or failed
+job fails qualification. The workflow uses standard hosted runners and adds
+no scheduled, push or pull request trigger.
+
+- **Signatures** verifies Docker's signature, the pinned digest and repository
+  of each DHI base. Only this job receives DHI credentials.
+- **Full Core** tests the selected revision on amd64 and arm64, restoring
+  a matching GHCR bundle on main when available. For a partial Velero backup,
+  compare the timestamped runner namespace reads and host pressure in the
+  job log with Zarf's admission logs. The runner and agent use different
+  network paths. A successful retry cannot establish the cause of a timeout.
+- **Recovery** deploys the pinned amd64 Zarf package in
+  `tests/reboot/guest.sh`. Refresh its digest from a trusted Package run
+  before qualifying a new release. It checks device identity across reboot,
+  a tile from the file store and the gateway certificate from another
+  namespace. The authenticated API request uses port forwarding. The drill
+  then shuts down the VM, restores the logical `cot` dump in a new k3d
+  cluster and checks the marker again on a second worker after killing the
+  first. It measures cold recovery without restoring cluster secrets, other
+  databases or application services. It cannot certify automatic failover.
+
+Run the recovery leg alone with
+`gh workflow run guest-reboot.yaml --ref main -f qualify=true`.
+The dump and credentials stay in the disposable runner's private temporary
+directory. Never upload them as workflow artifacts.
+
 ## Zarf CLI compatibility
 
 The pinned UDS CLI 0.42.0 embeds Zarf 1.0.1. Direct Zarf package commands avoid `--no-progress`, which Zarf 1.x removed. Package publication also omits the removed `--confirm` flag; these archive-publication calls do not supply inline signing-key credentials. Release signing remains a separate prior step. Deployment variables use `--set-variables`. Create-time `--set` still selects package templates, while `uds run --set` and `uds run --no-progress` are separate UDS task options.

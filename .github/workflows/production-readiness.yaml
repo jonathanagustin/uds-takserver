@@ -39,8 +39,8 @@ jobs:
             echo "## Qualification for ${GITHUB_SHA}"
             echo '| Check | Result |'
             echo '| --- | --- |'
-            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "${RESULTS}"
+            printf '%s\n' "${RESULTS}" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
             echo
             echo 'Recovery uses the pinned guest package. Full Core uses the selected commit.'
           } >> "${GITHUB_STEP_SUMMARY}"
-          jq -e 'length == 3 and all(.[]; .result == "success")' <<< "${RESULTS}"
+          printf '%s\n' "${RESULTS}" | jq -e 'length == 3 and all(.[]; .result == "success")'
