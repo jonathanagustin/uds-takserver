@@ -66,9 +66,9 @@ def verify_archive(archive, arch):
     # UDS resolves package refs and local paths during assembly. Check the
     # stable identity and ordered component list against the checked-out spec.
     expected = output('uds', 'zarf', 'tools', 'yq', '-r', '.packages[].name', SPEC).splitlines()
-    manifest = subprocess.check_output(['uds', 'inspect', archive, '--no-progress'], timeout=600)
+    manifest = subprocess.check_output(['uds', 'inspect', archive, '--no-progress', '--no-color'], timeout=600)
     summary = subprocess.check_output(
-        ['uds', 'zarf', 'tools', 'yq', '-o=json',
+        ['uds', 'zarf', 'tools', 'yq', '-M', '-o=json',
          '[.metadata.name, .metadata.version, .metadata.architecture, [.packages[].name]]', '-'],
         input=manifest, timeout=60)
     if json.loads(summary) != ['takserver-full', 'dev', arch, expected]:

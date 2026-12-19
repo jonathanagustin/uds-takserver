@@ -48,6 +48,16 @@ class StackTests(unittest.TestCase):
         with patch.object(cache, 'resolve', side_effect=lambda ref: ref + '@two'):
             self.assertNotEqual(first, identity())
 
+    def test_inspect_is_plain_yaml_on_color_enabled_runners(self):
+        archive = cache.FULL / 'bundle.tar.zst'
+        archive.write_bytes(b'archive')
+        with patch.object(cache, 'output', return_value='takserver'), patch.object(
+                subprocess, 'check_output', side_effect=[
+                    b'kind: UDSBundle', b'["takserver-full","dev","amd64",["takserver"]]']) as run:
+            cache.verify_archive(archive, 'amd64')
+            self.assertIn('--no-color', run.call_args_list[0].args[0])
+            self.assertIn('-M', run.call_args_list[1].args[0])
+
     def test_bypass_special_builds(self):
         for name, value in [('CREATE_OPTIONS', '--set'), ('CANDIDATE_IMAGE_STATE', 'fork'),
                             ('CORE_RESTORE_QUALIFICATION', 'true'), ('FLAVOR', 'custom'),
