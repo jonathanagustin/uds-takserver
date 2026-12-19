@@ -65,11 +65,21 @@ case "$1" in
     ;;
   *) exit 2 ;;
 esac
-for _ in {1..80}; do
-  if ready 2>/dev/null; then break; fi
-  sleep 8
-done
-ready
+wait_for_cluster() {
+  for attempt in {1..100}; do
+    if ready; then return 0; fi
+    if (( attempt % 10 == 0 )); then
+      df -h /
+      free -m
+      docker ps -a --format '{{.Names}} {{.Status}}'
+      docker exec k3d-uds-server-0 kubectl --request-timeout=5s get --raw /readyz || true
+    fi
+    sleep 8
+  done
+  docker logs --tail 60 k3d-uds-server-0 2>&1 | .github/scripts/redact-then-filter.sh --tail 20 || true
+  return 1
+}
+wait_for_cluster
 device=reboot-device
 secret() { k -n takclients get secret "${device}" -o "jsonpath={.data.$1}" | base64 -d; }
 identity() {
