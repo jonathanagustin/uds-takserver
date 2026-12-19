@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+umask 077
+[[ "$(cat /var/lib/cloud/data/instance-id)" == tak-reboot && "$(systemd-detect-virt)" == kvm ]]
+export CI=true
+state=/root/reboot-check
+k() { uds zarf tools kubectl --request-timeout=20s "$@"; }
+sql() {
+  local pod
+  pod="$(k -n takserver get pods -l app.kubernetes.io/name=postgresql -o jsonpath='{.items[0].metadata.name}')"
+  k exec -n takserver "${pod}" -c postgresql -- psql -X -w -U postgres -d cot -v ON_ERROR_STOP=1 -Atc "$1"
+}
+ready() {
+  k get --raw /readyz >/dev/null &&
+    k -n takserver wait --for=condition=Available deployment/takserver-messaging deployment/takserver-api --timeout=15s &&
+    k -n pepr-system wait --for=condition=Available deployment/pepr-c72fcf944a4f43bbb386d22371aa640f-watcher --timeout=15s &&
+    [[ "$(sql 'SELECT 1')" == 1 ]]
+}
+case "$1" in
+  before)
+    mkdir "${state}"
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq docker.io jq zstd python3-yaml curl git openssl >/dev/null
+    systemctl enable --now docker
+    fallocate -l 8G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+    swapon /swapfile
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    echo '127.0.0.1 sso.uds.dev takserver-stream.uds.dev takserver-api.uds.dev' >> /etc/hosts
+    echo 'fs.inotify.max_user_instances=8192' > /etc/sysctl.d/90-tak.conf
+    sysctl -p /etc/sysctl.d/90-tak.conf
+    # Keep deployment logs and credentials inside the ephemeral disk.
+    trap 'echo "Guest setup failed on line ${LINENO}" >&2' ERR
+    echo 'Pulling the immutable amd64 TAK dev package'
+    uds zarf package pull oci://ghcr.io/jonathanagustin/uds-takserver/ci-packages/takserver@sha256:c7aef88a079e742cfc830a2f42ed2eb60cdaa6c69f4488388d16e6bcc656e8b5 --output-directory . >"${state}/pull.log" 2>&1
+    echo 'Deploying the slim Core checkpoint'
+    uds run deploy-slim-core --no-progress >"${state}/core.log" 2>&1
+    uds run fit-runner --no-progress >"${state}/fit.log" 2>&1
+    echo 'Creating and deploying the TAK bundle'
+    uds run create:test-bundle --set FLAVOR=upstream --no-progress >"${state}/create.log" 2>&1
+    uds run deploy:test-bundle --with config=bundle/uds-config.yaml --with options=--force-conflicts --no-progress >"${state}/deploy.log" 2>&1
+    ;;
+  after)
+    systemctl is-active docker
+    if ! k get --raw /readyz >/dev/null 2>&1; then
+      k3d cluster start uds --wait
+    fi
+    ;;
+  *) exit 2 ;;
+esac
+for _ in {1..80}; do
+  if ready 2>/dev/null; then break; fi
+  sleep 8
+done
+ready
+device=reboot-device
+secret() { k -n takclients get secret "${device}" -o "jsonpath={.data.$1}" | base64 -d; }
+identity() {
+  k get ns kube-system -o jsonpath='{.metadata.uid}'
+  k -n takclients get secret "${device}" -o jsonpath='{.metadata.uid}'
+  k -n takclients get takclient "${device}" -o jsonpath='{.metadata.annotations.tak\.uds\.dev/serial}'
+}
+if [[ "$1" == before ]]; then
+  cat /proc/sys/kernel/random/uuid > "${state}/marker"
+  sql "CREATE TABLE reboot_probe (marker uuid PRIMARY KEY); INSERT INTO reboot_probe VALUES ('$(cat "${state}/marker")')"
+  k create -f - <<YAML
+apiVersion: tak.uds.dev/v1alpha1
+kind: TakClient
+metadata:
+  name: ${device}
+  namespace: takclients
+spec:
+  callsign: ${device}
+  groups: [Operators]
+YAML
+  k -n takclients wait "takclient/${device}" --for=condition=Ready --timeout=300s
+  identity > "${state}/identity"
+  for f in client.pem client.key ca.pem; do secret "${f/./\\.}" > "${state}/${f}"; done
+else
+  sleep 60
+  k -n takclients wait "takclient/${device}" --for=condition=Ready --timeout=300s
+fi
+[[ "$(sql 'SELECT marker FROM reboot_probe')" == "$(cat "${state}/marker")" ]]
+identity | cmp - "${state}/identity"
+secret 'client\.pem' | cmp - "${state}/client.pem"
+uds zarf tools kubectl -n istio-passthrough-gateway port-forward svc/passthrough-ingressgateway 28443:443 >"${state}/forward.log" 2>&1 &
+pf=$!
+trap 'kill "${pf}" 2>/dev/null || true' EXIT
+sleep 5
+python3 tests/check-stream.py "${state}" 28443 "${device}" uds.dev
+echo "PASS $1 reboot: PostgreSQL marker, cluster, Secret, certificate and live client"

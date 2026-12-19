@@ -1,0 +1,30 @@
+# Copyright 2026 uds-takserver authors
+# SPDX-License-Identifier: GPL-3.0-only
+name: TAK guest reboot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reboot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare disposable runner
+        run: |
+          test -c /dev/kvm
+          TRIM_SKIP_ABOVE_GB=65 ./.github/scripts/trim-runner.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils seabios acl
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - uses: ./.github/actions/install-uds-cli
+        with:
+          version: v0.42.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: k3d
+      - name: Verify persistence across a guest OS reboot
+        run: bash tests/reboot/host.sh
