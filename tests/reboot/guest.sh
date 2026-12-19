@@ -75,7 +75,12 @@ secret() { k -n takclients get secret "${device}" -o "jsonpath={.data.$1}" | bas
 identity() {
   k get ns kube-system -o jsonpath='{.metadata.uid}'
   k -n takclients get secret "${device}" -o jsonpath='{.metadata.uid}'
-  k -n takclients get takclient "${device}" -o jsonpath='{.metadata.annotations.tak\.uds\.dev/serial}'
+  k -n takclients get takclient "${device}" -o json | python3 -c '
+import json, sys
+serial = json.load(sys.stdin)["metadata"]["annotations"]["tak.uds.dev/serial"]
+assert serial
+print(serial)'
+  k -n takserver get secret takclient-enrollment -o jsonpath='{.metadata.uid}'
 }
 if [[ "$1" == before ]]; then
   cat /proc/sys/kernel/random/uuid > "${state}/marker"
@@ -98,8 +103,14 @@ else
   k -n takclients wait "takclient/${device}" --for=condition=Ready --timeout=300s
 fi
 [[ "$(sql 'SELECT marker FROM reboot_probe')" == "$(cat "${state}/marker")" ]]
-identity | cmp - "${state}/identity"
-secret 'client\.pem' | cmp - "${state}/client.pem"
+identity > "${state}/observed"
+if ! cmp "${state}/observed" "${state}/identity" || ! secret 'client\.pem' | cmp - "${state}/client.pem"; then
+  echo 'Device state changed. Comparing object identities and serial.'
+  diff -u "${state}/identity" "${state}/observed" || true
+  k logs -n pepr-system -l pepr.dev/controller=watcher --all-containers --tail=-1 |
+    .github/scripts/redact-then-filter.sh --grep 'TakClient reboot-device: issuing a certificate because' --tail 20 || true
+  exit 1
+fi
 uds zarf tools kubectl -n istio-passthrough-gateway port-forward svc/passthrough-ingressgateway 28443:443 >"${state}/forward.log" 2>&1 &
 pf=$!
 trap 'kill "${pf}" 2>/dev/null || true' EXIT
