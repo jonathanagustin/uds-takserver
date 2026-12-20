@@ -77,6 +77,20 @@ OpenSSL 3.5.9 and Pepr controller 2.0.7 had Node 26.12.1 with OpenSSL 4.0.3:
 
 The `pepr-key-interop` workflow repeats it weekly and when either end changes.
 
-Vendor signature verification, and a decision on base-image mirroring for fork
-pull requests and airgap builds, remain open in
-[#852](https://github.com/jonathanagustin/uds-takserver/issues/852).
+## Signature verification and distribution
+
+The DHI verification workflow checks each pinned index with Cosign against
+Docker's public DHI key in `.github/dhi/keyring-latest.pub`. The signed digest
+and exact `index.docker.io/dhi/<repository>` must match. It verifies OCI
+referrers without requiring Rekor inclusion. Review key rotations against
+Docker's published key before changing the trust anchor.
+
+Do not republish standalone DHI bases to public GHCR. The project has not
+established redistribution rights for the raw bases. Fork contributors can
+run checks without registry credentials. Maintainers run authenticated builds
+only on reviewed, trusted revisions. Never pass registry credentials to fork
+workflows. For disconnected installs, transfer the assembled Zarf package.
+For disconnected rebuilds, the operator must arrange authorized private
+staging of the exact bases and signature referrers, verify them before
+transfer and preserve the pinned digests. A package cache alone does not
+provide an offline source build.

@@ -2,7 +2,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: TAK guest reboot
 on:
+  workflow_call:
+    inputs:
+      qualify:
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      qualify:
+        description: Also test tiles, cross-namespace access and database disaster recovery
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -27,4 +37,6 @@ jobs:
         with:
           install_args: k3d
       - name: Verify persistence across a guest OS reboot
+        env:
+          QUALIFY: ${{ inputs.qualify }}
         run: bash tests/reboot/host.sh

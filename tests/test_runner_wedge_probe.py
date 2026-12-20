@@ -185,7 +185,7 @@ class RunnerWedgeProbeTests(unittest.TestCase):
         for job in (full["validate-full-core"],):
             rows = job["strategy"]["matrix"]["include"]
             self.assertEqual([(row["arch"], row["runner"]) for row in rows],
-                             [("amd64", "${{ github.event_name == 'workflow_dispatch' && vars.TEST_RUNNER || 'ubuntu-22.04' }}"), ("arm64", "ubuntu-22.04-arm")])
+                             [("amd64", "${{ github.event_name == 'workflow_dispatch' && !inputs.standard_runner && vars.TEST_RUNNER || 'ubuntu-22.04' }}"), ("arm64", "ubuntu-22.04-arm")])
             self.assertEqual(job["runs-on"], "${{ matrix.runner }}")
         # Benchmark also plans its default matrix at runtime. Keep checking the
         # actual CLI output, including the repository override, for non-manual runs.

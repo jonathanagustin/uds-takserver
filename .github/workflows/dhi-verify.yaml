@@ -11,6 +11,12 @@ on:
   schedule:
     - cron: "41 5 * * 3"
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      DHI_USERNAME:
+        required: true
+      DHI_TOKEN:
+        required: true
 
 permissions:
   contents: read

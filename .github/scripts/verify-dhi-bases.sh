@@ -39,10 +39,10 @@ for ref in "${refs[@]}"; do
     failed=$((failed + 1))
     continue
   fi
-  if ! jq -e --arg d "${digest}" \
-      'type == "array" and length > 0 and all(.[]; .critical.image."docker-manifest-digest" == $d and (.critical.identity."docker-reference" | startswith("index.docker.io/dhi/")))' \
+  if ! jq -e --arg d "${digest}" --arg expected "index.docker.io/dhi/${repo#dhi.io/}" \
+      'type == "array" and length > 0 and all(.[]; .critical.image."docker-manifest-digest" == $d and (.critical.identity."docker-reference" == $expected))' \
       <<< "${out}" > /dev/null; then
-    echo "NOT VERIFIED ${ref}: the signed payload does not name ${digest} under index.docker.io/dhi/" >&2
+    echo "NOT VERIFIED ${ref}: the signed payload does not name ${digest} for ${repo}" >&2
     failed=$((failed + 1))
     continue
   fi

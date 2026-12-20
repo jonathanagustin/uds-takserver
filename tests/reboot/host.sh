@@ -54,3 +54,16 @@ remote 'sudo systemctl reboot --no-block' || true
 second="$(boot "${first}")"
 echo "Linux guest boot ID changed from ${first} to ${second}"
 remote 'cd repo && sudo bash tests/reboot/guest.sh after'
+if [[ "${QUALIFY:-false}" == true ]]; then
+  probe_status=0
+  remote 'cd repo && sudo bash tests/reboot/qualify.sh' || probe_status=$?
+  remote 'sudo cat /root/reboot-check/cot.dump' >cot.dump
+  remote 'sudo cat /root/reboot-check/marker' >marker
+  remote 'sudo cat /root/reboot-check/source-uid' >source-uid
+  remote 'sudo systemctl poweroff --no-block' || true
+  wait "${pid}"
+  pid=''
+  tar xzf source.gz tests/reboot/recover.sh
+  bash tests/reboot/recover.sh
+  exit "${probe_status}"
+fi
