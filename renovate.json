@@ -450,6 +450,16 @@
       ]
     },
     {
+      "description": "Qualify hosted Ubuntu runner migrations independently from the ATAK Docker bases. A runner update must preserve the deployment and browser checks in #103.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["github-runner"],
+      "matchDepNames": ["ubuntu"],
+      "matchUpdateTypes": ["major"],
+      "additionalBranchPrefix": "hosted-runner-",
+      "commitMessageTopic": "Ubuntu hosted runners",
+      "groupName": null
+    },
+    {
       "description": "dhi.io images need a registry login Renovate does not have, so the lookup fails and the dashboard reports an error. The TAK Server base is a digest-pinned dhi.io Temurin 17 qualified by hand (ADR 0025, #871); move it deliberately, not through a Renovate update.",
       "matchPackageNames": [
         "dhi.io/**"
