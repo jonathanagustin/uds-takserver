@@ -39,6 +39,22 @@ Run the recovery leg alone with
 The dump and credentials stay in the disposable runner's private temporary
 directory. Never upload them as workflow artifacts.
 
+## Reviewing major dependency changes
+
+Renovate gives Ubuntu hosted runner majors a separate branch prefix. A
+successful ATAK container build cannot qualify a runner change, and a runner
+migration does not exercise the Docker bases. Follow
+[#103](https://github.com/jonathanagustin/uds-takserver/issues/103) for
+known image constraints. Check each changed job on its target image and
+retain the demo browser and cluster planning assertions.
+
+| Dependency | Evidence required before changing the pin |
+| --- | --- |
+| PostgreSQL | Align the entrypoint migration target, PostGIS packages for both architectures and build tag. Restore a copy of existing data and verify the previous major's upgrade path. |
+| Velero | Match the server in the selected Core backup package, the node agent and the airgap image. Run Full Core with a filesystem restore. |
+| Commander | Verify the new Lula archive metadata before changing its exact runtime pins. Run the installed crawler tests with the new lock. |
+| ATAK builder JDK | Check every pinned ATAK Gradle wrapper. Java 25 requires [Gradle 9.1 or newer](https://docs.gradle.org/current/userguide/compatibility.html). Build the APK from source and run the device test. |
+
 ## Zarf CLI compatibility
 
 The pinned UDS CLI 0.42.0 embeds Zarf 1.0.1. Direct Zarf package commands avoid `--no-progress`, which Zarf 1.x removed. Package publication also omits the removed `--confirm` flag; these archive-publication calls do not supply inline signing-key credentials. Release signing remains a separate prior step. Deployment variables use `--set-variables`. Create-time `--set` still selects package templates, while `uds run --set` and `uds run --no-progress` are separate UDS task options.
