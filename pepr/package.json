@@ -41,7 +41,7 @@
     "test:coverage": "PEPR_MODE=build node --test --experimental-test-coverage --test-coverage-include='capabilities/**' --test-coverage-include='scripts/webhook-scope.ts' --test-coverage-exclude='**/*.test.ts' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info capabilities/*.test.ts"
   },
   "dependencies": {
-    "node-forge": "1.4.5",
+    "node-forge": "1.5.0",
     "pepr": "2.1.0"
   },
   "overrides": {
