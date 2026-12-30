@@ -13,7 +13,7 @@
     "node": ">=22.19.0"
   },
   "overrides": {
-    "minimatch": "11.0.18",
+    "minimatch": "11.0.25",
     "qs": "6.17.2"
   }
 }
